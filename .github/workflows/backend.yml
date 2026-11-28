@@ -4,7 +4,7 @@ name: Backend
 
 on:
   push:
-    branches: [main]
+    branches: [qa/chat-review-378f6fa]
     paths: ['backend/**', '.github/workflows/backend.yml']
   workflow_dispatch:
 
