@@ -303,7 +303,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: AuroraFab(icon: Icons.edit_rounded, tooltip: 'New message', onPressed: _compose),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'New message',
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFFCBC6FF) : const Color(0xFF504A96),
+        foregroundColor: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF272346) : Colors.white,
+        elevation: 2,
+        shape: const CircleBorder(),
+        onPressed: _compose,
+        child: const Icon(Icons.edit_outlined),
+      ),
     );
   }
 }

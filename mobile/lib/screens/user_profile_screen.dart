@@ -214,7 +214,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 if (!u.deleted) HighlightsRow(key: ValueKey('hl${u.id}'), userId: u.id, mine: u.id == myId),
                 // shown only when there is something to show (no empty "no info" card, no raw ID numbers)
                 if (u.phone != null || u.username != null || u.bio.isNotEmpty || u.birthday != null)
-                SettingsGroup(title: 'Info', children: [
+                SettingsGroup(title: 'Contact details', children: [
                   if (u.phone != null)
                     SettingsTile(
                       icon: Icons.phone_rounded,
@@ -262,9 +262,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SharedMediaScreen(chat: chat))),
                     ),
                   ]),
-                if (other)
+                if (other && !u.isBot)
                   SettingsGroup(children: [
-                    if (!u.isBot)
                     SettingsTile(
                       icon: u.isContact ? Icons.person_remove_rounded : Icons.person_add_alt_1_rounded,
                       color: Brand.sky,
@@ -278,6 +277,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         title: 'Send coins',
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CoinsScreen(sendTo: u))),
                       ),
+                  ]),
+                if (other)
+                  SettingsGroup(title: 'Safety', children: [
                     SettingsTile(
                       icon: Icons.flag_rounded,
                       color: Brand.amber,
@@ -392,58 +394,56 @@ class _ContactHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color.alphaBlend(scheme.primary.withValues(alpha: .12), scheme.surface), scheme.surface],
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Column(children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: user.isPremium ? Brand.premium : scheme.outlineVariant, width: 2),
           ),
-          border: Border.all(color: scheme.outlineVariant),
-          borderRadius: BorderRadius.circular(24),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: ClipOval(child: Avatar(id: user.id, name: user.name, url: user.avatarAbsolute, size: 80)),
+          ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border.all(color: user.isPremium ? Brand.premium : scheme.outlineVariant, width: 2),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Padding(padding: const EdgeInsets.all(3),
-                  child: Avatar(id: user.id, name: user.name, url: user.avatarAbsolute, size: 64)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Wrap(spacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text(user.name, style: theme.textTheme.titleLarge),
-                  if (user.isVerified) const Icon(Icons.verified_rounded, size: 20, color: Brand.sky),
-                  if (user.statusEmoji != null) EmojiStatusBadge(user, size: 20, padLeft: 0)
-                  else if (user.isPremium) const Icon(Icons.workspace_premium_rounded, size: 20, color: Brand.premium),
-                ]),
-                const SizedBox(height: 4),
-                Text(status, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              ])),
-            ]),
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              FilledButton.icon(onPressed: actions.first.onTap, icon: Icon(actions.first.icon, size: 19),
-                label: Text(actions.first.label)),
-              if (actions.length > 1) ...[
-                const SizedBox(height: 8),
-                Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
-                  for (final action in actions.skip(1))
-                    OutlinedButton.icon(onPressed: action.onTap, icon: Icon(action.icon, size: 17),
-                      label: Text(action.label), style: OutlinedButton.styleFrom(
-                        foregroundColor: scheme.primary, minimumSize: const Size(48, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 12))),
-                ]),
-              ],
-            ],
-          ]),
-        ),
-      ),
+        const SizedBox(height: 12),
+        Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
+          Text(user.name, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+          if (user.isVerified) const Icon(Icons.verified_rounded, color: Brand.sky, size: 20),
+          if (user.statusEmoji != null) EmojiStatusBadge(user, size: 20, padLeft: 0)
+          else if (user.isPremium) const Icon(Icons.workspace_premium_rounded, color: Brand.premium, size: 20),
+        ]),
+        const SizedBox(height: 3),
+        Text(status, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Material(
+            color: scheme.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
+            clipBehavior: Clip.antiAlias,
+            child: LayoutBuilder(builder: (context, constraints) {
+              final labelScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+              final columns = (constraints.maxWidth / (72 * labelScale.clamp(1, 3))).floor().clamp(1, actions.length);
+              return Wrap(alignment: WrapAlignment.center, children: [
+                for (final action in actions)
+                  SizedBox(width: constraints.maxWidth / columns, child: InkWell(
+                    onTap: action.onTap,
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
+                      child: Column(children: [
+                        CircleAvatar(radius: 17,
+                          backgroundColor: action.highlight ? scheme.primary : scheme.surfaceContainerHighest,
+                          foregroundColor: action.highlight ? scheme.onPrimary : scheme.onSurfaceVariant,
+                          child: Icon(action.icon, size: 18)),
+                        const SizedBox(height: 5),
+                        Text(action.label, textAlign: TextAlign.center, style: theme.textTheme.labelMedium),
+                      ]),
+                    ),
+                  )),
+              ]);
+            }),
+          ),
+        ],
+      ]),
     );
   }
 }
