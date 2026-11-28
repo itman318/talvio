@@ -1,0 +1,50 @@
+name: Publish session and media protections
+on:
+  push:
+    branches: [release/session-media-389]
+    paths: ['.github/workflows/publish-session-media.yml']
+permissions:
+  contents: read
+concurrency: deploy
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Prepare tested backend patch
+        run: |
+          git diff c33e4e665aaf5494683202a32e7021c3bf392770^ c33e4e665aaf5494683202a32e7021c3bf392770 -- backend/src/services/auth.service.js backend/src/http/routes.user.js > security.patch
+          test -s security.patch
+      - name: Apply session and media changes and verify service
+        env:
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          HOST: ${{ secrets.SERVER_HOST || vars.SERVER_HOST }}
+          API_BASE: ${{ vars.API_BASE }}
+        run: |
+          set -e
+          HOST=$(echo "$HOST" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g')
+          if ! echo "$HOST" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then HOST=$(echo "$API_BASE" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g'); fi
+          sudo apt-get install -y -qq sshpass >/dev/null
+          O="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o LogLevel=ERROR"
+          tmp=$(sshpass -e ssh $O root@"$HOST" 'mktemp -d')
+          sshpass -e scp $O security.patch root@"$HOST":"$tmp/"
+          sshpass -e ssh $O root@"$HOST" bash -s -- "$tmp" <<'REMOTE'
+          set -eu
+          tmp=$1
+          cd /opt/hushavia/app
+          if ! git apply -p2 --reverse --check "$tmp/security.patch" 2>/dev/null; then
+            git apply -p2 --check "$tmp/security.patch"
+            git apply -p2 "$tmp/security.patch"
+            if ! (node --check src/http/routes.user.js && node --check src/services/auth.service.js && systemctl restart hushavia && curl --retry 8 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:4000/health >/dev/null); then
+              git apply -p2 --reverse "$tmp/security.patch"
+              systemctl restart hushavia
+              exit 1
+            fi
+          fi
+          git apply -p2 --reverse --check "$tmp/security.patch"
+          systemctl is-active --quiet hushavia
+          REMOTE
+          curl -fsS --retry 3 https://hushavia.com/health >/dev/null
