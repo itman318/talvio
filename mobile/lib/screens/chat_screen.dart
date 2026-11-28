@@ -3,6 +3,7 @@ import 'wallet_screen.dart' show walletSendForChat, walletRequestForChat;
 import '../state/voice_chat_manager.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_picker/file_picker.dart';
@@ -309,6 +310,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _sendInline(Map<String, dynamic> result) async {
     final inline = _inline;
     if (inline == null) return;
+    final draft = _text.value;
     final reply = _replyTo;
     setState(() {
       _inline = null;
@@ -324,7 +326,14 @@ class _ChatScreenState extends State<ChatScreen> {
         if (reply != null) 'reply_to_id': reply.id,
       });
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      if (_text.text.isEmpty && _editing == null && _replyTo == null) {
+        setState(() {
+          _replyTo = reply;
+          _text.value = draft;
+        });
+      }
+      showError(context, e);
     }
   }
 
@@ -811,7 +820,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Pick a date & time and schedule the typed text.
   Future<void> _scheduleCurrent() async {
-    final text = _text.text.trim();
+    final draft = _text.text;
+    final text = draft.trim();
     if (text.isEmpty) return;
     final now = DateTime.now();
     final day = await showDatePicker(context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: now);
@@ -825,9 +835,8 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     try {
       await _store.scheduleText(chatId, text, at);
-      _text.clear();
       if (!mounted) return;
-      setState(() {});
+      if (_editing == null && _text.text == draft) _text.clear();
       showInfo(context, 'Scheduled for ${chatListTime(at)} ${messageTime(at)}');
     } catch (e) {
       if (mounted) showError(context, e);
@@ -849,10 +858,18 @@ class _ChatScreenState extends State<ChatScreen> {
     int? h;
     if (type == 'image') {
       try {
-        final img = await decodeImageFromList(await File(path).readAsBytes());
-        w = img.width;
-        h = img.height;
-        img.dispose();
+        final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+        try {
+          final descriptor = await ui.ImageDescriptor.encoded(buffer);
+          try {
+            w = descriptor.width;
+            h = descriptor.height;
+          } finally {
+            descriptor.dispose();
+          }
+        } finally {
+          buffer.dispose();
+        }
       } catch (_) {}
     }
     if (!mounted) return; // the chat was closed while the photo was being read

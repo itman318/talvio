@@ -635,10 +635,14 @@ class _VoicePlayerState extends State<VoicePlayer> {
   }
 
   Future<void> _seek(VoicePlayback vp, double f) async {
-    if (!vp.isCurrent(widget.message)) {
-      await _toggle(vp);
+    final message = widget.message;
+    try {
+      if (!vp.isCurrent(message)) await vp.play(message, title: widget.title);
+      if (!mounted || !vp.isCurrent(message) || vp.loading) return;
+      await vp.seekFraction(f);
+    } catch (_) {
+      if (mounted) showInfo(context, 'Could not seek in this voice message');
     }
-    await vp.seekFraction(f);
   }
 
   @override
