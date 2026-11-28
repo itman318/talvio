@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/brand.dart';
-
 /// A read receipt can arrive before the delivery watermark catches up.
 Icon deliveryReceipt({
   required int messageId,
@@ -12,11 +10,11 @@ Icon deliveryReceipt({
   final read = messageId <= readUpTo;
   final delivered = read || messageId <= deliveredUpTo;
   final color = read
-      ? (onDark ? Brand.primaryLight : Brand.primaryDeep)
-      : (onDark ? const Color(0xFFF0EDF4) : const Color(0xFF595465));
+      ? (onDark ? const Color(0xFFE2D2FF) : const Color(0xFF5934A0))
+      : (onDark ? const Color(0xFFF5F4F7) : const Color(0xFF514E5A));
   return Icon(
     delivered ? Icons.done_all_rounded : Icons.done_rounded,
-    size: 19,
+    size: 20,
     color: color,
     semanticLabel: read ? 'Read' : delivered ? 'Delivered' : 'Sent',
   );
