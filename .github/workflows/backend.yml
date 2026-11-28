@@ -4,7 +4,7 @@ name: Backend
 
 on:
   push:
-    branches: [main]
+    branches: [qa/photo-session-c33e4e6]
     paths: ['backend/**', '.github/workflows/backend.yml']
   workflow_dispatch:
 
