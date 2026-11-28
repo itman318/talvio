@@ -345,7 +345,7 @@ async function authenticate(accessToken) {
   const row = await db.one(
     `SELECT u.*, s.id AS session_id, s.revoked_at AS session_revoked_at
      FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.id = $1`,
+     WHERE s.id = $1 AND s.expires_at > now()`,
     [p.sid],
   );
   if (!row || row.session_revoked_at) throw unauthorized('session_revoked', 'This session has ended. Please log in again.');

@@ -578,8 +578,8 @@ function sendMedia(res, m, isPublic, previewAbs = null, noStore = false) {
       headers: {
         'Content-Type': isPreview ? 'image/webp' : inline ? m.mime : 'application/octet-stream',
         'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${filename}`,
-        // a media id never changes its bytes: let phones and browsers keep it
-        'Cache-Control': noStore ? 'no-store' : `${isPublic ? 'public' : 'private'}, max-age=31536000, immutable`,
+        // Check private media permissions again before serving a cached response.
+        'Cache-Control': noStore ? 'no-store' : isPublic ? 'public, max-age=31536000, immutable' : 'private, no-cache',
         'X-Content-Type-Options': 'nosniff',
       },
     },

@@ -266,6 +266,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await step('send photo message', () => api.post(`/api/chats/${pc.id}/messages`, { type: 'image', media_id: media.id, text: 'pic' }, A.access_token));
     await step('download media (member)', async () => {
       const r = await call('GET', `/api/media/${media.id}`, { token: B.access_token, raw: true });
+      assert(r.headers.get('cache-control') === 'private, no-cache', 'private media must be revalidated');
       assert(r.status === 200, `status ${r.status}`);
     });
     await step('media not visible to outsider', async () => {

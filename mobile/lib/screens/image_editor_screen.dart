@@ -13,12 +13,14 @@ import '../theme/brand.dart';
 /// drawing (pen, marker, neon, eraser), text with styles, emoji, undo/redo and before/after.
 /// Returns the path of the edited JPEG (or the original path if nothing changed), or null when cancelled.
 class ImageEditorScreen extends StatefulWidget {
-  const ImageEditorScreen({super.key, required this.path, this.sendLabel = 'Send', this.viewOnce});
+  const ImageEditorScreen({super.key, required this.path, this.sendLabel = 'Send', this.viewOnce, this.initialCaption = '', this.onCaptionChanged});
 
   /// When given, a "1" button turns the photo into a view-once photo.
   final ValueNotifier<bool>? viewOnce;
   final String path;
   final String sendLabel;
+  final String initialCaption;
+  final ValueChanged<String>? onCaptionChanged;
 
   @override
   State<ImageEditorScreen> createState() => _ImageEditorScreenState();
@@ -605,6 +607,17 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
             : Column(children: [
                 Expanded(child: LayoutBuilder(builder: (ctx, box) => _canvas(image, box))),
                 AnimatedSize(duration: const Duration(milliseconds: 180), curve: Curves.easeOut, child: _panel(_thumb ?? image)),
+                if (widget.onCaptionChanged != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: TextFormField(
+                      initialValue: widget.initialCaption,
+                      onChanged: widget.onCaptionChanged,
+                      enabled: !_saving,
+                      textInputAction: TextInputAction.done,
+                      decoration: const InputDecoration(hintText: 'Add a caption…', prefixIcon: Icon(Icons.short_text)),
+                    ),
+                  ),
                 _toolBar(),
               ]),
       ),
@@ -612,6 +625,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   }
 
   Widget _canvas(ui.Image image, BoxConstraints box) {
+    if (box.maxHeight <= 64 || box.maxWidth <= 64) return const SizedBox.shrink();
     final ratio = image.width / image.height;
     // room around the picture so crop handles are easy to grab (and away from the phone's back-swipe edge)
     final pad = _tool == _Tool.crop ? 64.0 : 24.0;

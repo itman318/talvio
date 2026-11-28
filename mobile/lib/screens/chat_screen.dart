@@ -852,7 +852,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return true;
   }
 
-  Future<void> _sendFile(String path, {required String type, String? name, int? duration, String? albumId, List<int>? waveform, bool viewOnce = false}) async {
+  Future<void> _sendFile(String path, {required String type, String? name, int? duration, String? albumId, List<int>? waveform, bool viewOnce = false, String? photoCaption, String? originalDraft}) async {
     if (!_checkSize(path)) return;
     int? w;
     int? h;
@@ -873,9 +873,9 @@ class _ChatScreenState extends State<ChatScreen> {
       } catch (_) {}
     }
     if (!mounted) return; // the chat was closed while the photo was being read
-    final caption = _text.text.trim();
+    final caption = (photoCaption ?? _text.text).trim();
     final noCaption = type == 'voice' || type == 'video_note';
-    if (caption.isNotEmpty && !noCaption) _text.clear();
+    if (!noCaption && (originalDraft == null ? caption.isNotEmpty : _text.text == originalDraft)) _text.clear();
     final reply = _replyTo;
     setState(() {
       _replyTo = null;
@@ -1142,9 +1142,13 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     final chat = _store.chatById(chatId) ?? _chat;
     final once = (chat?.isChannel ?? false) || (chat?.isSavedMessages ?? false) ? null : ValueNotifier(false);
-    final edited = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => ImageEditorScreen(path: path, viewOnce: once)));
-    if (edited == null) return;
-    await _sendFile(edited, type: 'image', name: edited == path ? name : 'photo.jpg', viewOnce: once?.value ?? false);
+    final draft = _text.text;
+    var caption = draft;
+    final edited = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => ImageEditorScreen(
+      path: path, viewOnce: once, initialCaption: draft, onCaptionChanged: (value) => caption = value,
+    )));
+    if (edited == null || !mounted) return;
+    await _sendFile(edited, type: 'image', name: edited == path ? name : 'photo.jpg', viewOnce: once?.value ?? false, photoCaption: caption, originalDraft: draft);
   }
 
   // ------------------------------------------------------------------ voice notes
