@@ -203,7 +203,13 @@ class ChatStore extends ChangeNotifier {
   }
 
   void setForeground(bool fg) {
+    final resumed = fg && !appInForeground;
     appInForeground = fg;
+    if (resumed && myId != null) {
+      socket.ensureConnected();
+      if (socket.isConnected) unawaited(_resync());
+      unawaited(_flushPending(soon: true));
+    }
     if (fg && activeChatId != null) markChatRead(activeChatId!);
   }
 
@@ -1097,7 +1103,13 @@ class ChatStore extends ChangeNotifier {
     _pendingTimer = Timer(wait, () => _flushPending());
   }
 
+  bool _flushingPending = false;
+
   Future<void> _flushPending({bool soon = false}) async {
+    if (_flushingPending) return;
+    _flushingPending = true;
+    final gen = _session;
+    try {
     if (soon) _pendingTries = 0;
     _pendingTimer?.cancel();
     if (_pending.isEmpty) return;
@@ -1105,6 +1117,7 @@ class ChatStore extends ChangeNotifier {
     _pending.clear();
     _pendingTries++;
     for (final m in batch) {
+      if (gen != _session) return;
       if (!(_messages[m.chatId]?.contains(m) ?? false)) continue; // deleted meanwhile
       if (m.uploadKind != null) {
         await _uploadAndDeliver(m);
@@ -1124,6 +1137,10 @@ class ChatStore extends ChangeNotifier {
       _schedulePending();
     } else {
       _pendingTries = 0;
+    }
+    } finally {
+      _flushingPending = false;
+      if (_pending.isNotEmpty) _schedulePending();
     }
   }
 
