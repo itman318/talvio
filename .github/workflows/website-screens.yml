@@ -1,0 +1,76 @@
+name: Website screenshots
+on:
+  push:
+    branches: [release/apps-234bd9f]
+    paths: ['.github/workflows/website-screens.yml', 'mobile/lib/**', 'backend/web-client/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: website-screens
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          channel: stable
+          cache: true
+      - name: Render actual Flutter widgets with fixture data
+        working-directory: mobile
+        run: |
+          flutter pub get
+          SCREENS_OUT="$PWD/../captures" flutter test test/screens_preview_test.dart
+          test -s ../captures/chat-list.png
+      - name: Capture actual web client with isolated fixture API
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --directory backend > /tmp/preview-server.log 2>&1 &
+          node <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch();
+            const page = await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1,serviceWorkers:'block'});
+            const me={id:1,first_name:'Demo',last_name:'User'};
+            const peer={id:2,first_name:'Alex',last_name:'Morgan',online:true};
+            const now=new Date().toISOString();
+            const messages=[{id:2,chat_id:1,sender_id:1,type:'text',text:'See you on Saturday!',created_at:now,sender:me},{id:1,chat_id:1,sender_id:2,type:'text',text:'Shall we meet this weekend?',created_at:now,sender:peer}];
+            await page.addInitScript(u=>{localStorage.setItem('wc_access','fixture-only');localStorage.setItem('wc_me',JSON.stringify(u));},me);
+            await page.route('**/*',async route=>{
+              const url=new URL(route.request().url());
+              if(url.origin!=='http://localhost:8765') return route.abort();
+              if(url.pathname.startsWith('/api/')){
+                const p=url.pathname;
+                const data=p==='/api/me'?me:p==='/api/chats'?[{id:1,type:'private',title:'Alex Morgan',peer,last_message:messages[0],last_message_at:now,created_at:now,unread_count:0}]:p==='/api/chats/1/messages'?{messages,has_more:false}:{};
+                return route.fulfill({json:data});
+              }
+              return route.continue();
+            });
+            await page.goto('http://localhost:8765/web-client/#1');
+            await page.getByText('Shall we meet this weekend?',{exact:true}).waitFor({timeout:20000});
+            await page.screenshot({path:'captures/web-chat.png'});
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-ui-screens
+          path: captures/
+      - name: Publish verified demo screenshots to website source
+        run: |
+          test -s captures/chat-list.png
+          test -s captures/web-chat.png
+          git config user.name 'Hushavia CI'
+          git config user.email 'ci@users.noreply.github.com'
+          cp captures/chat-list.png backend/public-home/media/app-chat-list.png
+          cp captures/web-chat.png backend/public-home/media/web-chat.png
+          git add backend/public-home/media/app-chat-list.png backend/public-home/media/web-chat.png
+          git diff --cached --quiet && exit 0
+          git commit -m 'Publish actual Hushavia UI demo screenshots'
+          git push origin HEAD:release/apps-234bd9f
