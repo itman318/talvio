@@ -54,7 +54,7 @@ function createApp() {
     setHeaders: (res, file) => {
       if (file.endsWith('.apk')) {
         res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.setHeader('Cache-Control', /^hushavia-\d+\.apk$/.test(path.basename(file)) ? 'public, max-age=31536000, immutable' : 'no-cache');
       } else {
         res.setHeader('Cache-Control', 'no-cache');
       }
@@ -104,7 +104,11 @@ function createApp() {
     },
     express.static(adminDir, { index: 'index.html', maxAge: config.isProd ? '1h' : 0, setHeaders: noCacheHtml }),
   );
-  app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public-home', 'index.html')));
+  app.get('/', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    res.sendFile(path.join(__dirname, '..', 'public-home', 'index.html'));
+  });
   // Public legal pages, e.g. https://chat.example.com/p/privacy (for Play Store / App Store listings)
   app.get('/p/:slug', async (req, res, next) => {
     try {
