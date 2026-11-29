@@ -8,9 +8,9 @@ class Brand {
   static const font = 'Jakarta';
 
   // core palette
-  static const primary = Color(0xFF655194); // Hush Violet
-  static const primaryDeep = Color(0xFF503D78);
-  static const primaryLight = Color(0xFFC8B6EF);
+  static const primary = Color(0xFF6D4AFF); // Hush Violet
+  static const primaryDeep = Color(0xFF5232E0);
+  static const primaryLight = Color(0xFFB5A3FF);
   static const rose = Color(0xFFE0417A);
   static const accent = Color(0xFF369982); // Signal Mint: online, read, secure, success
   static const amber = Color(0xFFF5B544);
@@ -20,13 +20,13 @@ class Brand {
   static const muted = Color(0xFF6D6879);
   static const faint = Color(0xFF959AAF);
   static const premium = Color(0xFFC9A45C); // champagne gold (Hushavia Plus)
-  static const violet = Color(0xFF74599D);
+  static const violet = Color(0xFF7C5CFF);
   static const sky = Color(0xFF3C9BEA);
   static const green = Color(0xFF22B573);
 
   /// Signature "Aurora" gradient: orchid to plum. Buttons, badges, story rings, highlights.
   static const aurora = LinearGradient(
-    colors: [Color(0xFF80689F), Color(0xFF655194), Color(0xFF51416D)],
+    colors: [Color(0xFF9A7BFF), Color(0xFF6D4AFF), Color(0xFF4A2FD8)],
     stops: [0, 0.5, 1],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -36,15 +36,15 @@ class Brand {
   static LinearGradient auroraSoft(bool dark) => LinearGradient(
         colors: dark
             ? const [Color(0xFF1E1A3E), Color(0xFF16233A)]
-            : const [Color(0xFFF5F0F7), Color(0xFFECE4F2), Color(0xFFE7F1ED)],
+            : const [Color(0xFFF1EDFF), Color(0xFFECE7FF), Color(0xFFE7F1ED)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       );
 
   // gradients
-  static const mineGradient = LinearGradient(colors: [Color(0xFF796195), Color(0xFF584573)], begin: Alignment.topLeft, end: Alignment.bottomRight);
-  static const storyGradient = SweepGradient(colors: [Color(0xFF80689F), Color(0xFF655194), Color(0xFF3FD8C0), Color(0xFF8F72FF), Color(0xFF80689F)]);
-  static const heroGradient = LinearGradient(colors: [Color(0xFF80689F), primary, Color(0xFF51416D)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const mineGradient = LinearGradient(colors: [Color(0xFF7E62FF), Color(0xFF5B3CEB)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const storyGradient = SweepGradient(colors: [Color(0xFF9A7BFF), Color(0xFF6D4AFF), Color(0xFF3FD8C0), Color(0xFF8F72FF), Color(0xFF9A7BFF)]);
+  static const heroGradient = LinearGradient(colors: [Color(0xFF9A7BFF), primary, Color(0xFF4A2FD8)], begin: Alignment.topLeft, end: Alignment.bottomRight);
   static const plusGradient = LinearGradient(colors: [Color(0xFFE6C987), Color(0xFFC9A45C), Color(0xFFA9853F)], begin: Alignment.topLeft, end: Alignment.bottomRight);
 
   /// Avatar gradients (initials avatars get one of these by id) — muted, jewel-toned.
@@ -67,7 +67,7 @@ class Brand {
 
   static ThemeData _theme(Brightness b) {
     final dark = b == Brightness.dark;
-    final bg = dark ? const Color(0xFF191820) : const Color(0xFFF6F4F7);
+    final bg = dark ? const Color(0xFF191820) : const Color(0xFFF8F9FC);
     final surface = dark ? const Color(0xFF23212B) : Colors.white;
     final scheme = ColorScheme.fromSeed(seedColor: primary, brightness: b).copyWith(
       primary: dark ? primaryLight : primary,
@@ -75,10 +75,10 @@ class Brand {
       secondary: accent,
       tertiary: rose,
       surface: surface,
-      surfaceContainerHighest: dark ? const Color(0xFF37323F) : const Color(0xFFEEEAF0),
-      surfaceContainerHigh: dark ? const Color(0xFF302C37) : const Color(0xFFF1EEF3),
-      surfaceContainer: dark ? const Color(0xFF2C2932) : const Color(0xFFF6F4F7),
-      surfaceContainerLow: dark ? const Color(0xFF26232D) : const Color(0xFFFAF8FB),
+      surfaceContainerHighest: dark ? const Color(0xFF37323F) : const Color(0xFFEEEBF8),
+      surfaceContainerHigh: dark ? const Color(0xFF302C37) : const Color(0xFFF3F1FA),
+      surfaceContainer: dark ? const Color(0xFF2C2932) : const Color(0xFFF8F9FC),
+      surfaceContainerLow: dark ? const Color(0xFF26232D) : const Color(0xFFFFFFFF),
       onSurface: dark ? const Color(0xFFF3EFF5) : const Color(0xFF23212B),
       onSurfaceVariant: dark ? const Color(0xFFBDB5C7) : const Color(0xFF625D6C),
       outline: dark ? const Color(0xFF3A4060) : const Color(0xFFD5D9E4),
@@ -222,7 +222,7 @@ class Brand {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         backgroundColor: surface,
-        indicatorColor: dark ? const Color(0xFF40364F) : const Color(0xFFECE4F2),
+        indicatorColor: dark ? const Color(0xFF40364F) : const Color(0xFFECE7FF),
         indicatorShape: const StadiumBorder(),
         labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
               fontFamily: font,
@@ -299,7 +299,7 @@ class BrandMark extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: const LinearGradient(colors: [Color(0xFF8F72FF), Color(0xFF4E2FE0)], begin: Alignment(-0.7, -1), end: Alignment(0.7, 1)),
           shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: const Color(0xFF655194).withAlpha(70), blurRadius: size * 0.3, offset: Offset(0, size * 0.1))],
+          boxShadow: [BoxShadow(color: const Color(0xFF6D4AFF).withAlpha(70), blurRadius: size * 0.3, offset: Offset(0, size * 0.1))],
         ),
         child: CustomPaint(painter: _MarkPainter()),
       ),
