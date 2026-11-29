@@ -3,9 +3,6 @@
 name: Android APK
 
 on:
-  push:
-    branches: [main, release/apps-234bd9f]
-    paths: ['mobile/**', '.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
       analyze_only:
