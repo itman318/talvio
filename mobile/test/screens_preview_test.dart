@@ -224,7 +224,7 @@ void main() {
       Chat.fromJson({'id': 14, 'type': 'channel', 'title': 'Cricket News', 'is_verified': true, 'is_muted': true, 'muted_until': '2099-01-01T00:00:00Z', 'unread_count': 37, 'last_message': lm(104, 9, 'Pakistan won by 6 wickets 🏏', type: 'image', ago: 90)}),
       Chat.fromJson({'id': 15, 'type': 'private', 'title': 'Sara', 'peer': {'id': 4, 'first_name': 'Sara'}, 'last_message': lm(105, 4, '', type: 'voice', ago: 300)}),
       Chat.fromJson({'id': 16, 'type': 'private', 'title': 'Bilal Ahmed', 'peer': {'id': 6, 'first_name': 'Bilal', 'last_name': 'Ahmed'}, 'last_message': lm(106, 6, 'Missed call', type: 'call', ago: 1500)}),
-      Chat.fromJson({'id': 17, 'type': 'group', 'title': 'Office Team', 'member_count': 24, 'last_message': lm(107, 7, 'I've sent the report. Take a look.', ago: 3000, sender: {'id': 7, 'first_name': 'Usman', 'last_name': ''})}),
+      Chat.fromJson({'id': 17, 'type': 'group', 'title': 'Office Team', 'member_count': 24, 'last_message': lm(107, 7, 'The report is ready. Take a look.', ago: 3000, sender: {'id': 7, 'first_name': 'Usman', 'last_name': ''})}),
       Chat.fromJson({'id': 18, 'type': 'private', 'title': 'Saved Messages', 'is_saved_messages': true, 'peer': {'id': 1, 'first_name': 'Me'}, 'last_message': lm(108, 1, 'Travel itinerary', type: 'file', ago: 6000)}),
     ];
     Widget chatList() => Scaffold(
