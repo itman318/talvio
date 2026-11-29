@@ -102,6 +102,14 @@ void _android() {
     xml = xml.replaceFirstMapped(RegExp(r'<activity(\s+)android:name="\.MainActivity"'),
         (m) => '<activity${m[1]}android:name=".MainActivity"${m[1]}android:supportsPictureInPicture="true"${m[1]}android:resizeableActivity="true"');
   }
+  // Keep launcher and notification opens in one Android task.
+  xml = xml.replaceFirstMapped(RegExp(r'<activity\b[^>]*android:name="\.MainActivity"[^>]*>'), (m) {
+    var activity = m.group(0)!;
+    for (final attr in ['launchMode', 'documentLaunchMode', 'taskAffinity']) {
+      activity = activity.replaceAll(RegExp('\\s+android:$attr="[^"]*"'), '');
+    }
+    return activity.replaceFirst('>', ' android:launchMode="singleTask" android:documentLaunchMode="never">');
+  });
   manifest.writeAsStringSync(xml);
   stdout.writeln('✓ AndroidManifest.xml: permissions added, label = Hushavia');
 
