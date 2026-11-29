@@ -5,6 +5,9 @@
 name: Deploy
 
 on:
+  push:
+    branches: [release/apps-234bd9f]
+    paths: ['.github/workflows/deploy.yml']
   workflow_dispatch:
 
 permissions:
