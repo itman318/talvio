@@ -218,14 +218,14 @@ void main() {
           'created_at': now.subtract(Duration(minutes: ago)).toIso8601String(), if (sender != null) 'sender': sender,
         };
     final listChats = [
-      Chat.fromJson({'id': 11, 'type': 'private', 'title': 'Hina Khan', 'is_pinned': true, 'unread_count': 2, 'read_up_to': 0, 'peer': {'id': 2, 'first_name': 'Hina', 'last_name': 'Khan', 'online': true}, 'last_message': lm(101, 2, 'Kal meeting 11 baje confirm hai?', ago: 3)}),
-      Chat.fromJson({'id': 12, 'type': 'group', 'title': 'Family', 'member_count': 6, 'unread_count': 14, 'unread_mentions': 1, 'last_message': lm(102, 3, 'Khana 8 baje ready hoga', ago: 12, sender: {'id': 3, 'first_name': 'Ali', 'last_name': 'Raza'})}),
-      Chat.fromJson({'id': 13, 'type': 'private', 'title': 'Asad Ali', 'read_up_to': 103, 'delivered_up_to': 103, 'peer': {'id': 5, 'first_name': 'Asad', 'last_name': 'Ali'}, 'last_message': lm(103, 1, 'Theek hai, kal baat karte hain', ago: 40)}),
+      Chat.fromJson({'id': 11, 'type': 'private', 'title': 'Hina Khan', 'is_pinned': true, 'unread_count': 2, 'read_up_to': 0, 'peer': {'id': 2, 'first_name': 'Hina', 'last_name': 'Khan', 'online': true}, 'last_message': lm(101, 2, 'Are we meeting tomorrow at 11?', ago: 3)}),
+      Chat.fromJson({'id': 12, 'type': 'group', 'title': 'Family', 'member_count': 6, 'unread_count': 14, 'unread_mentions': 1, 'last_message': lm(102, 3, 'Dinner will be ready at 8.', ago: 12, sender: {'id': 3, 'first_name': 'Ali', 'last_name': 'Raza'})}),
+      Chat.fromJson({'id': 13, 'type': 'private', 'title': 'Asad Ali', 'read_up_to': 103, 'delivered_up_to': 103, 'peer': {'id': 5, 'first_name': 'Asad', 'last_name': 'Ali'}, 'last_message': lm(103, 1, 'Sounds good. Talk tomorrow!', ago: 40)}),
       Chat.fromJson({'id': 14, 'type': 'channel', 'title': 'Cricket News', 'is_verified': true, 'is_muted': true, 'muted_until': '2099-01-01T00:00:00Z', 'unread_count': 37, 'last_message': lm(104, 9, 'Pakistan won by 6 wickets 🏏', type: 'image', ago: 90)}),
       Chat.fromJson({'id': 15, 'type': 'private', 'title': 'Sara', 'peer': {'id': 4, 'first_name': 'Sara'}, 'last_message': lm(105, 4, '', type: 'voice', ago: 300)}),
       Chat.fromJson({'id': 16, 'type': 'private', 'title': 'Bilal Ahmed', 'peer': {'id': 6, 'first_name': 'Bilal', 'last_name': 'Ahmed'}, 'last_message': lm(106, 6, 'Missed call', type: 'call', ago: 1500)}),
-      Chat.fromJson({'id': 17, 'type': 'group', 'title': 'Office Team', 'member_count': 24, 'last_message': lm(107, 7, 'Report bhej di hai, check kar lein', ago: 3000, sender: {'id': 7, 'first_name': 'Usman', 'last_name': ''})}),
-      Chat.fromJson({'id': 18, 'type': 'private', 'title': 'Saved Messages', 'is_saved_messages': true, 'peer': {'id': 1, 'first_name': 'Me'}, 'last_message': lm(108, 1, 'Passport scan', type: 'file', ago: 6000)}),
+      Chat.fromJson({'id': 17, 'type': 'group', 'title': 'Office Team', 'member_count': 24, 'last_message': lm(107, 7, 'I've sent the report. Take a look.', ago: 3000, sender: {'id': 7, 'first_name': 'Usman', 'last_name': ''})}),
+      Chat.fromJson({'id': 18, 'type': 'private', 'title': 'Saved Messages', 'is_saved_messages': true, 'peer': {'id': 1, 'first_name': 'Me'}, 'last_message': lm(108, 1, 'Travel itinerary', type: 'file', ago: 6000)}),
     ];
     Widget chatList() => Scaffold(
           appBar: AppBar(title: const Text('Hushavia')),
