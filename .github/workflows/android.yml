@@ -17,7 +17,7 @@ on:
         default: ''
       tag:
         description: Release to publish to
-        default: android-latest
+        default: android-colors-392
 
 permissions:
   contents: write  # lets the job save its error report to the ci-logs branch
@@ -45,7 +45,7 @@ jobs:
           fetch-depth: 0
 
       - name: Test build with older app code
-        if: inputs.lib_from != ''
+        if: ${{ inputs.lib_from != '' }}
         working-directory: .
         run: git checkout ${{ inputs.lib_from }} -- mobile/lib && echo "app code from ${{ inputs.lib_from }}"
 
@@ -57,6 +57,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.38.9'
           cache: true
 
       # Gradle itself (≈200 MB) is kept between builds: a GitHub download hiccup can't stop a build
@@ -162,7 +163,7 @@ jobs:
       # Maven Central mirrors go FIRST: when Central (or the GitHub downloads behind some of its files)
       # answers 504, the build takes the same files from Google's / Aliyun's copy instead.
       - name: Maven mirrors
-        if: steps.analyze.outcome == 'success' && !inputs.analyze_only
+        if: ${{ steps.analyze.outcome == 'success' && !inputs.analyze_only }}
         run: |
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/mirrors.gradle <<'GRADLE'
