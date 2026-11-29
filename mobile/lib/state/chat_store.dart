@@ -515,6 +515,7 @@ class ChatStore extends ChangeNotifier {
   }
 
   Future<void> _loadMessages(int chatId, int gen) async {
+    final before = (_messages[chatId] ?? <Message>[]).where((m) => !m.isLocal).map((m) => m.id).toSet();
     final fresh = api.get('/chats/$chatId/messages', query: {'limit': '50'});
     fresh.ignore(); // offline: the error is handled at the await below, not reported as "unhandled"
     await _showCachedMessages(chatId); // while the server answers
@@ -538,7 +539,11 @@ class ChatStore extends ChangeNotifier {
       if (m.isLocal && arrived.contains(m.clientId)) unawaited(_forgetLocal(m));
     }
     final locals = (_messages[chatId] ?? []).where((m) => m.isLocal && !arrived.contains(m.clientId)).toList();
-    _messages[chatId] = [...locals, ...list];
+    // Preserve live arrivals that occurred while the history request was in flight.
+    final known = list.map((m) => m.id).toSet();
+    final newest = list.fold<int>(0, (n, m) => m.id > n ? m.id : n);
+    final live = (_messages[chatId] ?? <Message>[]).where((m) => !m.isLocal && !before.contains(m.id) && m.id > newest && known.add(m.id));
+    _messages[chatId] = [...locals, ...list, ...live]..sort(_byNewest);
     _hasMore[chatId] = data['has_more'] == true;
     notifyListeners();
   }
@@ -572,10 +577,8 @@ class ChatStore extends ChangeNotifier {
   /// After a reconnect: fetch anything we missed in the open chat; drop other caches.
   Future<void> _resync() async {
     final gen = _session;
-    try {
-      await loadChats();
-    } catch (_) {}
-    if (gen != _session) return;
+    // Recover the visible conversation without waiting for the chat list.
+    unawaited(loadChats().catchError((_) {}));
     final active = activeChatId;
     // chats with a message still sending (or failed) keep it: they are refreshed, not dropped
     final unsent = [for (final e in _messages.entries) if (e.key != active && e.value.any((m) => m.isLocal)) e.key];
@@ -583,7 +586,11 @@ class ChatStore extends ChangeNotifier {
     for (final k in unsent) {
       unawaited(loadMessages(k).catchError((_) {}));
     }
-    if (active == null || !_messages.containsKey(active)) return;
+    if (active == null) return;
+    if (!_messages.containsKey(active)) {
+      try { await loadMessages(active); } catch (_) {}
+      return;
+    }
     final list = _messages[active]!;
     final newest = list.firstWhere((m) => !m.isLocal, orElse: () => Message(id: 0, chatId: active, type: 'text', createdAt: DateTime.now()));
     try {
