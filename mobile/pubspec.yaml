@@ -89,8 +89,8 @@ dependencies:
 # profile photos and photos never load. Stay on the last versions before the switch
 # (shared_preferences_android moved to JNI in 2.5.0 the same way).
 dependency_overrides:
-  path_provider_android: 2.2.23
-  shared_preferences_android: 2.4.28
+  path_provider_android: 2.2.17
+  shared_preferences_android: 2.4.10
 
 dev_dependencies:
   flutter_test:
