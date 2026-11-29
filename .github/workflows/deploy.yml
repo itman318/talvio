@@ -7,7 +7,7 @@ name: Deploy
 on:
   push:
     branches: [release/apps-234bd9f]
-    paths: ['.github/workflows/deploy.yml', 'backend/public-home/**', 'backend/src/app.js', 'mobile/test/screens_preview_test.dart']
+    paths: ['.github/workflows/deploy.yml', 'backend/public-home/**', 'backend/src/app.js', 'backend/src/services/appupdate.service.js', 'mobile/test/screens_preview_test.dart']
   workflow_dispatch:
 
 permissions:
