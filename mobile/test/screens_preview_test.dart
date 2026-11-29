@@ -51,9 +51,9 @@ final _answers = <String, Object?>{
     'plus': [{'plan_id': 1, 'name': '1 month', 'months': 1, 'coins': 399}, {'plan_id': 4, 'name': '12 months', 'months': 12, 'coins': 3599}],
     'history': [
       {'id': 5, 'delta': 200, 'balance': 2450, 'kind': 'giveaway_win', 'note': 'Giveaway', 'peer': null, 'created_at': '2026-11-12T10:00:00Z'},
-      {'id': 4, 'delta': -50, 'balance': 2250, 'kind': 'gift_sent', 'note': 'Cake', 'peer': {'id': 2, 'name': 'Hina Khan'}, 'created_at': '2026-11-12T09:00:00Z'},
-      {'id': 3, 'delta': -100, 'balance': 2300, 'kind': 'tip_sent', 'note': 'Cricket News', 'peer': {'id': 3, 'name': 'Bilal'}, 'created_at': '2026-11-11T09:00:00Z'},
-      {'id': 2, 'delta': -300, 'balance': 2400, 'kind': 'sub_paid', 'note': 'Hina Daily', 'peer': {'id': 2, 'name': 'Hina Khan'}, 'created_at': '2026-11-11T08:00:00Z'},
+      {'id': 4, 'delta': -50, 'balance': 2250, 'kind': 'gift_sent', 'note': 'Cake', 'peer': {'id': 2, 'name': 'Emma Wilson'}, 'created_at': '2026-11-12T09:00:00Z'},
+      {'id': 3, 'delta': -100, 'balance': 2300, 'kind': 'tip_sent', 'note': 'Global Sports', 'peer': {'id': 3, 'name': 'Oliver'}, 'created_at': '2026-11-11T09:00:00Z'},
+      {'id': 2, 'delta': -300, 'balance': 2400, 'kind': 'sub_paid', 'note': 'Emma Daily', 'peer': {'id': 2, 'name': 'Emma Wilson'}, 'created_at': '2026-11-11T08:00:00Z'},
       {'id': 1, 'delta': 2900, 'balance': 2900, 'kind': 'purchase', 'note': null, 'peer': null, 'created_at': '2026-11-10T09:00:00Z'},
     ],
     'rules': 'Coins are for use inside Hushavia. They can’t be withdrawn or exchanged back for money.',
@@ -76,7 +76,7 @@ final _answers = <String, Object?>{
     {'id': 'diamond', 'name': 'Diamond', 'emoji': '💎', 'coins': 1000}, {'id': 'crown', 'name': 'Crown', 'emoji': '👑', 'coins': 2500}, {'id': 'rocket', 'name': 'Rocket', 'emoji': '🚀', 'coins': 5000},
   ],
   '/coins/giveaways/7': {'id': 7, 'status': 'open', 'entries': 128, 'joined': false, 'ends_at': DateTime.now().add(const Duration(hours: 5, minutes: 12)).toIso8601String(), 'winner_list': []},
-  '/coins/giveaways/8': {'id': 8, 'status': 'done', 'entries': 342, 'joined': true, 'ends_at': '2026-11-11T09:00:00Z', 'winner_list': [{'id': 1, 'name': 'Asad Ali', 'username': 'asad'}, {'id': 2, 'name': 'Hina Khan', 'username': null}]},
+  '/coins/giveaways/8': {'id': 8, 'status': 'done', 'entries': 342, 'joined': true, 'ends_at': '2026-11-11T09:00:00Z', 'winner_list': [{'id': 1, 'name': 'James Miller', 'username': 'james'}, {'id': 2, 'name': 'Emma Wilson', 'username': null}]},
 };
 
 class _Api implements ApiClient {
@@ -218,13 +218,13 @@ void main() {
           'created_at': now.subtract(Duration(minutes: ago)).toIso8601String(), if (sender != null) 'sender': sender,
         };
     final listChats = [
-      Chat.fromJson({'id': 11, 'type': 'private', 'title': 'Hina Khan', 'is_pinned': true, 'unread_count': 2, 'read_up_to': 0, 'peer': {'id': 2, 'first_name': 'Hina', 'last_name': 'Khan', 'online': true}, 'last_message': lm(101, 2, 'Are we meeting tomorrow at 11?', ago: 3)}),
-      Chat.fromJson({'id': 12, 'type': 'group', 'title': 'Family', 'member_count': 6, 'unread_count': 14, 'unread_mentions': 1, 'last_message': lm(102, 3, 'Dinner will be ready at 8.', ago: 12, sender: {'id': 3, 'first_name': 'Ali', 'last_name': 'Raza'})}),
-      Chat.fromJson({'id': 13, 'type': 'private', 'title': 'Asad Ali', 'read_up_to': 103, 'delivered_up_to': 103, 'peer': {'id': 5, 'first_name': 'Asad', 'last_name': 'Ali'}, 'last_message': lm(103, 1, 'Sounds good. Talk tomorrow!', ago: 40)}),
-      Chat.fromJson({'id': 14, 'type': 'channel', 'title': 'Cricket News', 'is_verified': true, 'is_muted': true, 'muted_until': '2099-01-01T00:00:00Z', 'unread_count': 37, 'last_message': lm(104, 9, 'Pakistan won by 6 wickets 🏏', type: 'image', ago: 90)}),
-      Chat.fromJson({'id': 15, 'type': 'private', 'title': 'Sara', 'peer': {'id': 4, 'first_name': 'Sara'}, 'last_message': lm(105, 4, '', type: 'voice', ago: 300)}),
-      Chat.fromJson({'id': 16, 'type': 'private', 'title': 'Bilal Ahmed', 'peer': {'id': 6, 'first_name': 'Bilal', 'last_name': 'Ahmed'}, 'last_message': lm(106, 6, 'Missed call', type: 'call', ago: 1500)}),
-      Chat.fromJson({'id': 17, 'type': 'group', 'title': 'Office Team', 'member_count': 24, 'last_message': lm(107, 7, 'The report is ready. Take a look.', ago: 3000, sender: {'id': 7, 'first_name': 'Usman', 'last_name': ''})}),
+      Chat.fromJson({'id': 11, 'type': 'private', 'title': 'Emma Wilson', 'is_pinned': true, 'unread_count': 2, 'read_up_to': 0, 'peer': {'id': 2, 'first_name': 'Emma', 'last_name': 'Wilson', 'online': true}, 'last_message': lm(101, 2, 'Are we meeting tomorrow at 11?', ago: 3)}),
+      Chat.fromJson({'id': 12, 'type': 'group', 'title': 'Family', 'member_count': 6, 'unread_count': 14, 'unread_mentions': 1, 'last_message': lm(102, 3, 'Dinner will be ready at 8.', ago: 12, sender: {'id': 3, 'first_name': 'Daniel', 'last_name': 'Brooks'})}),
+      Chat.fromJson({'id': 13, 'type': 'private', 'title': 'James Miller', 'read_up_to': 103, 'delivered_up_to': 103, 'peer': {'id': 5, 'first_name': 'James', 'last_name': 'Miller'}, 'last_message': lm(103, 1, 'Sounds good. Talk tomorrow!', ago: 40)}),
+      Chat.fromJson({'id': 14, 'type': 'channel', 'title': 'Global Sports', 'is_verified': true, 'is_muted': true, 'muted_until': '2099-01-01T00:00:00Z', 'unread_count': 37, 'last_message': lm(104, 9, 'What a fantastic match! 🏆', type: 'image', ago: 90)}),
+      Chat.fromJson({'id': 15, 'type': 'private', 'title': 'Sophia', 'peer': {'id': 4, 'first_name': 'Sophia'}, 'last_message': lm(105, 4, '', type: 'voice', ago: 300)}),
+      Chat.fromJson({'id': 16, 'type': 'private', 'title': 'Oliver Davis', 'peer': {'id': 6, 'first_name': 'Oliver', 'last_name': 'Davis'}, 'last_message': lm(106, 6, 'Missed call', type: 'call', ago: 1500)}),
+      Chat.fromJson({'id': 17, 'type': 'group', 'title': 'Office Team', 'member_count': 24, 'last_message': lm(107, 7, 'The report is ready. Take a look.', ago: 3000, sender: {'id': 7, 'first_name': 'Lucas', 'last_name': ''})}),
       Chat.fromJson({'id': 18, 'type': 'private', 'title': 'Saved Messages', 'is_saved_messages': true, 'peer': {'id': 1, 'first_name': 'Me'}, 'last_message': lm(108, 1, 'Travel itinerary', type: 'file', ago: 6000)}),
     ];
     Widget chatList() => Scaffold(
@@ -271,7 +271,7 @@ void main() {
           appBar: AppBar(title: Text(chat.title)),
           body: Builder(builder: (c) => ColoredBox(color: ChatColors.of(c).background, child: ListView(padding: const EdgeInsets.symmetric(vertical: 10), children: rows))),
         );
-    final priv = Chat.fromJson({'id': 5, 'type': 'private', 'title': 'Hina Khan', 'read_up_to': 6, 'delivered_up_to': 8, 'peer': {'id': 2, 'first_name': 'Hina', 'last_name': 'Khan'}});
+    final priv = Chat.fromJson({'id': 5, 'type': 'private', 'title': 'Emma Wilson', 'read_up_to': 6, 'delivered_up_to': 8, 'peer': {'id': 2, 'first_name': 'Emma', 'last_name': 'Wilson'}});
     MessageBubble b(Chat chat, Message m, {bool first = true, bool last = true, bool sender = false}) =>
         MessageBubble(message: m, chat: chat, isMine: m.senderId == 1, showSender: sender, firstInGroup: first, lastInGroup: last, showAvatar: last && chat.isGroup && m.senderId != 1);
     List<Widget> privRows() => [
@@ -281,12 +281,12 @@ void main() {
           b(priv, t(3, 1, 'Sab theek. Kal ki meeting ka time confirm ho gaya hai, 11 baje office me milte hain — file bhi sath le aana.', min: 1, edited: true), first: false),
           b(priv, t(4, 2, 'ok', min: 2), last: false),
           b(priv, t(5, 2, 'Check this: https://hushavia.com/plan and **bold**, _italic_, `code`', min: 2), first: false),
-          b(priv, t(6, 1, 'Done ✅', min: 3, reply: {'id': 5, 'sender_id': 2, 'sender_name': 'Hina Khan', 'type': 'text', 'text': 'Check this: https://hushavia.com/plan'})),
+          b(priv, t(6, 1, 'Done ✅', min: 3, reply: {'id': 5, 'sender_id': 2, 'sender_name': 'Emma Wilson', 'type': 'text', 'text': 'Check this: https://hushavia.com/plan'})),
           b(priv, t(7, 2, 'یہ پیغام اردو میں ہے، وقت الگ سطر پر رہے گا', min: 4)),
           b(priv, t(8, 1, 'Great news!', min: 5, reactions: [{'emoji': '❤️', 'count': 1}, {'emoji': '👍', 'count': 1}])),
-          b(priv, t(9, 2, 'Forwarded text with a longer line to see wrapping in the bubble', min: 6, fwd: 'Cricket News')),
+          b(priv, t(9, 2, 'Forwarded text with a longer line to see wrapping in the bubble', min: 6, fwd: 'Global Sports')),
           b(priv, t(10, 1, '🎉', min: 7)),
-          const SystemBubble(text: 'Hina Khan pinned a message'),
+          const SystemBubble(text: 'Emma Wilson pinned a message'),
           AlbumBubble(chat: priv, isMine: true, items: [for (var i = 0; i < 3; i++) t(20 + i, 1, '', min: 8, album: 'a1', type: 'image')]),
           AlbumBubble(chat: priv, isMine: false, items: [for (var i = 0; i < 5; i++) t(30 + i, 2, i == 0 ? 'Trip photos 🌄' : '', min: 9, album: 'a2', type: 'image')]),
         ];
@@ -297,16 +297,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     });
     final group = Chat.fromJson({'id': 5, 'type': 'group', 'title': 'Family', 'member_count': 6, 'read_up_to': 3});
-    final ali = AppUser.fromJson({'id': 3, 'first_name': 'Ali', 'last_name': 'Raza'});
-    final sara = AppUser.fromJson({'id': 4, 'first_name': 'Sara', 'last_name': ''});
+    final ali = AppUser.fromJson({'id': 3, 'first_name': 'Daniel', 'last_name': 'Brooks'});
+    final sara = AppUser.fromJson({'id': 4, 'first_name': 'Sophia', 'last_name': ''});
     List<Widget> groupRows() => [
           DateChip(date: day),
           b(group, t(1, 3, 'Aaj shaam ko sab aa rahe hain?', sender: ali), sender: true, last: false),
-          b(group, t(2, 3, 'Khana 8 baje', min: 1, sender: ali), first: false),
+          b(group, t(2, 3, 'Dinner at 8', min: 1, sender: ali), first: false),
           b(group, t(3, 1, 'Haan, main 7:30 tak pohanch jaunga', min: 2)),
           b(group, t(4, 4, '👍', min: 3, sender: sara), sender: true),
-          b(group, t(5, 4, 'Main dessert le aaungi', min: 3, sender: sara, reply: {'id': 2, 'sender_id': 3, 'sender_name': 'Ali Raza', 'type': 'text', 'text': 'Khana 8 baje'})),
-          AlbumBubble(chat: group, isMine: false, senderName: 'Ali Raza', sender: ali, showAvatar: true, items: [for (var i = 0; i < 4; i++) t(40 + i, 3, '', min: 5, album: 'a3', type: 'image', sender: ali)]),
+          b(group, t(5, 4, 'I will bring dessert', min: 3, sender: sara, reply: {'id': 2, 'sender_id': 3, 'sender_name': 'Daniel Brooks', 'type': 'text', 'text': 'Dinner at 8'})),
+          AlbumBubble(chat: group, isMine: false, senderName: 'Daniel Brooks', sender: ali, showAvatar: true, items: [for (var i = 0; i < 4; i++) t(40 + i, 3, '', min: 5, album: 'a3', type: 'image', sender: ali)]),
           b(group, Message.fromJson({'id': 60, 'chat_id': 5, 'sender_id': 1, 'type': 'poll', 'created_at': day.add(const Duration(minutes: 4)).toIso8601String(),
             'poll': {'id': 1, 'question': 'Kis din milna hai?', 'total_voters': 5, 'anonymous': false, 'my_votes': [0], 'options': [{'text': 'Saturday', 'votes': 3}, {'text': 'Sunday', 'votes': 2}]}})),
           AlbumBubble(chat: group, isMine: true, items: [for (var i = 0; i < 2; i++) t(50 + i, 1, i == 0 ? 'Yeh dekho' : '', min: 6, album: 'a4', type: 'image')]),
@@ -322,7 +322,7 @@ void main() {
       }
     }
 
-    await show(launcher((c) => sendGiftFlow(c, 5, 'Hina')), 'gift-picker', then: open);
+    await show(launcher((c) => sendGiftFlow(c, 5, 'Emma')), 'gift-picker', then: open);
     await show(launcher((c) => giveawayFlow(c, 5)), 'giveaway-form', then: open);
     await show(launcher((c) => tipFlow(c, _msg(9, 'text', const {}))), 'tip-sheet', then: open);
   });
