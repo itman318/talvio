@@ -52,6 +52,18 @@ jobs:
           if [ $bad = 1 ]; then echo "code check: FAILED — nothing was deployed" | tee -a deploy.txt; exit 1; fi
           echo "code check: ok" | tee -a deploy.txt
 
+      - name: Prepare actual UI previews
+        continue-on-error: true
+        run: |
+          mkdir -p backend/public-home/previews
+          git fetch --depth=1 origin ci-logs
+          git show FETCH_HEAD:screens/chat-list.png > /tmp/hushavia-chat.png
+          test -s /tmp/hushavia-chat.png
+          cp /tmp/hushavia-chat.png backend/public-home/previews/android.png
+          npm install --prefix /tmp/hushavia-preview playwright
+          /tmp/hushavia-preview/node_modules/.bin/playwright install --with-deps chromium
+          /tmp/hushavia-preview/node_modules/.bin/playwright screenshot --viewport-size="1440,900" --wait-for-timeout=3000 https://hushavia.com/web/ backend/public-home/previews/web.png
+
       - name: Package the backend
         run: |
           tar -czf hushavia-backend.tgz -C backend --exclude=node_modules --exclude=uploads --exclude=test --exclude=.env .
