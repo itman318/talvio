@@ -7,7 +7,7 @@ name: Deploy
 on:
   push:
     branches: [release/apps-234bd9f]
-    paths: ['.github/workflows/deploy.yml', 'backend/public-home/**', 'backend/src/app.js']
+    paths: ['.github/workflows/deploy.yml', 'backend/public-home/**', 'backend/src/app.js', 'mobile/test/screens_preview_test.dart']
   workflow_dispatch:
 
 permissions:
@@ -52,14 +52,19 @@ jobs:
           if [ $bad = 1 ]; then echo "code check: FAILED — nothing was deployed" | tee -a deploy.txt; exit 1; fi
           echo "code check: ok" | tee -a deploy.txt
 
-      - name: Prepare actual UI previews
-        continue-on-error: true
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+
+      - name: Generate fresh English Android screenshot
+        working-directory: mobile
         run: |
-          mkdir -p backend/public-home/previews
-          if git fetch --depth=1 origin ci-logs && git show FETCH_HEAD:screens/chat-list.png > /tmp/hushavia-chat.png && test -s /tmp/hushavia-chat.png; then
-            cp /tmp/hushavia-chat.png backend/public-home/previews/android.png
-          fi
-          # Do not publish transient sign-in QR codes as marketing screenshots.
+          flutter pub get
+          mkdir -p ../backend/public-home/previews
+          SCREENS_OUT="$PWD/build/website-screens" flutter test test/screens_preview_test.dart
+          test -s build/website-screens/chat-list.png
+          cp build/website-screens/chat-list.png ../backend/public-home/previews/android.png
 
       - name: Package the backend
         run: |
