@@ -4,8 +4,11 @@
 name: APK to server
 
 on:
+  push:
+    branches: [release/apps-234bd9f]
+    paths: ['.github/workflows/apk-to-server.yml']
   workflow_run:
-    workflows: ['Android APK']
+    workflows: ['Android APK', 'Desktop apps']
     types: [completed]
   workflow_dispatch:
 
@@ -18,7 +21,7 @@ concurrency:
 
 jobs:
   upload:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -34,6 +37,7 @@ jobs:
           echo "N=$N" >> "$GITHUB_ENV"
           mkdir dl
           gh release download android-latest -R "$R" -p hushavia.apk -p hushavia-arm32.apk -D dl
+          gh release download desktop-234bd9f -R "$R" -p hushavia-windows-setup.exe -p hushavia-windows.zip -p hushavia-macos.zip -p hushavia-linux.tar.gz -D dl
           mv dl/hushavia.apk "dl/hushavia-$N.apk"
           mv dl/hushavia-arm32.apk "dl/hushavia-arm32-$N.apk"
           python3 - "$N" <<'PY'
@@ -70,6 +74,11 @@ jobs:
           sshpass -e ssh $O root@"$HOST" "cd $D && mv latest.json.new latest.json && chmod 755 $D && chmod 644 * \
             && chown -R hushavia:hushavia $D 2>/dev/null; \
             ls -1t hushavia-[0-9]*.apk | tail -n +4 | xargs -r rm -f; ls -1t hushavia-arm32-*.apk | tail -n +4 | xargs -r rm -f; ls -la"
+          for f in hushavia-windows-setup.exe hushavia-windows.zip hushavia-macos.zip hushavia-linux.tar.gz; do
+            sshpass -e scp $O "dl/$f" root@"$HOST":$D/"$f.new"
+            sshpass -e ssh $O root@"$HOST" "chmod 644 $D/$f.new && mv $D/$f.new $D/$f"
+          done
+          sshpass -e ssh $O root@"$HOST" "cd $D && ln -sfn hushavia-$N.apk hushavia.apk && ln -sfn hushavia-arm32-$N.apk hushavia-arm32.apk"
           code=$(curl -s -o /dev/null -w '%{http_code}' "http://$HOST/download/hushavia-$N.apk" -r 0-99 || true)
           echo "download check: HTTP $code"
           echo "update check: $(curl -s "http://$HOST/api/app/update?build=1&abi=arm64-v8a" | head -c 300)"
