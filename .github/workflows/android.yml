@@ -4,7 +4,7 @@ name: Android APK
 
 on:
   push:
-    branches: [release/colors-392]
+    branches: [release/chat-reliability-393]
     paths: ['mobile/**', '.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
@@ -17,7 +17,7 @@ on:
         default: ''
       tag:
         description: Release to publish to
-        default: android-colors-392
+        default: android-chat-393
 
 permissions:
   contents: write  # lets the job save its error report to the ci-logs branch
@@ -235,8 +235,8 @@ jobs:
           echo "API_BASE=$API" >> "$GITHUB_ENV"
           # version number 10000+ (the 64-bit APK becomes 12000+): always above older builds, so it updates over them
           # every build has its own version: 1.1.<build> (shown in Settings, Devices and login codes)
-          VER="1.1.392"
-          DEFINES="--dart-define=API_BASE=$API --dart-define=APP_VERSION=$VER --build-name=$VER --build-number=$((10000 + 392))"
+          VER="1.1.393"
+          DEFINES="--dart-define=API_BASE=$API --dart-define=APP_VERSION=$VER --build-name=$VER --build-number=$((10000 + 393))"
           # one small APK per phone type (like Telegram): 64-bit phones (almost all) get hushavia.apk,
           # older 32-bit Android gets hushavia-arm32.apk, the x86_64 one is only for the emulator.
           # debug symbols are kept out of the app (smaller download).
@@ -287,9 +287,9 @@ jobs:
           if [ -f mobile/build/app/outputs/bundle/release/app-release.aab ]; then
             cp mobile/build/app/outputs/bundle/release/app-release.aab hushavia-playstore.aab; FILES="$FILES hushavia-playstore.aab"
           fi
-          R="${{ github.repository }}"; TAG="${{ inputs.tag || 'android-colors-392' }}"
-          TITLE="Hushavia Android (test build #392)"
-          NOTES="Hushavia 1.1.392 · built from ${{ github.sha }} (signing: $SIGNED, build #392). Server: ${API_BASE:-http://10.0.2.2:4000 (emulator only - set the API_BASE variable)}"
+          R="${{ github.repository }}"; TAG="${{ inputs.tag || 'android-chat-393' }}"
+          TITLE="Hushavia Android (test build #393)"
+          NOTES="Hushavia 1.1.393 · built from ${{ github.sha }} (signing: $SIGNED, build #393). Server: ${API_BASE:-http://10.0.2.2:4000 (emulator only - set the API_BASE variable)}"
           for i in 1 2 3; do
             if gh release view "$TAG" -R "$R" >/dev/null 2>&1; then
               gh release upload "$TAG" $FILES --clobber -R "$R" &&
