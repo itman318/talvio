@@ -12,8 +12,8 @@ const config = require('../config');
 const settings = require('./settings.service');
 
 const REPO = process.env.APP_RELEASE_REPO || 'itman318/talvio';
-const TAG = 'android-chat-393';
-const APPROVED_BUILD = 393;
+const TAG = 'android-chat-394';
+const APPROVED_BUILD = 394;
 const TTL_MS = 2 * 60 * 1000; // a new build reaches phones within ~2 minutes
 const FRESH_MS = 20 * 1000; // "Check for updates" button: ask GitHub again if older than this
 
@@ -56,7 +56,7 @@ function fromOwnServer() {
 
 async function latest({ fresh = false } = {}) {
   const own = fromOwnServer();
-  if (own && own.build === APPROVED_BUILD) return own;
+  if (own && own.build >= 393 && own.build <= APPROVED_BUILD) return own;
   return null;
   /* const age = Date.now() - cache.at;
   if (cache.at && age < (fresh ? FRESH_MS : TTL_MS)) return cache.data; // fresh (even "nothing")
