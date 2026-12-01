@@ -41,13 +41,13 @@ class PlayedVoices {
 /// The one voice-message player of the app.
 ///
 /// * only one voice message plays at a time;
-/// * when it ends, the next unplayed voice message in that chat starts by itself;
+/// * when it ends, the next voice message in that chat starts by itself;
 /// * it keeps playing when you leave the chat (a mini player shows it);
 /// * held to the ear (proximity sensor) the sound moves to the earpiece and the screen turns off.
 class VoicePlayback extends ChangeNotifier {
   VoicePlayback(this.services) {
     _stateSub = player.playerStateStream.listen((s) {
-      if (s.processingState == ProcessingState.completed) {
+      if (_advanceOnCompletion && !loading && s.playing && s.processingState == ProcessingState.completed && player.processingState == ProcessingState.completed) {
         _onFinished();
       } else {
         notifyListeners();
@@ -68,9 +68,11 @@ class VoicePlayback extends ChangeNotifier {
   /// Messages of a chat, newest first (set by the app from ChatStore).
   List<Message> Function(int chatId)? messagesOf;
 
-  /// My user id (auto-play skips my own voice messages).
+  /// My user id, used for listen receipts.
   int? Function()? myId;
 
+  int _generation = 0;
+  bool _advanceOnCompletion = false;
   Message? current;
   String title = '';
   bool loading = false;
@@ -82,9 +84,11 @@ class VoicePlayback extends ChangeNotifier {
 
   Future<void> toggle(Message m, {String title = ''}) async {
     if (isCurrent(m)) {
+      if (loading) return;
       if (player.playing) {
-        await player.pause();
+        await pause();
       } else {
+        _advanceOnCompletion = true;
         await player.play();
       }
       notifyListeners();
@@ -95,17 +99,23 @@ class VoicePlayback extends ChangeNotifier {
 
   Future<void> play(Message m, {String title = ''}) async {
     if (m.media == null) return;
+    final generation = ++_generation;
+    _advanceOnCompletion = false;
     current = m;
     this.title = title.isNotEmpty ? title : (m.sender?.name ?? 'Voice message');
     loading = true;
     notifyListeners();
     try {
+      await player.pause();
+      if (generation != _generation) return;
       final File f = (m.localFilePath != null && File(m.localFilePath!).existsSync())
           ? File(m.localFilePath!)
           : await services.media.get(m.media!);
-      if (!isCurrent(m)) return; // another one was started meanwhile
+      if (generation != _generation) return;
       await player.setFilePath(f.path);
+      if (generation != _generation) return;
       await player.setSpeed(speed);
+      if (generation != _generation) return;
       loading = false;
       notifyListeners();
       if (!m.isLocal) {
@@ -117,8 +127,16 @@ class VoicePlayback extends ChangeNotifier {
         }
       }
       _startProximity();
-      unawaited(player.play());
+      _advanceOnCompletion = true;
+      unawaited(player.play().catchError((Object e) {
+        if (generation == _generation) {
+          debugPrint('voice playback: $e');
+          unawaited(stop());
+        }
+      }));
     } catch (e) {
+      if (generation != _generation) return;
+      _stopProximity();
       debugPrint('voice: $e');
       loading = false;
       if (isCurrent(m)) current = null;
@@ -128,6 +146,8 @@ class VoicePlayback extends ChangeNotifier {
   }
 
   Future<void> pause() async {
+    _advanceOnCompletion = false;
+    if (loading) return stop();
     await player.pause();
     notifyListeners();
   }
@@ -148,37 +168,36 @@ class VoicePlayback extends ChangeNotifier {
 
   /// Stops and hides the mini player.
   Future<void> stop() async {
-    await player.stop();
+    ++_generation;
+    _advanceOnCompletion = false;
+    loading = false;
     current = null;
     _stopProximity();
     notifyListeners();
+    await player.stop();
   }
 
   void _onFinished() {
     final done = current;
-    player.pause();
-    player.seek(Duration.zero);
-    final next = done == null ? null : _nextUnplayed(done);
-    if (next != null) {
-      play(next).catchError((_) {});
+    _advanceOnCompletion = false;
+    final next = done == null ? null : nextVoice(done, messagesOf?.call(done.chatId) ?? const <Message>[]);
+    if (next == null) {
+      unawaited(stop());
     } else {
-      current = null;
-      _stopProximity();
-      notifyListeners();
+      unawaited(play(next).catchError((_) {}));
     }
   }
 
-  /// The next (older → newer) voice message in the same chat that I haven't played.
-  Message? _nextUnplayed(Message after) {
-    final list = messagesOf?.call(after.chatId) ?? const <Message>[];
-    final me = myId?.call();
-    Message? best;
-    for (final m in list) {
-      if (m.type != 'voice' || m.isLocal || m.viewOnce || m.id <= after.id) continue;
-      if (m.senderId == me || PlayedVoices.played(m.id)) continue;
-      if (best == null || m.id < best.id) best = m;
+  /// Choose the nearest later voice note even when the chat list is newest first.
+  static Message? nextVoice(Message after, Iterable<Message> messages) {
+    if (after.type != 'voice' || after.viewOnce || after.isLocal) return null;
+    Message? next;
+    for (final m in messages) {
+      if (m.chatId != after.chatId || m.topicId != after.topicId || m.threadId != after.threadId) continue;
+      if (m.type != 'voice' || m.viewOnce || m.media == null || m.id <= after.id) continue;
+      if (next == null || m.id < next.id) next = m;
     }
-    return best;
+    return next;
   }
 
   // ------------------------------------------------------------------ earpiece
@@ -219,6 +238,8 @@ class VoicePlayback extends ChangeNotifier {
 
   @override
   void dispose() {
+    ++_generation;
+    _advanceOnCompletion = false;
     _stateSub?.cancel();
     _proxSub?.cancel();
     player.dispose();

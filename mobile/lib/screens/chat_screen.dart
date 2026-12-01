@@ -3,6 +3,7 @@ import 'wallet_screen.dart' show walletSendForChat, walletRequestForChat;
 import '../state/voice_chat_manager.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_picker/file_picker.dart';
@@ -69,6 +70,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'secret_screens.dart';
 import 'channel_screens.dart';
 import 'forward_screen.dart';
+import 'organizer_screen.dart';
 import 'group_info_screen.dart';
 import 'group_admin_screens.dart';
 import 'user_profile_screen.dart';
@@ -308,6 +310,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _sendInline(Map<String, dynamic> result) async {
     final inline = _inline;
     if (inline == null) return;
+    final draft = _text.value;
     final reply = _replyTo;
     setState(() {
       _inline = null;
@@ -323,7 +326,14 @@ class _ChatScreenState extends State<ChatScreen> {
         if (reply != null) 'reply_to_id': reply.id,
       });
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      if (_text.text.isEmpty && _editing == null && _replyTo == null) {
+        setState(() {
+          _replyTo = reply;
+          _text.value = draft;
+        });
+      }
+      showError(context, e);
     }
   }
 
@@ -810,7 +820,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Pick a date & time and schedule the typed text.
   Future<void> _scheduleCurrent() async {
-    final text = _text.text.trim();
+    final draft = _text.text;
+    final text = draft.trim();
     if (text.isEmpty) return;
     final now = DateTime.now();
     final day = await showDatePicker(context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: now);
@@ -824,9 +835,8 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     try {
       await _store.scheduleText(chatId, text, at);
-      _text.clear();
       if (!mounted) return;
-      setState(() {});
+      if (_editing == null && _text.text == draft) _text.clear();
       showInfo(context, 'Scheduled for ${chatListTime(at)} ${messageTime(at)}');
     } catch (e) {
       if (mounted) showError(context, e);
@@ -842,22 +852,30 @@ class _ChatScreenState extends State<ChatScreen> {
     return true;
   }
 
-  Future<void> _sendFile(String path, {required String type, String? name, int? duration, String? albumId, List<int>? waveform, bool viewOnce = false}) async {
+  Future<void> _sendFile(String path, {required String type, String? name, int? duration, String? albumId, List<int>? waveform, bool viewOnce = false, String? photoCaption, String? originalDraft}) async {
     if (!_checkSize(path)) return;
     int? w;
     int? h;
     if (type == 'image') {
       try {
-        final img = await decodeImageFromList(await File(path).readAsBytes());
-        w = img.width;
-        h = img.height;
-        img.dispose();
+        final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+        try {
+          final descriptor = await ui.ImageDescriptor.encoded(buffer);
+          try {
+            w = descriptor.width;
+            h = descriptor.height;
+          } finally {
+            descriptor.dispose();
+          }
+        } finally {
+          buffer.dispose();
+        }
       } catch (_) {}
     }
     if (!mounted) return; // the chat was closed while the photo was being read
-    final caption = _text.text.trim();
+    final caption = (photoCaption ?? _text.text).trim();
     final noCaption = type == 'voice' || type == 'video_note';
-    if (caption.isNotEmpty && !noCaption) _text.clear();
+    if (!noCaption && (originalDraft == null ? caption.isNotEmpty : _text.text == originalDraft)) _text.clear();
     final reply = _replyTo;
     setState(() {
       _replyTo = null;
@@ -1124,9 +1142,13 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     final chat = _store.chatById(chatId) ?? _chat;
     final once = (chat?.isChannel ?? false) || (chat?.isSavedMessages ?? false) ? null : ValueNotifier(false);
-    final edited = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => ImageEditorScreen(path: path, viewOnce: once)));
-    if (edited == null) return;
-    await _sendFile(edited, type: 'image', name: edited == path ? name : 'photo.jpg', viewOnce: once?.value ?? false);
+    final draft = _text.text;
+    var caption = draft;
+    final edited = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => ImageEditorScreen(
+      path: path, viewOnce: once, initialCaption: draft, onCaptionChanged: (value) => caption = value,
+    )));
+    if (edited == null || !mounted) return;
+    await _sendFile(edited, type: 'image', name: edited == path ? name : 'photo.jpg', viewOnce: once?.value ?? false, photoCaption: caption, originalDraft: draft);
   }
 
   // ------------------------------------------------------------------ voice notes
@@ -1718,6 +1740,10 @@ class _ChatScreenState extends State<ChatScreen> {
         case 'video':
           if (chat.peer != null) startCall(context, chat.peer!, video: true);
           break;
+        case 'organizer':
+          final message = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => OrganizerScreen(chatId: chat.id, saved: chat.isSavedMessages)));
+          if (message != null && mounted) await _jumpToMessage(message);
+          break;
         case 'search':
           final found = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => GlobalSearchScreen(chatId: chat.id)));
           if (found != null && mounted) await _jumpToMessage(found, missing: 'That message is no longer in this chat');
@@ -2053,6 +2079,8 @@ class _ChatScreenState extends State<ChatScreen> {
             itemBuilder: (_) => [
               if (chat.peer != null && !chat.isSavedMessages && !chat.peer!.deleted && !chat.isBot && auth.feature('calls') && auth.feature('video_calls'))
                 _mi('video', Icons.videocam_outlined, 'Video call'),
+              if (chat.isChannel || chat.isSavedMessages)
+                _mi('organizer', Icons.inbox_outlined, chat.isChannel ? (chat.isAdmin ? 'Channel inbox' : 'Message channel') : 'Browse by source'),
               _mi('search', Icons.search_rounded, 'Search messages'),
               if (chat.isMulti && (chat.voiceChat != null || chat.can('manage_voice_chats')))
                 _mi('voice_chat', Icons.graphic_eq_rounded, chat.isGroup ? (chat.voiceChat != null ? 'Join group call' : 'Start group call') : (chat.voiceChat != null ? 'Join voice chat' : 'Start voice chat')),

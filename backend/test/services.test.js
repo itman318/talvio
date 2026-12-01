@@ -123,6 +123,9 @@ test('auth: OTP flow, wrong code, refresh rotation, logout', async () => {
   await db.query(`UPDATE sessions SET prev_valid_until = now() - interval '1 minute'`);
   await rejects(auth.refresh(s.refresh_token, '1.1.1.1'), 'invalid_refresh_token');
 
+  await db.query("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = $1", [ctx.sessionId]);
+  await rejects(auth.authenticate(r2.access_token), 'session_revoked');
+  await db.query("UPDATE sessions SET expires_at = now() + interval '1 day' WHERE id = $1", [ctx.sessionId]);
   await auth.logout(ctx.user.id, ctx.sessionId);
   await rejects(auth.authenticate(r2.access_token), 'session_revoked');
   assert.equal(lastEvent('sessions:revoked').reason, 'logout');

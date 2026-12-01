@@ -128,34 +128,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final chat = u == null ? null : store.chats.where((c) => c.peer?.id == u.id).firstOrNull;
     final other = u != null && !u.deleted && u.id != myId;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: u == null ? Theme.of(context).colorScheme.surface : Colors.transparent,
-        foregroundColor: u == null ? Theme.of(context).colorScheme.onSurface : Colors.white,
-        systemOverlayStyle: u == null ? null : SystemUiOverlayStyle.light,
-      ),
-      extendBodyBehindAppBar: true,
+      appBar: AppBar(title: const Text('Profile')),
       body: u == null
           ? Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator())
           : Stack(children: [
               ListView(
               padding: EdgeInsets.zero,
               children: [
-                ProfileHero(
-                  id: u.id,
-                  name: u.name,
-                  avatarUrl: u.avatarAbsolute,
-                  online: u.online,
-                  glow: u.isPremium,
-                  topPadding: MediaQuery.of(context).padding.top + 44,
-                  status: u.isBot ? 'bot' : (u.blockedMe ? 'has blocked you' : lastSeenText(u)),
-                  statusColor: u.online ? Brand.accent : null,
-                  badges: [
-                    if (u.isVerified) const Icon(Icons.verified_rounded, color: Brand.sky, size: 22),
-                    if (u.statusEmoji != null)
-                      EmojiStatusBadge(u, size: 21, padLeft: 0)
-                    else if (u.isPremium)
-                      const Icon(Icons.workspace_premium_rounded, color: Brand.premium, size: 22),
-                  ],
+                _ContactHeader(
+                  user: u,
+                  status: u.isBot ? 'Bot' : (u.blockedMe ? 'Has blocked you' : lastSeenText(u)),
                   actions: [
                     if (other) ...[
                       ProfileAction(icon: Icons.chat_bubble_rounded, label: 'Message', highlight: true, onTap: () => _message(u)),
@@ -186,7 +168,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             }
                           },
                         ),
-                      if (!u.isBot && auth.feature('secret_chats')) ProfileAction(icon: Icons.lock_rounded, label: 'Vault', onTap: () => startSecretChat(context, u)),
+
                     ],
                   ],
                 ),
@@ -232,7 +214,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 if (!u.deleted) HighlightsRow(key: ValueKey('hl${u.id}'), userId: u.id, mine: u.id == myId),
                 // shown only when there is something to show (no empty "no info" card, no raw ID numbers)
                 if (u.phone != null || u.username != null || u.bio.isNotEmpty || u.birthday != null)
-                SettingsGroup(title: 'Info', children: [
+                SettingsGroup(title: 'Contact details', children: [
                   if (u.phone != null)
                     SettingsTile(
                       icon: Icons.phone_rounded,
@@ -266,8 +248,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ),
                 ]),
                 if (!u.deleted && !u.isBot) _CatalogEntry(userId: u.id, name: u.name),
-                if (chat != null)
+                if (chat != null || (other && !u.isBot && auth.feature('secret_chats')))
                   SettingsGroup(children: [
+                    if (other && !u.isBot && auth.feature('secret_chats'))
+                      SettingsTile(icon: Icons.lock_outline_rounded, color: Theme.of(context).colorScheme.primary,
+                        title: 'Vault chat', onTap: () => startSecretChat(context, u)),
+                    if (chat != null)
                     SettingsTile(
                       icon: Icons.perm_media_rounded,
                       color: Brand.primary,
@@ -276,9 +262,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SharedMediaScreen(chat: chat))),
                     ),
                   ]),
-                if (other)
+                if (other && !u.isBot)
                   SettingsGroup(children: [
-                    if (!u.isBot)
                     SettingsTile(
                       icon: u.isContact ? Icons.person_remove_rounded : Icons.person_add_alt_1_rounded,
                       color: Brand.sky,
@@ -292,6 +277,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         title: 'Send coins',
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CoinsScreen(sendTo: u))),
                       ),
+                  ]),
+                if (other)
+                  SettingsGroup(title: 'Safety', children: [
                     SettingsTile(
                       icon: Icons.flag_rounded,
                       color: Brand.amber,
@@ -312,7 +300,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       },
                     ),
                   ]),
-                const SizedBox(height: 24),
+                SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
               ],
             ),
               // birthday today: fireworks and balloons for everyone who opens the profile
@@ -391,5 +379,71 @@ class _TagsRowState extends State<_TagsRow> {
   Widget build(BuildContext context) {
     if (TagLook.sorted(_tags).isEmpty) return const SizedBox.shrink();
     return Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: ProfileTags(_tags, center: true));
+  }
+}
+
+class _ContactHeader extends StatelessWidget {
+  const _ContactHeader({required this.user, required this.status, required this.actions});
+
+  final AppUser user;
+  final String status;
+  final List<ProfileAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Column(children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: user.isPremium ? Brand.premium : scheme.outlineVariant, width: 2),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: ClipOval(child: Avatar(id: user.id, name: user.name, url: user.avatarAbsolute, size: 80)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
+          Text(user.name, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+          if (user.isVerified) const Icon(Icons.verified_rounded, color: Brand.sky, size: 20),
+          if (user.statusEmoji != null) EmojiStatusBadge(user, size: 20, padLeft: 0)
+          else if (user.isPremium) const Icon(Icons.workspace_premium_rounded, color: Brand.premium, size: 20),
+        ]),
+        const SizedBox(height: 3),
+        Text(status, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Material(
+            color: scheme.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
+            clipBehavior: Clip.antiAlias,
+            child: LayoutBuilder(builder: (context, constraints) {
+              final labelScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+              final columns = (constraints.maxWidth / (72 * labelScale.clamp(1, 3))).floor().clamp(1, actions.length);
+              return Wrap(alignment: WrapAlignment.center, children: [
+                for (final action in actions)
+                  SizedBox(width: constraints.maxWidth / columns, child: InkWell(
+                    onTap: action.onTap,
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
+                      child: Column(children: [
+                        CircleAvatar(radius: 17,
+                          backgroundColor: action.highlight ? scheme.primary : scheme.surfaceContainerHighest,
+                          foregroundColor: action.highlight ? scheme.onPrimary : scheme.onSurfaceVariant,
+                          child: Icon(action.icon, size: 18)),
+                        const SizedBox(height: 5),
+                        Text(action.label, textAlign: TextAlign.center, style: theme.textTheme.labelMedium),
+                      ]),
+                    ),
+                  )),
+              ]);
+            }),
+          ),
+        ],
+      ]),
+    );
   }
 }
