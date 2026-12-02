@@ -520,7 +520,7 @@ class Message {
       case 'crypto':
         final c = meta?['crypto'] as Map?;
         if (c == null) return '💸 Crypto';
-        if (c['kind'] == 'request' && c['invoice'] is Map) return '🧾 Invoice · ${c['symbol']}${c['paid_tx'] != null ? ' · paid' : ''}';
+        if (c['kind'] == 'request' && c['invoice'] is Map) return '🧾 Invoice · ${c['symbol']}${c['paid_tx'] != null ? ' · payment sent' : ''}';
         return c['kind'] == 'request' ? '💸 Payment request · ${c['symbol']}' : '💸 Sent ${c['symbol']}';
       case 'call':
         final c = callMeta ?? const {};

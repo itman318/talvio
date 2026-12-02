@@ -168,7 +168,7 @@ function previewText(meta) {
   const base = 10n ** BigInt(c.decimals);
   const frac = (units % base).toString().padStart(c.decimals, '0').slice(0, 6).replace(/0+$/, '');
   const amt = `${units / base}${frac ? `.${frac}` : ''}`;
-  if (c.kind === 'request' && c.invoice) return `🧾 Invoice: ${amt} ${c.symbol}${c.paid_tx ? ' · paid' : ''}`;
+  if (c.kind === 'request' && c.invoice) return `🧾 Invoice: ${amt} ${c.symbol}${c.paid_tx ? ' · payment sent' : ''}`;
   return c.kind === 'request' ? `💸 Request: ${amt} ${c.symbol}` : `💸 Sent ${amt} ${c.symbol}`;
 }
 
@@ -181,12 +181,14 @@ async function linkPayment(chatId, senderId, replyToId, meta) {
   if (!replyToId || !c || c.kind !== 'sent') return null;
   const req = await db.one(`SELECT * FROM messages WHERE id = $1 AND chat_id = $2 AND type = 'crypto' AND deleted_at IS NULL`, [replyToId, chatId]);
   const r = req && req.meta && req.meta.crypto;
-  if (!r || r.kind !== 'request' || r.paid_tx) return null;
+  if (!r || r.kind !== 'request') return null;
+  // already paid: only the same payer can replace it (their earlier transfer failed and they paid again)
+  if (r.paid_tx && (Number(r.paid_by) !== Number(senderId) || r.paid_tx === c.tx)) return null;
   if (Number(req.sender_id) === Number(senderId)) return null; // you don't pay your own bill
   if (r.network !== c.network || String(r.to).toLowerCase() !== String(c.to).toLowerCase() || r.amount !== c.amount) return null;
   if (String(r.contract || '').toLowerCase() !== String(c.contract || '').toLowerCase()) return null;
   const meta2 = { ...req.meta, crypto: { ...r, paid_tx: c.tx, paid_by: Number(senderId), paid_at: new Date().toISOString() } };
-  return db.one(`UPDATE messages SET meta = $2 WHERE id = $1 AND NOT (meta->'crypto' ? 'paid_tx') RETURNING *`, [req.id, JSON.stringify(meta2)]);
+  return db.one(`UPDATE messages SET meta = $2 WHERE id = $1 AND COALESCE(meta->'crypto'->>'paid_tx', '') = $3 RETURNING *`, [req.id, JSON.stringify(meta2), r.paid_tx || '']);
 }
 
 module.exports = { setMine, getFor, cardMeta, previewText, linkPayment, isTron, isEvm, isUtxoAddress, isSol, NETWORKS };
