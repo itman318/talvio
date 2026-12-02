@@ -456,7 +456,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (result?.available == true) {
                     await showUpdateSheet(context);
                   } else {
-                    showInfo(context, AppUpdater.currentBuild == 0 ? 'Updates work in the release app' : result?.build == AppUpdater.currentBuild ? '✅ You have the newest Hushavia' : 'Could not confirm the latest version. Please try again.');
+                    // the server answered without an update: this build is the newest one offered (it can even be newer
+                    // than the published one, e.g. a test build); no answer at all = no connection
+                    showInfo(context, AppUpdater.currentBuild == 0 ? 'Updates work in the release app' : result != null ? '✅ You have the newest Hushavia' : 'Could not check for updates. Check your connection and try again.');
                   }
                 },
               ),

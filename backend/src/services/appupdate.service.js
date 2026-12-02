@@ -95,7 +95,7 @@ async function check({ build, abi, fresh = false, base = '' } = {}) {
   const notes = String((await settings.get('app_update_notes')) || '');
   const minVersion = await settings.get('min_app_version');
   const force = olderThan(`1.1.${current}`, minVersion);
-  if (!l || !current) return { update: false, force, current_build: current };
+  if (!l || !current) return { update: false, force, current_build: current, latest_build: l ? l.build : null };
   const asset = l.assets[ABI_FILES[abi] || 'hushavia.apk']; // never another CPU's APK: it wouldn't install
   if (!asset || l.build <= current) return { update: false, force, current_build: current, latest_build: l.build };
   return {
