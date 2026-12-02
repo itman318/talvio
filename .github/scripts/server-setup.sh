@@ -352,8 +352,9 @@ install -d -m 755 /var/www/hushavia-acme/.well-known/acme-challenge
 TLS_CERT=/etc/letsencrypt/live/hushavia.com/fullchain.pem
 TLS_KEY=/etc/letsencrypt/live/hushavia.com/privkey.pem
 # Keep HTTPS configured during every later deployment, including certificate renewal.
+# HTTP/2: many photos load at once over one connection; session cache: returning apps skip most of the TLS handshake.
 enable_domain_tls() {
-  sed -i '/listen \[::\]:80 default_server;/a\    listen 443 ssl;\n    listen [::]:443 ssl;\n    ssl_certificate /etc/letsencrypt/live/hushavia.com/fullchain.pem;\n    ssl_certificate_key /etc/letsencrypt/live/hushavia.com/privkey.pem;\n    ssl_protocols TLSv1.2 TLSv1.3;' /etc/nginx/sites-available/hushavia
+  sed -i '/listen \[::\]:80 default_server;/a\    listen 443 ssl http2;\n    listen [::]:443 ssl http2;\n    ssl_certificate /etc/letsencrypt/live/hushavia.com/fullchain.pem;\n    ssl_certificate_key /etc/letsencrypt/live/hushavia.com/privkey.pem;\n    ssl_protocols TLSv1.2 TLSv1.3;\n    ssl_session_cache shared:HushTLS:10m;\n    ssl_session_timeout 1d;\n    ssl_session_tickets off;' /etc/nginx/sites-available/hushavia
 }
 if [ -s "$TLS_CERT" ] && [ -s "$TLS_KEY" ]; then
   enable_domain_tls

@@ -26,6 +26,7 @@ jobs:
           sshpass -e scp $SSH_OPTS .github/scripts/diagnose.js root@"$HOST":/root/diagnose.js
           echo "from GitHub (US): health $(curl -s -o /dev/null -w '%{time_total}s' "http://$HOST/health")" > diag.txt
           echo "from GitHub (https): $(curl -s -o /dev/null -w 'dns %{time_namelookup}s · connect %{time_connect}s · tls %{time_appconnect}s · first byte %{time_starttransfer}s · total %{time_total}s' https://hushavia.com/health)" >> diag.txt
+          echo "from GitHub: http version $(curl -s -o /dev/null --http2 -w '%{http_version}' https://hushavia.com/health) · tls resumed $(curl -s -o /dev/null -w '%{time_appconnect}' https://hushavia.com/health https://hushavia.com/health -w ' %{time_appconnect}\n' | tail -1)" >> diag.txt
           echo "from GitHub (home page): $(curl -s -o /dev/null --compressed -w 'first byte %{time_starttransfer}s · total %{time_total}s · %{size_download} bytes' https://hushavia.com/)" >> diag.txt
           echo "from GitHub: TURN tcp 3478 $(timeout 8 bash -c "</dev/tcp/$HOST/3478" 2>/dev/null && echo OPEN || echo CLOSED)" >> diag.txt
           sshpass -e ssh $SSH_OPTS root@"$HOST" 'bash -s' >> diag.txt 2>&1 <<'REMOTE'
