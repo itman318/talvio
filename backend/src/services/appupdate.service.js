@@ -95,9 +95,12 @@ async function check({ build, abi, fresh = false, base = '' } = {}) {
   const notes = String((await settings.get('app_update_notes')) || '');
   const minVersion = await settings.get('min_app_version');
   const force = olderThan(`1.1.${current}`, minVersion);
-  if (!l || !current) return { update: false, force, current_build: current, latest_build: l ? l.build : null };
+  // "nothing newer" is reported as the phone's own build, so apps already installed (which compare the two
+  // numbers) say "you have the newest" instead of "could not confirm" — e.g. on a test build newer than the published one
+  if (!current) return { update: false, force, current_build: current, latest_build: l ? l.build : null };
+  if (!l) return { update: false, force, current_build: current, latest_build: current };
   const asset = l.assets[ABI_FILES[abi] || 'hushavia.apk']; // never another CPU's APK: it wouldn't install
-  if (!asset || l.build <= current) return { update: false, force, current_build: current, latest_build: l.build };
+  if (!asset || l.build <= current) return { update: false, force, current_build: current, latest_build: Math.max(l.build, current) };
   return {
     update: true,
     force,
