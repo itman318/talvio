@@ -43,6 +43,7 @@ jobs:
           echo "--- speed: server load"
           echo "cpus=$(nproc) load=$(cut -d' ' -f1-3 /proc/loadavg) · node rss=$(ps -C node -o rss= | sort -n | tail -1 | awk '{printf "%d MB", $1/1024}') · swap used=$(free -m | awk '/Swap/{print $3}') MB"
           echo "open connections (https/socket): $(ss -tn state established '( sport = :443 )' | tail -n +2 | wc -l) · to node: $(ss -tn state established '( dport = :4000 )' | tail -n +2 | wc -l)"
+          echo "message send timing (server side, last 24h):"; journalctl -u hushavia --since '-24 hours' 2>/dev/null | grep -o 'send timing:.*' | tail -6
           echo "--- speed: media (last 7 days)"
           sudo -u postgres psql -d hushavia -tAc "SELECT coalesce(split_part(mime,'/',1),'?')||': '||count(*)||' files · avg '||pg_size_pretty(avg(size)::bigint)||' · biggest '||pg_size_pretty(max(size)) FROM media WHERE created_at > now()-interval '7 days' GROUP BY 1 ORDER BY count(*) DESC LIMIT 5" 2>&1 | head -5
           echo "nginx: request times logged=$(grep -c request_time /etc/nginx/nginx.conf /etc/nginx/sites-enabled/* 2>/dev/null | awk -F: '{s+=$2} END{print s+0}') · http2=$(grep -c 'http2' /etc/nginx/sites-enabled/* 2>/dev/null | awk -F: '{s+=$2} END{print s+0}') · media served by: $(grep -E 'location .*(media|uploads)' /etc/nginx/sites-enabled/* 2>/dev/null | head -2 | tr -s ' ' | tr '\n' ' ')"

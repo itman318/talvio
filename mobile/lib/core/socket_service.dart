@@ -87,6 +87,9 @@ class SocketService {
           .enableForceNew()
           .disableAutoConnect()
           .enableReconnection()
+          // back quickly after a network switch (default waits 1–5 s between tries)
+          .setReconnectionDelay(300)
+          .setReconnectionDelayMax(3000)
           .build(),
     );
     s.onConnect((_) {

@@ -737,6 +737,9 @@ class ChatStore extends ChangeNotifier {
     // Time-limited shares and disappearing messages must not be replayed later.
     final durable = !m.viewOnce && m.meta?['live'] == null &&
         chatById(m.chatId)?.disappearAfterSec == 0;
+    // on screen at once; the copy kept for a restart is written right after (a disk flush, or copying a
+    // big video, used to hold the bubble back)
+    _insertLocal(m);
     if (durable) {
       try {
         final parent = await _outboxDir(m.senderId!);
@@ -766,9 +769,7 @@ class ChatStore extends ChangeNotifier {
         if (gen == _session) notices.add('Could not save this message for restart');
       }
     }
-    if (gen != _session) return false;
-    _insertLocal(m);
-    return true;
+    return gen == _session;
   }
 
   Future<void> _forgetLocal(Message m) async {
@@ -1060,9 +1061,15 @@ class ChatStore extends ChangeNotifier {
     final payload = <String, dynamic>{...local.outbox!, 'chat_id': local.chatId, 'client_id': local.clientId};
     Map<String, dynamic>? r;
     ApiException? lastNet;
+    Future<Map<String, dynamic>>? slowSocket;
     if (socket.isConnected) {
+      final viaSocket = socket.request('message:send', payload, timeout: const Duration(seconds: 8));
       try {
-        r = Map<String, dynamic>.from(await socket.request('message:send', payload, timeout: const Duration(seconds: 8)) as Map);
+        r = Map<String, dynamic>.from(await viaSocket.timeout(const Duration(milliseconds: 2500)) as Map);
+      } on TimeoutException {
+        // no answer in 2.5 s: the connection is probably half-dead (network switch) — send over HTTPS
+        // as well instead of waiting 8 s; the server keeps one copy (same client id)
+        slowSocket = viaSocket..ignore();
       } on ApiException catch (e) {
         if (generation != _session) return null;
         if (e.status == 429) {
@@ -1085,6 +1092,12 @@ class ChatStore extends ChangeNotifier {
       } catch (_) {}
     }
     if (generation != _session) return null;
+    if (r == null && slowSocket != null) {
+      try {
+        r = Map<String, dynamic>.from(await slowSocket as Map);
+      } catch (_) {}
+      if (generation != _session) return null;
+    }
     if (r == null) {
       _waitForNetwork(local, lastNet?.message);
       return null;

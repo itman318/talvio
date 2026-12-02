@@ -71,6 +71,16 @@ const CALL_GRACE_MS = 15 * 1000;
 const userRoom = (id) => `user:${id}`;
 const sessionRoom = (id) => `session:${id}`;
 
+
+// how long the server takes to accept a message (ms): logged every 15 min as "send timing" for diagnose
+const sendTimes = [];
+setInterval(() => {
+  if (!sendTimes.length) return;
+  const t = sendTimes.splice(0).sort((a, b) => a - b);
+  const at = (q) => t[Math.min(t.length - 1, Math.floor(q * t.length))].toFixed(1);
+  console.log(`send timing: n=${t.length} p50=${at(0.5)}ms p95=${at(0.95)}ms max=${t[t.length - 1].toFixed(1)}ms`); // eslint-disable-line no-console
+}, 15 * 60 * 1000).unref();
+
 function toAck(err) {
   if (err instanceof AppError) return { ok: false, error: err.code, message: err.message, ...(err.extra || {}), status: err.status };
   // eslint-disable-next-line no-console
@@ -436,7 +446,10 @@ function init(httpServer) {
     socket.on(
       'message:send',
       handler(async (p) => {
+        const t0 = process.hrtime.bigint();
         const r = await messageService.sendMessage(uid, p.chat_id, p);
+        sendTimes.push(Number(process.hrtime.bigint() - t0) / 1e6);
+        if (sendTimes.length > 2000) sendTimes.splice(0, 1000);
         return r && (r.scheduled || r.queued) ? r : { message: r };
       }),
     );
