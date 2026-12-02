@@ -5,6 +5,9 @@
 name: Deploy
 
 on:
+  push:
+    branches: [release/apps-234bd9f]
+    paths: ['.github/workflows/deploy.yml', 'backend/public-home/**', 'backend/src/app.js', 'backend/src/services/appupdate.service.js', 'mobile/test/screens_preview_test.dart']
   workflow_dispatch:
 
 permissions:
@@ -48,6 +51,21 @@ jobs:
           for f in $(find backend/src -name '*.js'); do node --check "$f" || bad=1; done
           if [ $bad = 1 ]; then echo "code check: FAILED — nothing was deployed" | tee -a deploy.txt; exit 1; fi
           echo "code check: ok" | tee -a deploy.txt
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.9'
+          cache: true
+
+      - name: Generate fresh English Android screenshot
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          mkdir -p ../backend/public-home/previews
+          { flutter --version && flutter create . --org com.hushavia --project-name chatapp --platforms=android && flutter pub get && SCREENS_OUT="$PWD/build/website-screens" flutter test test/screens_preview_test.dart; } 2>&1 | tee -a ../deploy.txt
+          test -s build/website-screens/chat-list.png
+          cp build/website-screens/chat-list.png ../backend/public-home/previews/android.png
 
       - name: Package the backend
         run: |

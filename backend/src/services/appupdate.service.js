@@ -12,7 +12,8 @@ const config = require('../config');
 const settings = require('./settings.service');
 
 const REPO = process.env.APP_RELEASE_REPO || 'itman318/talvio';
-const TAG = process.env.APP_RELEASE_TAG || 'android-latest';
+const TAG = 'android-chat-394';
+const APPROVED_BUILD = 394;
 const TTL_MS = 2 * 60 * 1000; // a new build reaches phones within ~2 minutes
 const FRESH_MS = 20 * 1000; // "Check for updates" button: ask GitHub again if older than this
 
@@ -55,8 +56,9 @@ function fromOwnServer() {
 
 async function latest({ fresh = false } = {}) {
   const own = fromOwnServer();
-  if (own) return own;
-  const age = Date.now() - cache.at;
+  if (own && own.build >= 393 && own.build <= APPROVED_BUILD) return own;
+  return null;
+  /* const age = Date.now() - cache.at;
   if (cache.at && age < (fresh ? FRESH_MS : TTL_MS)) return cache.data; // fresh (even "nothing")
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${TAG}`, {
@@ -65,11 +67,11 @@ async function latest({ fresh = false } = {}) {
     });
     if (!res.ok) throw new Error(`github ${res.status}`);
     const data = parseRelease(await res.json());
-    if (data) cache = { at: Date.now(), data };
+    if (data && data.build === APPROVED_BUILD) cache = { at: Date.now(), data };
   } catch (_) {
     cache.at = Date.now() - TTL_MS + 60 * 1000; // GitHub down: try again in a minute, keep the last answer
   }
-  return cache.data;
+  return cache.data?.build === APPROVED_BUILD ? cache.data : null; */
 }
 
 const ABI_FILES = { 'armeabi-v7a': 'hushavia-arm32.apk', x86_64: 'hushavia-x86_64-emulator.apk' };
