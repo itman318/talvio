@@ -319,7 +319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(children: [
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: Avatar(id: me.id, name: me.name, url: me.avatarAbsolute, size: 48),
+                  leading: Avatar(id: me.id, name: me.name, url: me.avatarAbsolute, size: 48, round: true),
                   title: Row(children: [
                     Flexible(child: Text(me.name, maxLines: 2, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),

@@ -221,6 +221,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       color: Brand.green,
                       title: u.phone!,
                       subtitle: 'Mobile · tap to copy',
+                      trailingWidget: Icon(Icons.copy_rounded, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.55)),
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: u.phone!));
                         showInfo(context, 'Phone number copied');
@@ -232,6 +233,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       color: Brand.sky,
                       title: '@${u.username}',
                       subtitle: 'Username · tap to copy',
+                      trailingWidget: Icon(Icons.copy_rounded, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.55)),
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: '@${u.username}'));
                         showInfo(context, 'Username copied');
@@ -250,9 +252,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 if (!u.deleted && !u.isBot) _CatalogEntry(userId: u.id, name: u.name),
                 if (chat != null || (other && !u.isBot && auth.feature('secret_chats')))
                   SettingsGroup(children: [
-                    if (other && !u.isBot && auth.feature('secret_chats'))
-                      SettingsTile(icon: Icons.lock_outline_rounded, color: Theme.of(context).colorScheme.primary,
-                        title: 'Vault chat', onTap: () => startSecretChat(context, u)),
                     if (chat != null)
                     SettingsTile(
                       icon: Icons.perm_media_rounded,
@@ -261,6 +260,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       subtitle: 'Photos, files, links and voice',
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SharedMediaScreen(chat: chat))),
                     ),
+                    if (other && !u.isBot && auth.feature('secret_chats'))
+                      SettingsTile(icon: Icons.lock_outline_rounded, color: Theme.of(context).colorScheme.primary,
+                        title: 'Vault chat', onTap: () => startSecretChat(context, u)),
                   ]),
                 if (other && !u.isBot)
                   SettingsGroup(children: [
@@ -272,7 +274,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ),
                     if (!u.isBot && !u.blocked && !u.blockedMe && auth.feature('coins'))
                       SettingsTile(
-                        icon: Icons.card_giftcard_rounded,
+                        icon: Icons.monetization_on_rounded,
                         color: const Color(0xFFF5A623),
                         title: 'Send coins',
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CoinsScreen(sendTo: u))),

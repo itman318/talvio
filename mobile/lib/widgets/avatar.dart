@@ -10,13 +10,15 @@ List<Color> gradientForId(int id) => Brand.avatarGradients[id.abs() % Brand.avat
 
 /// Ember avatar: soft rounded square ("squircle") with a gradient + initials, or the photo.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.id, required this.name, this.url, this.size = 48, this.icon});
+  const Avatar({super.key, required this.id, required this.name, this.url, this.size = 48, this.icon, this.round = false});
 
   final int id;
   final String name;
   final String? url;
   final double size;
   final IconData? icon;
+  /// round (like profile pages) instead of the soft square used in lists
+  final bool round;
 
   String get _initials {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty && !p.startsWith('@')).toList();
@@ -34,7 +36,7 @@ class Avatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: gradientForId(id), begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(size * 0.34),
+        borderRadius: BorderRadius.circular(round ? size / 2 : size * 0.34),
       ),
       child: icon != null
           ? Icon(icon, color: Colors.white, size: size * 0.5)
@@ -43,7 +45,7 @@ class Avatar extends StatelessWidget {
     if (url == null) return fallback;
     final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
     return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.34),
+      borderRadius: BorderRadius.circular(round ? size / 2 : size * 0.34),
       // kept on the phone (a picture's address never changes), so lists open with faces already there
       child: CachedNetworkImage(
         // lists: the server's 256 px avatar (a few KB) instead of the uploaded 1024 px photo
