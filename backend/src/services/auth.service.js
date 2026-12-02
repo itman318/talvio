@@ -95,6 +95,13 @@ async function issueCode(target, kind, ip, opts = {}) {
     }
   }
 
+  // No SMS service set up yet: a phone number that can't get the code in the app gets a clear answer
+  // instead of a code that never arrives
+  if (kind === 'phone' && delivery === 'phone' && !config.otp.devMode && config.sms.provider === 'console') {
+    await db.query('UPDATE otp_codes SET consumed_at = now() WHERE phone = $1 AND consumed_at IS NULL', [target]);
+    throw badRequest('sms_unavailable', 'Codes by SMS are not available yet. Please log in or sign up with your email address.');
+  }
+
   // OTP dev mode stays as it is until the domain and email are set up (owner's decision)
   const showCode = config.otp.devMode;
   if (showCode) {

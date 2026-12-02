@@ -50,6 +50,7 @@ server.listen(config.port, process.env.HOST || (config.isProd && config.trustPro
 function shutdown(signal) {
   // eslint-disable-next-line no-console
   console.log(`${signal} received, shutting down...`);
+  clearInterval(scheduler); // no background jobs on a closing database
   server.close(() => {
     db.close().finally(() => process.exit(0));
   });
