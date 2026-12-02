@@ -103,6 +103,7 @@ jobs:
           echo "calls last 7d: $(sudo -u postgres psql -d hushavia -tAc "SELECT status||'='||count(*) FROM calls WHERE created_at > now() - interval '7 days' GROUP BY status" 2>&1 | tr '\n' ' ')"
           echo "--- security"
           echo "launch settings: OTP_DEV_MODE=$(grep -E '^OTP_DEV_MODE=' /etc/hushavia/hushavia.env | cut -d= -f2) · MAIL_PROVIDER=$(grep -E '^MAIL_PROVIDER=' /etc/hushavia/hushavia.env | cut -d= -f2) · PUBLIC_URL=$(grep -E '^PUBLIC_URL=' /etc/hushavia/hushavia.env | cut -d= -f2) · SMS=$(grep -E '^SMS_PROVIDER=' /etc/hushavia/hushavia.env | cut -d= -f2) · STRIPE=$(grep -cE '^STRIPE_SECRET_KEY=.+' /etc/hushavia/hushavia.env)"
+          echo "settings: $(sudo -u postgres psql -d hushavia -tAc "SELECT string_agg(key||'='||value::text, ' · ') FROM app_settings WHERE key IN ('login_phone_enabled','login_email_enabled','registrations_open','maintenance_mode','min_app_version')" 2>/dev/null) · users=$(sudo -u postgres psql -d hushavia -tAc "SELECT count(*) FROM users WHERE NOT is_bot")"
           echo "https cert: $(echo | timeout 8 openssl s_client -connect 127.0.0.1:443 -servername hushavia.com 2>/dev/null | openssl x509 -noout -enddate -subject 2>/dev/null | tr '\n' ' ')"
           echo "backups: $(ls -1t /var/backups/hushavia/*.sql.gz 2>/dev/null | head -2 | xargs -r ls -la | awk '{print $5, $6, $7, $9}' | tr '\n' ';') offsite: none configured"
           echo "fail2ban: $(systemctl is-active fail2ban) · $(fail2ban-client status sshd 2>/dev/null | grep -E 'Currently banned|Total banned' | tr -s ' \t' ' ' | tr '\n' ' ')"
