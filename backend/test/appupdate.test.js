@@ -7,6 +7,8 @@ const fs = require('fs');
 const path = require('path');
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://chat:chat@127.0.0.1:5432/chatapp_test';
+process.env.APP_UPDATE_MIN_BUILD = '0'; // tests use made-up build numbers: no approved range
+process.env.APP_UPDATE_MAX_BUILD = '0';
 process.env.DOWNLOAD_DIR = fs.mkdtempSync(path.join(require('os').tmpdir(), 'hushavia-dl-'));
 
 const db = require('../src/db');
@@ -77,5 +79,17 @@ test('own server first: latest.json + the APK in the downloads folder, full addr
   assert.equal(r.sha256, 'ff');
   const arm32 = await updates.check({ build: '228', abi: 'armeabi-v7a', base: 'http://x' });
   assert.equal(arm32.update, false, 'a 32-bit phone is never offered the 64-bit APK');
+  fs.unlinkSync(path.join(dir, 'latest.json'));
+});
+
+test('only builds in the approved range are offered', async () => {
+  const dir = process.env.DOWNLOAD_DIR;
+  fs.writeFileSync(path.join(dir, 'hushavia-500.apk'), 'apk');
+  fs.writeFileSync(path.join(dir, 'latest.json'), JSON.stringify({ build: 500, files: { 'hushavia.apk': { file: 'hushavia-500.apk', size: 3 } } }));
+  process.env.APP_UPDATE_MAX_BUILD = '450';
+  delete require.cache[require.resolve('../src/services/appupdate.service')];
+  const locked = require('../src/services/appupdate.service'); // eslint-disable-line global-require
+  assert.equal((await locked.check({ build: '400', abi: 'arm64-v8a', base: 'http://x' })).update, false);
+  process.env.APP_UPDATE_MAX_BUILD = '0';
   fs.unlinkSync(path.join(dir, 'latest.json'));
 });
