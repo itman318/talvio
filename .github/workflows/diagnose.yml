@@ -25,6 +25,8 @@ jobs:
           SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o LogLevel=ERROR"
           sshpass -e scp $SSH_OPTS .github/scripts/diagnose.js root@"$HOST":/root/diagnose.js
           echo "from GitHub (US): health $(curl -s -o /dev/null -w '%{time_total}s' "http://$HOST/health")" > diag.txt
+          echo "from GitHub (https): $(curl -s -o /dev/null -w 'dns %{time_namelookup}s · connect %{time_connect}s · tls %{time_appconnect}s · first byte %{time_starttransfer}s · total %{time_total}s' https://hushavia.com/health)" >> diag.txt
+          echo "from GitHub (home page): $(curl -s -o /dev/null --compressed -w 'first byte %{time_starttransfer}s · total %{time_total}s · %{size_download} bytes' https://hushavia.com/)" >> diag.txt
           echo "from GitHub: TURN tcp 3478 $(timeout 8 bash -c "</dev/tcp/$HOST/3478" 2>/dev/null && echo OPEN || echo CLOSED)" >> diag.txt
           sshpass -e ssh $SSH_OPTS root@"$HOST" 'bash -s' >> diag.txt 2>&1 <<'REMOTE'
           echo "--- server"
@@ -33,6 +35,16 @@ jobs:
           for h in api.brevo.com fcm.googleapis.com www.google.com; do
             echo "$h: $(curl -s -o /dev/null -w 'dns %{time_namelookup}s total %{time_total}s code %{http_code}' --max-time 15 https://$h/ || echo FAILED)"
           done
+          echo "--- speed: distance to Pakistan (ping from the server)"
+          for h in www.ptcl.com.pk www.jazz.com.pk www.nayatel.com www.hec.gov.pk; do
+            ip=$(getent hosts $h | awk '{print $1; exit}'); echo "$h ($(curl -s --max-time 4 https://ipinfo.io/$ip/country 2>/dev/null || echo ?)): $(ping -c 4 -q -W 2 $h 2>/dev/null | awk -F/ '/rtt/{print $5" ms avg"}' || echo no reply)"
+          done
+          echo "--- speed: server load"
+          echo "cpus=$(nproc) load=$(cut -d' ' -f1-3 /proc/loadavg) · node rss=$(ps -C node -o rss= | sort -n | tail -1 | awk '{printf "%d MB", $1/1024}') · swap used=$(free -m | awk '/Swap/{print $3}') MB"
+          echo "open connections (https/socket): $(ss -tn state established '( sport = :443 )' | tail -n +2 | wc -l) · to node: $(ss -tn state established '( dport = :4000 )' | tail -n +2 | wc -l)"
+          echo "--- speed: media (last 7 days)"
+          sudo -u postgres psql -d hushavia -tAc "SELECT coalesce(split_part(mime,'/',1),'?')||': '||count(*)||' files · avg '||pg_size_pretty(avg(size)::bigint)||' · biggest '||pg_size_pretty(max(size)) FROM media WHERE created_at > now()-interval '7 days' GROUP BY 1 ORDER BY count(*) DESC LIMIT 5" 2>&1 | head -5
+          echo "nginx: request times logged=$(grep -c request_time /etc/nginx/nginx.conf /etc/nginx/sites-enabled/* 2>/dev/null | awk -F: '{s+=$2} END{print s+0}') · http2=$(grep -c 'http2' /etc/nginx/sites-enabled/* 2>/dev/null | awk -F: '{s+=$2} END{print s+0}') · media served by: $(grep -E 'location .*(media|uploads)' /etc/nginx/sites-enabled/* 2>/dev/null | head -2 | tr -s ' ' | tr '\n' ' ')"
           echo "--- local endpoint timings"
           node /root/diagnose.js
           echo "--- database"
