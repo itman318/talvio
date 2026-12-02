@@ -12,11 +12,12 @@ const config = require('../config');
 const settings = require('./settings.service');
 
 const REPO = process.env.APP_RELEASE_REPO || 'itman318/talvio';
-const TAG = process.env.APP_RELEASE_TAG || 'android-chat-394';
+const TAG = process.env.APP_RELEASE_TAG || 'android-latest';
 // Only approved Android builds are offered to phones. The range can be changed on the server
 // (APP_UPDATE_MIN_BUILD / APP_UPDATE_MAX_BUILD); 0 means no limit on that side.
+// Approved: 406 (Dec 2 2026). A new build reaches phones only after this number is raised.
 const MIN_BUILD = Number(process.env.APP_UPDATE_MIN_BUILD ?? 393);
-const MAX_BUILD = Number(process.env.APP_UPDATE_MAX_BUILD ?? 394);
+const MAX_BUILD = Number(process.env.APP_UPDATE_MAX_BUILD ?? 406);
 const approved = (d) => !!d && (!MIN_BUILD || d.build >= MIN_BUILD) && (!MAX_BUILD || d.build <= MAX_BUILD);
 const TTL_MS = 2 * 60 * 1000; // a new build reaches phones within ~2 minutes
 const FRESH_MS = 20 * 1000; // "Check for updates" button: ask GitHub again if older than this

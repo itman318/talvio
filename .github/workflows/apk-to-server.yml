@@ -4,9 +4,9 @@
 name: APK to server
 
 on:
-  push:
-    branches: [release/apps-234bd9f]
-    paths: ['.github/workflows/apk-to-server.yml']
+  workflow_run:
+    workflows: ['Android APK']
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -22,18 +22,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Get the newest APKs (android-chat-394 release)
+      - name: Get the newest APKs (android-latest release)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           R="${{ github.repository }}"
-          TITLE=$(gh release view android-chat-394 -R "$R" --json name -q .name)
+          TITLE=$(gh release view android-latest -R "$R" --json name -q .name)
           N=$(echo "$TITLE" | grep -oE '#[0-9]+' | tr -d '#')
-          [ "$N" = 394 ] || { echo "no build number in: $TITLE"; exit 1; }
+          [ -n "$N" ] || { echo "no build number in: $TITLE"; exit 1; }
           echo "N=$N" >> "$GITHUB_ENV"
           mkdir dl
-          gh release download android-chat-394 -R "$R" -p hushavia.apk -p hushavia-arm32.apk -D dl
+          gh release download android-latest -R "$R" -p hushavia.apk -p hushavia-arm32.apk -D dl
           mv dl/hushavia.apk "dl/hushavia-$N.apk"
           mv dl/hushavia-arm32.apk "dl/hushavia-arm32-$N.apk"
           python3 - "$N" <<'PY'
@@ -64,6 +64,11 @@ jobs:
           O="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o LogLevel=ERROR"
           D=/var/lib/hushavia/downloads
           sshpass -e ssh $O root@"$HOST" "mkdir -p $D"
+          active=$(sshpass -e ssh $O root@"$HOST" "if test -f $D/latest.json; then cat $D/latest.json; else echo '{}'; fi" | jq -er '.build // 0')
+          if (( N < active )); then
+            echo "Keeping newer published build $active (candidate $N)"
+            exit 0
+          fi
           # the APKs first, latest.json last: phones only hear about a build once its files are there
           sshpass -e scp $O dl/*.apk root@"$HOST":$D/
           sshpass -e scp $O dl/latest.json root@"$HOST":$D/latest.json.new
