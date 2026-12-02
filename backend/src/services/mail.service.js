@@ -71,18 +71,96 @@ async function sendSmtp(to, subject, text, html) {
   await transport.sendMail({ from: m.from, to, subject, text, html: html || undefined });
 }
 
-/** The login-code email. */
-function codeEmail(code, appName = 'Hushavia') {
-  const subject = `${code} is your ${appName} code`;
-  const text = `Your ${appName} login code is ${code}.\n\nIt expires in 5 minutes. If you didn't ask for it, ignore this email — nobody can log in without the code.`;
-  const html = `<div style="font-family:system-ui,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#1d1b2f">
-  <div style="width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#F2603D,#E9447A)"></div>
-  <h2 style="margin:18px 0 6px">Your ${appName} code</h2>
-  <p style="color:#7d7589;margin:0 0 18px">Enter this code in the app to log in.</p>
-  <div style="font-size:34px;letter-spacing:10px;font-weight:800;background:#fbf3ee;border-radius:14px;padding:14px 0;text-align:center">${code}</div>
-  <p style="color:#7d7589;font-size:13px;margin-top:18px">It expires in 5 minutes. If you didn't ask for it, you can ignore this email.</p>
-</div>`;
-  return { subject, text, html };
+// ------------------------------------------------------------------ templates
+// Plain tables and inline styles only: that is what Gmail, Outlook and phone mail apps all draw the same.
+const BRAND = { violet: '#6D4AFF', mint: '#2FBFA8', ink: '#1A1830', muted: '#6B6880', line: '#ECEAF3', bg: '#F4F3F8' };
+
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** The frame every Hushavia email shares: logo bar, white card, quiet footer. */
+function layout({ preheader, title, body, appName = 'Hushavia' }) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">
+<title>${esc(title)}</title></head>
+<body style="margin:0;padding:0;background:${BRAND.bg};-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BRAND.bg}" style="background:${BRAND.bg}">
+<tr><td align="center" style="padding:32px 16px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px">
+    <tr><td style="padding:0 4px 18px">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="36" height="36" align="center" valign="middle" bgcolor="${BRAND.violet}" style="width:36px;height:36px;border-radius:11px;background:${BRAND.violet};color:#fff;font:700 18px/36px -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">H</td>
+        <td style="padding-left:10px;font:700 18px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:${BRAND.ink};letter-spacing:-.2px">${esc(appName)}</td>
+      </tr></table>
+    </td></tr>
+    <tr><td bgcolor="#FFFFFF" style="background:#ffffff;border:1px solid ${BRAND.line};border-radius:18px;padding:32px 28px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:${BRAND.ink}">
+      <div style="height:4px;width:56px;border-radius:4px;background:${BRAND.violet};margin:0 0 22px"></div>
+      ${body}
+    </td></tr>
+    <tr><td style="padding:20px 8px 0;font:12px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#9A97AA;text-align:center">
+      This is an automatic message from ${esc(appName)} — replies to it are not read.<br>
+      Need help? Open ${esc(appName)} → Settings → Help &amp; support.
+    </td></tr>
+  </table>
+</td></tr></table>
+</body></html>`;
 }
 
-module.exports = { send, codeEmail };
+const p = (html, extra = '') => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${BRAND.muted};${extra}">${html}</p>`;
+
+/** The login-code email. */
+function codeEmail(code, appName = 'Hushavia') {
+  const digits = String(code);
+  const subject = `${digits} is your ${appName} login code`;
+  const text = [
+    `Your ${appName} login code: ${digits}`,
+    '',
+    'Enter it in the app to finish logging in. It expires in 5 minutes and works only once.',
+    '',
+    `Never share this code. ${appName} staff will never ask you for it — anyone who has it can log in to your account.`,
+    '',
+    "Didn't ask for a code? You can ignore this email: nobody can log in without it.",
+  ].join('\n');
+  const body = `
+      <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:700;color:${BRAND.ink}">Your login code</h1>
+      ${p('Enter this code in the app to finish logging in.')}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px">
+        <tr><td align="center" bgcolor="#F3F0FF" style="background:#F3F0FF;border:1px solid #E2DBFF;border-radius:14px;padding:18px 12px">
+          <div style="font:700 34px/1.1 'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;letter-spacing:10px;color:${BRAND.ink};padding-left:10px">${esc(digits)}</div>
+          <div style="font-size:12.5px;color:${BRAND.muted};margin-top:8px">Expires in 5 minutes · works once</div>
+        </td></tr>
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">
+        <tr><td bgcolor="#FFF7E8" style="background:#FFF7E8;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.55;color:#6B5222">
+          <b style="color:#4A3810">Keep it private.</b> ${esc(appName)} will never ask you for this code — not by message, call or email. Anyone who has it can log in to your account.
+        </td></tr>
+      </table>
+      ${p("Didn't ask for a code? You can ignore this email — nobody can log in without it.", 'margin:0;font-size:13.5px')}`;
+  return { subject, text, html: layout({ preheader: `Your login code is ${digits}. It expires in 5 minutes.`, title: subject, body, appName }) };
+}
+
+/** Someone asked to remove the two-step verification password (after the waiting period). */
+function resetEmail(when, appName = 'Hushavia') {
+  const date = new Date(when).toUTCString().replace(' GMT', ' UTC');
+  const subject = `Two-step verification reset requested for your ${appName} account`;
+  const text = [
+    `Someone asked to reset the two-step verification password of your ${appName} account.`,
+    '',
+    `If this wasn't you, open ${appName} on a device where you are logged in: Settings → Privacy & security → Two-step verification → Cancel reset.`,
+    '',
+    `Otherwise the password will be removed on ${date}.`,
+  ].join('\n');
+  const body = `
+      <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:700;color:${BRAND.ink}">Two-step verification reset</h1>
+      ${p(`Someone asked to remove the two-step verification password of your ${esc(appName)} account.`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 16px">
+        <tr><td bgcolor="#F3F0FF" style="background:#F3F0FF;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.55;color:${BRAND.ink}">
+          The password will be removed on <b>${esc(date)}</b>.
+        </td></tr>
+      </table>
+      ${p(`<b style="color:${BRAND.ink}">Wasn't you?</b> Open ${esc(appName)} on a device where you are logged in and go to <b style="color:${BRAND.ink}">Settings → Privacy &amp; security → Two-step verification → Cancel reset</b>.`, 'margin:0;font-size:14px')}`;
+  return { subject, text, html: layout({ preheader: `The password will be removed on ${date} unless you cancel.`, title: subject, body, appName }) };
+}
+
+module.exports = { send, codeEmail, resetEmail, layout };
