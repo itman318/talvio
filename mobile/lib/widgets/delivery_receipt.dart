@@ -9,12 +9,14 @@ Icon deliveryReceipt({
 }) {
   final read = messageId <= readUpTo;
   final delivered = read || messageId <= deliveredUpTo;
+  // One calm system: read = the brand violet (white on a dark or coloured bubble),
+  // sent / delivered = a quiet grey (soft white on dark). No neon colours.
   final color = read
-      ? (onDark ? const Color(0xFF7DFFFF) : const Color(0xFF0075D9))
-      : (onDark ? const Color(0xFFFFFFFF) : const Color(0xFF626775));
+      ? (onDark ? const Color(0xFFFFFFFF) : const Color(0xFF5B45D6))
+      : (onDark ? const Color(0x99FFFFFF) : const Color(0xFF8A8FA0));
   return Icon(
     delivered ? Icons.done_all_rounded : Icons.done_rounded,
-    size: 22,
+    size: 19,
     color: color,
     semanticLabel: read ? 'Read' : delivered ? 'Delivered' : 'Sent',
   );

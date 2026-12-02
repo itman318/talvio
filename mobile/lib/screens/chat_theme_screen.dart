@@ -127,9 +127,10 @@ class _ChatThemeScreenState extends State<ChatThemeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'doodle', label: Text('Doodle'), icon: Icon(Icons.gesture_rounded)),
-              ButtonSegment(value: 'dots', label: Text('Dots'), icon: Icon(Icons.grain_rounded)),
-              ButtonSegment(value: 'none', label: Text('Plain'), icon: Icon(Icons.crop_square_rounded)),
+              ButtonSegment(value: 'texture', label: Text('Fine')),
+              ButtonSegment(value: 'doodle', label: Text('Doodle')),
+              ButtonSegment(value: 'dots', label: Text('Dots')),
+              ButtonSegment(value: 'none', label: Text('Plain')),
             ],
             selected: {_look.photoPath != null ? '' : _look.pattern},
             emptySelectionAllowed: true,

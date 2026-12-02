@@ -20,10 +20,10 @@ class ChatThemeDef {
 }
 
 const chatThemes = <ChatThemeDef>[
-  // Default: Hushavia — my messages on soft lilac with dark text (light mode) / brand violet (dark mode),
-  // a calm lilac-to-mist wallpaper, white cards for others.
-  ChatThemeDef('hush', 'Hushavia', [Color(0xFFF7F4F6), Color(0xFFE9EFEC)], [Color(0xFF201E27), Color(0xFF232A2C)], Color(0xFFE6E2E7),
-      Color(0xFF302D36), [Color(0xFFEEE6F4), Color(0xFFE3D7ED)], [Color(0xFF5E4C73), Color(0xFF503F65)]),
+  // Default: Hushavia — a quiet, cool-neutral wallpaper with a fine texture; my messages on a soft violet
+  // tint with dark text (light mode) / deep brand violet (dark mode); white cards for others.
+  ChatThemeDef('hush', 'Hushavia', [Color(0xFFF3F3F7), Color(0xFFEBEDF3)], [Color(0xFF121319), Color(0xFF16181F)], Color(0xFFD9DBE4),
+      Color(0xFF252733), [Color(0xFFEDE8FC), Color(0xFFE4DDFA)], [Color(0xFF4B3F7E), Color(0xFF43386F)]),
   // Sapphire — a clear indigo gradient for my messages, calm white cards for others.
   ChatThemeDef('classic', 'Sapphire', [Color(0xFFEEF1F8), Color(0xFFE7EBF5)], [Color(0xFF0A0D18), Color(0xFF0D1122)], Color(0xFFDDE3EF),
       Color(0xFF161B30), [Color(0xFF3442B8), Color(0xFF5A5CE6)], [Color(0xFF2F3CA6), Color(0xFF4D52D0)]),
@@ -71,10 +71,10 @@ ChatThemeDef chatThemeById(String id) => chatThemes.firstWhere((t) => t.id == id
 
 /// What the user picked: a theme, a background pattern, or their own photo.
 class ChatAppearance {
-  const ChatAppearance({this.themeId = 'hush', this.pattern = 'doodle', this.photoPath, this.dim = 0.15, this.blur = false});
+  const ChatAppearance({this.themeId = 'hush', this.pattern = 'texture', this.photoPath, this.dim = 0.15, this.blur = false});
 
   final String themeId;
-  final String pattern; // doodle | dots | none
+  final String pattern; // texture (default) | doodle | dots | none
   final String? photoPath;
   final double dim; // 0..0.7 darkening over a photo
   final bool blur;
@@ -89,7 +89,7 @@ class ChatAppearance {
         blur: blur ?? this.blur,
       );
 
-  String toJson() => jsonEncode({'t': themeId, 'p': pattern, if (photoPath != null) 'f': photoPath, 'd': dim, 'b': blur});
+  String toJson() => jsonEncode({'v': 2, 't': themeId, 'p': pattern, if (photoPath != null) 'f': photoPath, 'd': dim, 'b': blur});
 
   static ChatAppearance fromJson(String? s) {
     if (s == null || s.isEmpty) return const ChatAppearance();
@@ -98,7 +98,8 @@ class ChatAppearance {
       final photo = j['f'] as String?;
       return ChatAppearance(
         themeId: (j['t'] ?? 'hush') as String,
-        pattern: (j['p'] ?? 'doodle') as String,
+        // before v2 "doodle" was simply the default: those chats get the new calmer texture
+        pattern: j['v'] == null && (j['p'] == null || j['p'] == 'doodle') ? 'texture' : j['p'] as String,
         photoPath: photo != null && File(photo).existsSync() ? photo : null,
         dim: ((j['d'] ?? 0.15) as num).toDouble(),
         blur: j['b'] == true,
@@ -204,7 +205,23 @@ class _PatternPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     canvas.drawRect(rect, Paint()..shader = LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(rect));
-    if (pattern == 'dots') {
+    if (pattern == 'texture') {
+      // a fine, even dot grid at low contrast plus a soft light from the top: calm, like paper
+      final glow = Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0, -1.1),
+          radius: 1.25,
+          colors: [Colors.white.withValues(alpha: colors.first.computeLuminance() > 0.5 ? 0.55 : 0.04), Colors.transparent],
+        ).createShader(rect);
+      canvas.drawRect(rect, glow);
+      final p = Paint()..color = ink;
+      const gap = 18.0;
+      for (var y = gap / 2; y < size.height; y += gap) {
+        for (var x = gap / 2; x < size.width; x += gap) {
+          canvas.drawCircle(Offset(x, y), 0.85, p);
+        }
+      }
+    } else if (pattern == 'dots') {
       final p = Paint()..color = ink;
       const gap = 22.0;
       for (var y = 0.0, row = 0; y < size.height + gap; y += gap, row++) {
