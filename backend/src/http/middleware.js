@@ -107,6 +107,11 @@ function errorHandler(err, req, res, next) {
     res.status(400).json({ error: { code, message: code === 'file_too_large' ? 'File is too large' : err.message } });
     return;
   }
+  // the phone cancelled or lost the connection in the middle of an upload: nothing to fix on our side
+  if (err && (err.message === 'Request aborted' || err.code === 'ECONNABORTED' || err.code === 'ECONNRESET')) {
+    if (!res.headersSent) res.status(400).json({ error: { code: 'upload_aborted', message: 'The upload was interrupted' } });
+    return;
+  }
   if (err && err.type === 'entity.parse.failed') {
     res.status(400).json({ error: { code: 'invalid_json', message: 'Request body is not valid JSON' } });
     return;

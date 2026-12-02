@@ -524,7 +524,13 @@
     buildLayout();
     await loadChats();
     connectRealtime();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+      // a tapped notification (shown by the service worker) opens its chat
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'open-chat' && chatById(e.data.chat)) openChat(e.data.chat);
+      });
+    }
     const hash = parseInt(location.hash.slice(1), 10);
     if (hash && chatById(hash)) openChat(hash);
     return undefined;
@@ -1535,8 +1541,16 @@
   function notify(c, m) {
     if (!('Notification' in window) || Notification.permission !== 'granted' || c.is_muted || c.is_request) return; // requests arrive silently
     if (!document.hidden && S.open === c.id) return;
-    const n = new Notification(c.type === 'group' && m.sender ? `${userName(m.sender)} · ${c.title}` : c.title, { body: preview(m), tag: `chat-${c.id}`, silent: !!m.silent });
-    n.onclick = () => { window.focus(); openChat(c.id); n.close(); };
+    const title = c.type === 'group' && m.sender ? `${userName(m.sender)} · ${c.title}` : c.title;
+    const opts = { body: preview(m), tag: `chat-${c.id}`, silent: !!m.silent, icon: 'icon.svg', data: { chat: c.id } };
+    // Phones (Chrome on Android) only allow notifications through the service worker
+    const viaWorker = () => navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, opts)).catch(() => {});
+    try {
+      const n = new Notification(title, opts);
+      n.onclick = () => { window.focus(); openChat(c.id); n.close(); };
+    } catch (_) {
+      if ('serviceWorker' in navigator) viaWorker();
+    }
   }
 
   // ------------------------------------------------------------------ realtime

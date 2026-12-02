@@ -1,5 +1,5 @@
 /* Service worker: caches the app shell so the desktop app opens instantly (API calls always go to the network). */
-const CACHE = 'hushavia-web-v11';
+const CACHE = 'hushavia-web-v12';
 const SHELL = ['./', 'index.html', 'web.css', 'app.js', 'qr.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -24,5 +24,12 @@ self.addEventListener('fetch', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((list) => (list[0] ? list[0].focus() : self.clients.openWindow('/web/'))));
+  const chat = e.notification.data && e.notification.data.chat;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((list) => {
+    if (list[0]) {
+      if (chat) list[0].postMessage({ type: 'open-chat', chat });
+      return list[0].focus();
+    }
+    return self.clients.openWindow(chat ? `/web/#${chat}` : '/web/');
+  }));
 });

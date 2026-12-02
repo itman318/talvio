@@ -973,7 +973,21 @@ class ChatStore extends ChangeNotifier {
     await _uploadAndDeliver(local);
   }
 
+  /// client ids being uploaded / sent right now: a retry tap and the automatic resend must not run the
+  /// same message twice (the first one to finish deletes its saved copy while the other still reads it)
+  final Set<String> _inFlight = {};
+
   Future<void> _uploadAndDeliver(Message local) async {
+    final key = local.clientId;
+    if (key != null && !_inFlight.add(key)) return;
+    try {
+      await _uploadAndDeliverOnce(local);
+    } finally {
+      if (key != null) _inFlight.remove(key);
+    }
+  }
+
+  Future<void> _uploadAndDeliverOnce(Message local) async {
     final generation = _session;
     if (local.senderId != myId) return;
     if (local.uploadKind != null) {
