@@ -92,6 +92,12 @@ function createApp() {
   );
 
   // Admin panel (static single-page app)
+  // search engines: keep the admin panel and the API out of results
+  app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /download/\n'));
+  app.use(['/admin', '/api/admin'], (req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
   const adminDir = path.join(__dirname, '..', 'admin-panel');
   app.use(
     '/admin',

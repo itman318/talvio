@@ -459,8 +459,13 @@
     let tone = 0;
     const stat = (label, value, ic = 'activity') => el('div', { class: `card stat t${tone++ % 6}` },
       el('div', { class: 'ic' }, icon(ic)), el('div', {}, el('div', { class: 'label' }, label), el('div', { class: 'value' }, value)));
+    // the admin panel is on the public site: an admin without 2FA is protected by a password only
+    const no2fa = state.admin && state.admin.two_factor === false;
     main.replaceChildren(
       head('Dashboard', el('button', { class: 'btn', onclick: pageDashboard }, icon('refresh'), 'Refresh')),
+      no2fa ? el('div', { class: 'card', style: 'border:1px solid #f0c36d;background:#fff6e5;color:#6b5222;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px' },
+        el('div', {}, el('b', {}, 'Turn on two-factor authentication. '), 'This panel is reachable on the internet; with 2FA a stolen password alone can\'t open it.'),
+        el('button', { class: 'btn', onclick: () => securityModal() }, 'Set up 2FA')) : '',
       el('div', { class: 'stats hero' },
         stat('Total users', fmtNum(d.users_total), 'users'),
         stat('Online now', fmtNum(d.online_now), 'online'),
