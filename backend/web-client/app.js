@@ -1033,7 +1033,7 @@
           el('span', { class: 'ic' }, '💸'),
           el('span', {},
             el('div', { style: 'font-weight:700' }, c.kind === 'request' && c.invoice
-              ? `🧾 Invoice${c.invoice.number ? ` ${c.invoice.number}` : ''} · ${c.invoice.title || ''}${c.paid_tx ? ' · Paid' : ''}`
+              ? `🧾 Invoice${c.invoice.number ? ` ${c.invoice.number}` : ''} · ${c.invoice.title || ''}${c.paid_tx ? ' · payment sent' : ''}`
               : c.kind === 'request' ? `Payment request · ${c.symbol || ''}` : `Sent ${c.symbol || 'crypto'}`),
             el('div', { class: 'muted', style: 'font-size:12px' }, 'Open the Hushavia app to see it')))];
       }

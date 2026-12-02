@@ -123,6 +123,9 @@ class _CryptoCardState extends State<CryptoCard> {
       CardCheck.pending when paid => (Icons.schedule_rounded, 'Paid · waiting for the network…', const Color(0xFFE0A43A)),
       CardCheck.confirmed => (Icons.verified_rounded, 'Confirmed on the network', const Color(0xFF12B89C)),
       CardCheck.pending => (Icons.schedule_rounded, 'Waiting for the network…', const Color(0xFFE0A43A)),
+      CardCheck.failed when paid => (Icons.cancel_rounded, 'Not paid — the transfer failed', const Color(0xFFE5484D)),
+      CardCheck.mismatch when paid => (Icons.gpp_bad_rounded, 'Not paid — no matching transfer on the network', const Color(0xFFE5484D)),
+      CardCheck.checking when paid => (Icons.sync_rounded, 'Payment sent · checking on the network…', sub),
       CardCheck.failed => (Icons.cancel_rounded, 'This transfer failed', const Color(0xFFE5484D)),
       CardCheck.mismatch => (Icons.gpp_bad_rounded, 'Not confirmed — don’t trust this card', const Color(0xFFE5484D)),
       CardCheck.checking => (Icons.sync_rounded, 'Checking on the network…', sub),
@@ -151,7 +154,7 @@ class _CryptoCardState extends State<CryptoCard> {
               style: TextStyle(color: sub, fontWeight: FontWeight.w600, fontSize: 13),
             ),
           ),
-          if (paid)
+          if (paid && _check == CardCheck.confirmed) // only once the network shows the money arrived
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(color: const Color(0xFF12B89C).withValues(alpha: .16), borderRadius: BorderRadius.circular(20)),
@@ -193,8 +196,10 @@ class _CryptoCardState extends State<CryptoCard> {
             ]),
           )
         else if (widget.isMine)
-          Text(inv != null ? 'Not paid yet' : 'Waiting for payment', style: TextStyle(color: sub, fontSize: 12.5, fontStyle: FontStyle.italic))
-        else
+          Text(inv != null ? 'Not paid yet' : 'Waiting for payment', style: TextStyle(color: sub, fontSize: 12.5, fontStyle: FontStyle.italic)),
+        // the transfer that paid it failed on the network: the payer can pay again
+        if (paid && !widget.isMine && (_check == CardCheck.failed || _check == CardCheck.mismatch)) const SizedBox(height: 8),
+        if (!sent && !widget.isMine && (!paid || _check == CardCheck.failed || _check == CardCheck.mismatch))
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -217,7 +222,7 @@ String cryptoLabel(Map<String, dynamic>? meta) {
   if (c is! Map) return '💸 Crypto';
   final u = BigInt.tryParse('${c['amount']}') ?? BigInt.zero;
   final amt = Units.format(u, decimals: (c['decimals'] as num?)?.toInt() ?? 6, maxFraction: 6);
-  if (c['kind'] == 'request' && c['invoice'] is Map) return '🧾 Invoice: $amt ${c['symbol']}${c['paid_tx'] != null ? ' · paid' : ''}';
+  if (c['kind'] == 'request' && c['invoice'] is Map) return '🧾 Invoice: $amt ${c['symbol']}${c['paid_tx'] != null ? ' · payment sent' : ''}';
   return c['kind'] == 'request' ? '💸 Request: $amt ${c['symbol']}' : '💸 Sent $amt ${c['symbol']}';
 }
 
