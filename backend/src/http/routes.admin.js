@@ -18,6 +18,8 @@ const { asyncHandler: h, requireAdmin } = require('./middleware');
 
 const router = express.Router();
 
+// forgot the panel's private address? it is emailed to that admin (the reply is the same either way)
+router.post('/where', h(async (req, res) => res.json(await require('../services/adminpath.service').sendTo(req.body && req.body.email, req.ip))));
 router.post('/login', h(async (req, res) => res.json(await admin.login(req.body.email, req.body.password, req.ip, req.body.code))));
 
 router.get('/me', requireAdmin(), h(async (req, res) => res.json(admin.serializeAdmin(req.admin))));

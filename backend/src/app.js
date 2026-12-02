@@ -10,6 +10,7 @@ const db = require('./db');
 const { securityHeaders, cors, notFoundHandler, errorHandler } = require('./http/middleware');
 const userRoutes = require('./http/routes.user');
 const adminRoutes = require('./http/routes.admin');
+const adminPath = require('./services/adminpath.service');
 
 function createApp() {
   const app = express();
@@ -94,14 +95,17 @@ function createApp() {
   // Admin panel (static single-page app)
   // search engines: keep the admin panel and the API out of results
   app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /download/\n'));
-  app.use(['/admin', '/api/admin'], (req, res, next) => {
+  app.use('/api/admin', (req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     next();
   });
+  // the panel lives at a private address on the live server (see adminpath.service); "/admin" elsewhere
   const adminDir = path.join(__dirname, '..', 'admin-panel');
-  app.use(
-    '/admin',
+  const adminPanel = express.Router();
+  adminPanel.use(
     (req, res, next) => {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader(
         'Content-Security-Policy',
         "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -110,6 +114,18 @@ function createApp() {
     },
     express.static(adminDir, { index: 'index.html', maxAge: config.isProd ? '1h' : 0, setHeaders: noCacheHtml }),
   );
+  app.use((req, res, next) => {
+    const base = adminPath.get();
+    if (!base || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+    if (req.path === base) return res.redirect(301, `${base}/`);
+    if (!req.path.startsWith(`${base}/`)) return next();
+    const saved = req.url;
+    req.url = req.url.slice(base.length) || '/';
+    return adminPanel(req, res, (err) => {
+      req.url = saved;
+      next(err);
+    });
+  });
   app.get('/', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");

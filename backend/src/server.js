@@ -29,6 +29,9 @@ require('./services/sticker.service').ensureOfficialPacks().catch((err) => conso
 
 // behind nginx (TRUST_PROXY) only nginx may reach the app: listen on this machine alone, so nobody can
 // talk to it directly and pretend to be the proxy — even if the firewall is ever opened by mistake
+require('./services/adminpath.service').init()
+  .then((p) => { if (p === '/admin') console.log('admin panel: /admin'); }) // eslint-disable-line no-console
+  .catch((err) => console.error('admin address setup error', err.message)); // eslint-disable-line no-console
 server.listen(config.port, process.env.HOST || (config.isProd && config.trustProxy ? '127.0.0.1' : undefined), () => {
   require('./services/botforge.service').ensure()
     .then(() => require('./services/idbot.service').ensure())
@@ -36,7 +39,7 @@ server.listen(config.port, process.env.HOST || (config.isProd && config.trustPro
     .then(() => require('./services/news.service').ensure())
     .catch((err) => console.error('id bot setup error', err)); // eslint-disable-line no-console
   // eslint-disable-next-line no-console
-  console.log(`Hushavia API listening on http://localhost:${config.port}  (admin panel: /admin)`);
+  console.log(`Hushavia API listening on http://localhost:${config.port}`);
   // older photos get their instant previews a few hundred at a time, a minute after start
   setTimeout(async () => {
     try {

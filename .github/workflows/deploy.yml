@@ -85,6 +85,7 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           OTP_DEV_MODE: ${{ vars.OTP_DEV_MODE }}
+          ADMIN_PATH: ${{ secrets.ADMIN_PATH }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           HOST=$(echo "$HOST" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g')
@@ -123,6 +124,7 @@ jobs:
               printf 'export MAIL_PROVIDER=brevo BREVO_API_KEY=%q MAIL_FROM=%q\n' "$BREVO_API_KEY" "$MAIL_FROM"
             fi
             printf 'export OTP_DEV_MODE=%q\n' "$OTP_DEV_MODE"
+            printf 'export ADMIN_PATH=%q\n' "$ADMIN_PATH"
             if [ -n "$STRIPE_SECRET_KEY" ]; then
               printf 'export STRIPE_SECRET_KEY=%q STRIPE_WEBHOOK_SECRET=%q\n' "$STRIPE_SECRET_KEY" "$STRIPE_WEBHOOK_SECRET"
             fi
