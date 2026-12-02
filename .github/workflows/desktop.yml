@@ -247,3 +247,32 @@ jobs:
           git config user.name ci && git config user.email ci@users.noreply.github.com
           git add -A && git commit -qm "Desktop report ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-desktop
+
+  # the website's download buttons (/download/hushavia-windows-setup.exe …) serve files from our own server
+  to-server:
+    needs: build
+    if: always() && needs.build.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy the new desktop apps to the server
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          HOST: ${{ secrets.SERVER_HOST || vars.SERVER_HOST }}
+        run: |
+          set -e
+          HOST=$(echo "$HOST" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g')
+          mkdir dl
+          # only files rebuilt by this run (a failed platform keeps its older file on the server)
+          since=$(date -u -d '-3 hours' +%Y-%m-%dT%H:%M:%SZ)
+          for f in $(gh api repos/${{ github.repository }}/releases/tags/desktop-234bd9f -q ".assets[]|select(.updated_at > \"$since\")|.name" | grep -E '^hushavia-(windows-setup\.exe|windows\.zip|linux\.tar\.gz|macos\.zip)$'); do
+            gh release download desktop-234bd9f -R ${{ github.repository }} -p "$f" -D dl
+          done
+          ls -la dl
+          [ -n "$(ls dl)" ] || { echo "nothing new to copy"; exit 0; }
+          sudo apt-get install -y -qq sshpass >/dev/null
+          O="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o LogLevel=ERROR"
+          D=/var/lib/hushavia/downloads
+          for f in dl/*; do sshpass -e scp $O "$f" root@"$HOST":$D/$(basename "$f").new; done
+          sshpass -e ssh $O root@"$HOST" "cd $D && for f in *.new; do mv \"\$f\" \"\${f%.new}\"; done; chmod 644 hushavia-*; chown hushavia:hushavia hushavia-* 2>/dev/null; ls -la --time-style=+%m-%d hushavia-windows* hushavia-linux* hushavia-macos*"
+          for f in dl/*; do echo "$(basename $f): HTTP $(curl -s -o /dev/null -w '%{http_code}' -r 0-99 https://hushavia.com/download/$(basename $f))"; done
