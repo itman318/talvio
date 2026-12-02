@@ -170,9 +170,35 @@ function previewRaw(message) {
   }
 }
 
-async function pushNewMessage({ chatId, message, memberIds, senderId }) {
+/**
+ * People whose app looked open got the message over the live connection only. On mobile data that
+ * connection can be dead without anyone knowing yet; if their phone hasn't confirmed the message
+ * within a few seconds, they get the notification too — so nothing waits until the next reconnect.
+ */
+const LATE_MS = 7000;
+function checkDeliveredSoon(e) {
+  const { chatId, message, memberIds, senderId } = e;
+  if (!message || message.type === 'system' || message.silent || message.thread_id) return;
+  const live = memberIds.filter((id) => Number(id) !== Number(senderId) && presence.isActive(id));
+  if (!live.length || live.length > 300) return; // big channels: the regular path is enough
+  setTimeout(async () => {
+    try {
+      const chat = await db.one('SELECT type FROM chats WHERE id = $1', [chatId]);
+      if (!chat || chat.type === 'channel') return;
+      const late = await db.many(
+        'SELECT user_id FROM chat_members WHERE chat_id = $1 AND user_id = ANY($2::bigint[]) AND last_delivered_message_id < $3',
+        [chatId, live, message.id],
+      );
+      if (late.length) await pushNewMessage({ ...e, only: late.map((r) => Number(r.user_id)) });
+    } catch (err) {
+      console.error('late push error', err); // eslint-disable-line no-console
+    }
+  }, LATE_MS).unref();
+}
+
+async function pushNewMessage({ chatId, message, memberIds, senderId, only }) {
   if (message.type === 'system' || message.silent || message.thread_id) return;
-  const offline = memberIds.filter((id) => id !== senderId && !presence.isActive(id));
+  const offline = only || memberIds.filter((id) => id !== senderId && !presence.isActive(id));
   if (offline.length === 0) return;
   // muted chats still notify people who were @mentioned / replied to
   const rows = await db.many(
@@ -240,6 +266,7 @@ function wireBus() {
   bus.on('message:new', (e) => {
     emitToUsers(e.memberIds, 'message:new', { chat_id: e.chatId, message: e.message });
     pushNewMessage(e).catch((err) => console.error('push error', err)); // eslint-disable-line no-console
+    checkDeliveredSoon(e);
   });
   bus.on('message:edited', (e) => emitToUsers(e.memberIds, 'message:edited', { chat_id: e.chatId, message: e.message }));
   bus.on('message:deleted', (e) => emitToUsers(e.userIds, 'message:deleted', { chat_id: e.chatId, message_ids: e.messageIds }));
@@ -362,8 +389,9 @@ function init(httpServer) {
     maxHttpBufferSize: 1e6,
     // patient with slow mobile data (a short ping wait dropped working connections → "Connecting…");
     // "online" doesn't depend on this anyway: it follows the app being on screen (presence.js)
-    pingInterval: 25000,
-    pingTimeout: 30000,
+    // a connection that died silently (phone switched network, went to sleep) is noticed within ~35 s
+    pingInterval: 15000,
+    pingTimeout: 20000,
   });
 
   io.use(async (socket, next) => {

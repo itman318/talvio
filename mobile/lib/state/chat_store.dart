@@ -581,6 +581,19 @@ class ChatStore extends ChangeNotifier {
   }
 
   /// After a reconnect: fetch anything we missed in the open chat; drop other caches.
+  DateTime _lastCatchUp = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// A notification arrived while the app is open: the server didn't hear back from this phone, so the
+  /// live connection is probably dead. Fetch what's new now and start a fresh connection.
+  Future<void> catchUp() async {
+    if (myId == null) return;
+    final now = DateTime.now();
+    if (now.difference(_lastCatchUp) < const Duration(seconds: 5)) return; // several at once: once is enough
+    _lastCatchUp = now;
+    socket.connect();
+    await _resync();
+  }
+
   Future<void> _resync() async {
     final gen = _session;
     // Recover the visible conversation without waiting for the chat list.

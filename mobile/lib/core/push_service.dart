@@ -27,6 +27,9 @@ class PushService {
   /// Called when the user taps an incoming-call notification.
   void Function()? onOpenCall;
 
+  /// A message push arrived while the app is open (its live connection missed the message).
+  void Function(int chatId)? onForegroundMessage;
+
   Future<void>? _initializing;
 
   /// Safe to call without waiting: registerDevice() waits for it.
@@ -43,6 +46,10 @@ class PushService {
     // message pushes are data-only on Android: draw them ourselves (with Reply / Mark as read)
     FirebaseMessaging.onBackgroundMessage(firebaseBackgroundMessage);
     FirebaseMessaging.onMessageOpenedApp.listen(_handleTap);
+    FirebaseMessaging.onMessage.listen((m) {
+      final chatId = int.tryParse('${m.data['chat_id'] ?? ''}');
+      if (m.data['type'] == 'message' && chatId != null) onForegroundMessage?.call(chatId);
+    });
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial != null) {
       // let the UI build first

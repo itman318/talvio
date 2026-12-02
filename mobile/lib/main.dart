@@ -176,6 +176,9 @@ Future<void> _start() async {
   services.push.onOpenCall = () {
     if (auth.status == AuthStatus.loggedIn) calls.checkActive();
   };
+  services.push.onForegroundMessage = (_) {
+    if (auth.status == AuthStatus.loggedIn) chats.catchUp().catchError((_) {});
+  };
   services.push.onOpenChat = (chatId) {
     if (auth.status != AuthStatus.loggedIn) return;
     navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => ChatScreen(chatId: chatId)));
@@ -348,7 +351,16 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
       }
       store.setForeground(true);
       services.socket.setForeground(true);
-      if (auth.status == AuthStatus.loggedIn && !services.socket.isConnected) services.socket.ensureConnected();
+      if (auth.status == AuthStatus.loggedIn) {
+        // after a minute in the background the old connection is often dead without knowing it:
+        // start a fresh one at once instead of waiting for it to time out (messages showed up late)
+        final away = pausedAt == null ? Duration.zero : DateTime.now().difference(pausedAt);
+        if (away > const Duration(seconds: 60)) {
+          services.socket.connect();
+        } else if (!services.socket.isConnected) {
+          services.socket.ensureConnected();
+        }
+      }
       if (auth.status == AuthStatus.loggedIn) {
         context.read<CallManager>().checkActive();
         store.loadStories().catchError((_) {});
