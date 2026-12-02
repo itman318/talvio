@@ -182,6 +182,65 @@ cat > /etc/cron.d/hushavia-backup <<'CRON'
 CRON
 chmod 644 /etc/cron.d/hushavia-backup
 
+# ------------------------------------------------------------------ offsite backup (Backblaze B2)
+# every night after the local backup: the newest database dump + all uploads go to B2, encrypted on
+# this server first (rclone crypt). The password is made once and emailed to the admins.
+if [ -n "${B2_KEY_ID:-}" ] && [ -n "${B2_APP_KEY:-}" ] && [ -n "${B2_BUCKET:-}" ]; then
+  log "Offsite backup"
+  command -v rclone >/dev/null || apt-get install -y -qq rclone >/dev/null || echo "offsite: rclone could not be installed"
+  if command -v rclone >/dev/null; then
+    new_pass=0
+    if [ ! -s /etc/hushavia/backup.pass ]; then
+      (umask 077; openssl rand -base64 30 | tr -d '/+=\n' | head -c 32 > /etc/hushavia/backup.pass); new_pass=1
+    fi
+    chmod 600 /etc/hushavia/backup.pass
+    (umask 077; cat > /etc/hushavia/rclone.conf <<RC
+[b2raw]
+type = b2
+account = ${B2_KEY_ID}
+key = ${B2_APP_KEY}
+hard_delete = true
+
+[offsite]
+type = crypt
+remote = b2raw:${B2_BUCKET}/hushavia
+password = $(rclone obscure "$(cat /etc/hushavia/backup.pass)")
+filename_encryption = standard
+directory_name_encryption = true
+RC
+)
+    cat > /usr/local/sbin/hushavia-offsite <<'SH'
+#!/bin/bash
+# nightly: newest database dump + uploads → Backblaze B2 (encrypted). Result in /var/backups/hushavia/offsite.last
+export RCLONE_CONFIG=/etc/hushavia/rclone.conf
+R=/var/backups/hushavia/offsite.last
+latest=$(ls -1t /var/backups/hushavia/daily-*.sql.gz /var/backups/hushavia/before-deploy-*.sql.gz 2>/dev/null | head -1)
+[ -n "$latest" ] || { echo "$(date -Is) FAILED no local backup" > $R; exit 1; }
+if rclone copy "$latest" offsite:db/ -q \
+   && rclone copy /var/lib/hushavia/uploads offsite:uploads/ --transfers 4 --bwlimit 30M -q \
+   && rclone delete offsite:db/ --min-age 30d -q; then
+  echo "$(date -Is) ok db=$(basename "$latest")" > $R
+else
+  echo "$(date -Is) FAILED" > $R; exit 1
+fi
+SH
+    chmod 700 /usr/local/sbin/hushavia-offsite
+    echo '45 3 * * * root /usr/local/sbin/hushavia-offsite >/dev/null 2>&1' > /etc/cron.d/hushavia-offsite
+    chmod 644 /etc/cron.d/hushavia-offsite
+    if RCLONE_CONFIG=/etc/hushavia/rclone.conf rclone lsd b2raw:"${B2_BUCKET}" >/dev/null 2>/tmp/b2.err || RCLONE_CONFIG=/etc/hushavia/rclone.conf rclone mkdir offsite:db 2>>/tmp/b2.err; then
+      echo "offsite: B2 login ok"
+      if [ "$new_pass" = 1 ] || [ ! -f /etc/hushavia/backup.pass.sent ]; then
+        (cd "$APP_DIR" && node scripts/backup-key-email.js /etc/hushavia/backup.pass) && touch /etc/hushavia/backup.pass.sent
+      fi
+      # first copy now in the background (uploads can take a while); later ones every night at 03:45
+      [ -f /var/backups/hushavia/offsite.last ] || (setsid nohup /usr/local/sbin/hushavia-offsite >/dev/null 2>&1 &)
+    else
+      echo "offsite: B2 login FAILED: $(grep -oiE 'unauthorized|bad_auth_token|not.?found|no such bucket|bucket[^ ]* not found|invalid[^:]*' /tmp/b2.err | head -2 | tr '\n' ' ')"
+    fi
+    rm -f /tmp/b2.err
+  fi
+fi
+
 log "Database migration"
 (cd "$APP_DIR" && node scripts/migrate.js)
 
