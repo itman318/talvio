@@ -595,19 +595,19 @@ class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
-  // Same ink background as the native launch screen, so start-up has no flash.
-  Widget build(BuildContext context) => const Scaffold(
-        backgroundColor: Brand.ink,
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            BrandMark(size: 96),
-            SizedBox(height: 18),
-            Text(AppConfig.appName, style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
-            SizedBox(height: 6),
-            Text('Fast · Private · Beautiful', style: TextStyle(color: Color(0x99FFFFFF), fontSize: 13, letterSpacing: 0.4)),
-          ]),
-        ),
-      );
+  // The same background as the native launch screen and the chat list, so start-up has no flash.
+  Widget build(BuildContext context) {
+    final on = Theme.of(context).colorScheme.onSurface;
+    return Scaffold(
+      body: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const BrandMark(size: 88),
+          const SizedBox(height: 16),
+          Text(AppConfig.appName, style: TextStyle(color: on, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+        ]),
+      ),
+    );
+  }
 }
 
 class MessageScreen extends StatelessWidget {

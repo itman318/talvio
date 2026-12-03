@@ -95,9 +95,12 @@ class Brand {
     return base.copyWith(
       scaffoldBackgroundColor: bg,
       textTheme: text,
-      // screens glide in (a short slide + fade) instead of the heavier zoom
+      // screens slide in quickly (about a quarter of a second) — the app feels light and immediate
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.android: QuickSlideTransitionsBuilder(),
+        TargetPlatform.windows: QuickSlideTransitionsBuilder(),
+        TargetPlatform.linux: QuickSlideTransitionsBuilder(),
+        TargetPlatform.macOS: QuickSlideTransitionsBuilder(),
       }),
       // a clean, quick ripple (the sparkle one is slower to draw)
       splashFactory: InkRipple.splashFactory,
@@ -205,7 +208,7 @@ class Brand {
         elevation: 0,
         color: surface,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant.withValues(alpha: dark ? 0.7 : 0.6))),
       ),
       chipTheme: base.chipTheme.copyWith(
         shape: RoundedRectangleBorder(borderRadius: radius12),
@@ -240,7 +243,7 @@ class Brand {
         titleTextStyle: TextStyle(fontFamily: font, fontSize: 15.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
         subtitleTextStyle: TextStyle(fontFamily: font, fontSize: 13.5, color: scheme.onSurfaceVariant),
       ),
-      dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(color: scheme.outlineVariant.withValues(alpha: 0.7), thickness: 0.8, space: 1),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
@@ -381,4 +384,40 @@ class _DotsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DotsPainter old) => old.bg != bg || old.dot != dot;
+}
+
+
+/// A quick page change: the new screen slides in from the right while the one below drifts a little
+/// to the left (230 ms in, 200 ms back). Light and immediate, with no zoom or long fade.
+class QuickSlideTransitionsBuilder extends PageTransitionsBuilder {
+  const QuickSlideTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 230);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
+
+  static final _in = Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero);
+  static final _under = Tween<Offset>(begin: Offset.zero, end: const Offset(-0.22, 0));
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    final curve = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final under = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return SlideTransition(
+      position: _under.animate(under),
+      child: SlideTransition(
+        position: _in.animate(curve),
+        child: DecoratedBox(
+          // a faint edge shadow so the incoming screen reads as a sheet on top
+          decoration: BoxDecoration(boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 14, offset: const Offset(-2, 0)),
+          ]),
+          child: child,
+        ),
+      ),
+    );
+  }
 }

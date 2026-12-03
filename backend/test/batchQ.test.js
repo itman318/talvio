@@ -560,12 +560,15 @@ test('wallet in chats: shared addresses, sent / request cards, bad cards refused
 
   const chat = await chats.getOrCreatePrivate(A.id, B.id);
   const tx = 'ab'.repeat(32);
-  const m = await messages.sendMessage(A.id, chat.id, { type: 'crypto', crypto: { kind: 'sent', network: 'tron', symbol: 'USDT', amount: '5000000', decimals: 6, to: tron, tx } });
+  const m = await messages.sendMessage(A.id, chat.id, { type: 'crypto', crypto: { kind: 'sent', network: 'tron', symbol: 'USDT', amount: '5000000', decimals: 6, to: tron, contract: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', tx } });
   assert.equal(m.type, 'crypto');
   assert.equal(m.meta.crypto.amount, '5000000');
   assert.equal(wallet.previewText(m.meta), '💸 Sent 5 USDT');
-  const r = await messages.sendMessage(B.id, chat.id, { type: 'crypto', crypto: { kind: 'request', network: 'bsc', symbol: 'USDT', amount: '2500000000000000000', decimals: 18, to: evm } });
+  const r = await messages.sendMessage(B.id, chat.id, { type: 'crypto', crypto: { kind: 'request', network: 'bsc', symbol: 'USDT', amount: '2500000000000000000', decimals: 18, to: evm, contract: '0x55d398326f99059fF775485246999027B3197955' } });
   assert.equal(wallet.previewText(r.meta), '💸 Request: 2.5 USDT');
+  // without the real token contract a card can't call itself USDT
+  const plain = await messages.sendMessage(A.id, chat.id, { type: 'crypto', crypto: { kind: 'sent', network: 'tron', symbol: 'USDT', amount: '5000000', decimals: 6, to: tron, tx: 'ef'.repeat(32) } });
+  assert.equal(wallet.previewText(plain.meta), '💸 Sent 5 TRX');
   await rejects(messages.sendMessage(A.id, chat.id, { type: 'crypto', crypto: { kind: 'sent', network: 'tron', symbol: 'USDT', amount: '5', decimals: 6, to: tron } }), 'invalid_tx');
   await rejects(messages.sendMessage(A.id, chat.id, { type: 'crypto', crypto: { kind: 'request', network: 'tron', symbol: 'USDT', amount: '5', decimals: 6, to: evm } }), 'invalid_address');
   await rejects(messages.sendMessage(A.id, chat.id, { type: 'crypto', crypto: { kind: 'request', network: 'eth', symbol: 'ETH', amount: '-1', decimals: 18, to: evm } }), 'invalid_amount');

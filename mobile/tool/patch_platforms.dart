@@ -444,8 +444,9 @@ void _androidBranding() {
   write('mipmap-anydpi-v26/ic_launcher_round.xml', adaptive);
   write('values/hushavia_colors.xml', '''<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="hushavia_ink">#0F0E2A</color>
-    <color name="hushavia_window">#F3F4F9</color>
+    <color name="hushavia_ink">#F8F9FC</color>
+    <color name="hushavia_window">#F8F9FC</color>
+    <color name="hushavia_violet">#6D4AFF</color>
 </resources>
 ''');
   const launch = '''<?xml version="1.0" encoding="utf-8"?>
@@ -462,6 +463,7 @@ void _androidBranding() {
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowSplashScreenBackground">@color/hushavia_ink</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/hushavia_violet</item>
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
@@ -471,8 +473,11 @@ void _androidBranding() {
 ''';
   write('values-v31/styles.xml', v31);
   // after the splash, the window behind the app (and the system navigation bar) is calm, not brand midnight
-  write('values-night-v31/styles.xml', v31.replaceAll('@color/hushavia_window', '#0D1122'));
-  write('values-night/hushavia_window.xml', '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="hushavia_window">#0D1122</color>\n</resources>\n');
+  // start-up uses exactly the app's background (light #F8F9FC, dark #191820): the launch screen, the
+  // first frame and the chat list follow each other without a flash
+  write('values-night-v31/styles.xml', v31);
+  write('values-night/hushavia_window.xml',
+      '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="hushavia_window">#191820</color>\n    <color name="hushavia_ink">#191820</color>\n</resources>\n');
   stdout.writeln('✓ Android: Hushavia launcher icons + splash screen');
 }
 
