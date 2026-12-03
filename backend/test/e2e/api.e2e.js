@@ -192,6 +192,34 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
       if (sb) await waitFor(sb, 'message:new', (p) => p.chat_id === pc.id);
       return msg;
     });
+    await step('crypto cards: real names only, one transfer pays one invoice', async () => {
+      const BSC_TO = '0x000000000000000000000000000000000000dEaD';
+      const send = async (crypto, token, extra = {}) => {
+        const r = await api.post(`/api/chats/${pc.id}/messages`, { type: 'crypto', crypto, ...extra }, token);
+        return (r.message || r).meta.crypto;
+      };
+      // a plain BNB transfer can't be labelled "USDT"
+      const plain = await send({ kind: 'sent', network: 'bsc', symbol: 'USDT', amount: '5', decimals: 6, to: BSC_TO, tx: `0x${'a'.repeat(64)}` }, A.access_token);
+      assert(plain.symbol === 'BNB' && plain.decimals === 18 && !plain.unknown_token, `plain: ${JSON.stringify(plain)}`);
+      // a home-made token called "USDT" is marked as not verified
+      const fake = await send({ kind: 'sent', network: 'bsc', symbol: 'USDT', amount: '5', decimals: 18, to: BSC_TO, contract: '0x1111111111111111111111111111111111111111', tx: `0x${'b'.repeat(64)}` }, A.access_token);
+      assert(fake.unknown_token === true, `fake: ${JSON.stringify(fake)}`);
+      // the real USDT keeps its name
+      const real = await send({ kind: 'sent', network: 'bsc', symbol: 'xx', amount: '5', decimals: 6, to: BSC_TO, contract: '0x55d398326f99059fF775485246999027B3197955', tx: `0x${'c'.repeat(64)}` }, A.access_token);
+      assert(real.symbol === 'USDT' && real.decimals === 18 && !real.unknown_token, `real: ${JSON.stringify(real)}`);
+      // two invoices, one transfer: only the first is marked paid
+      const req = { kind: 'request', network: 'bsc', symbol: 'BNB', amount: '7', decimals: 18, to: BSC_TO, invoice: { title: 'Order' } };
+      const i1 = await api.post(`/api/chats/${pc.id}/messages`, { type: 'crypto', crypto: req }, B.access_token);
+      const i2 = await api.post(`/api/chats/${pc.id}/messages`, { type: 'crypto', crypto: req }, B.access_token);
+      const pay = { kind: 'sent', network: 'bsc', symbol: 'BNB', amount: '7', decimals: 18, to: BSC_TO, tx: `0x${'d'.repeat(64)}` };
+      await send(pay, A.access_token, { reply_to_id: (i1.message || i1).id });
+      await send(pay, A.access_token, { reply_to_id: (i2.message || i2).id });
+      const list = await api.get(`/api/chats/${pc.id}/messages?limit=20`, A.access_token);
+      const msgs = Array.isArray(list) ? list : list.messages;
+      const paid = (id) => msgs.find((m) => m.id === id).meta.crypto.paid_tx || null;
+      assert(paid((i1.message || i1).id) === pay.tx, 'first invoice should be paid');
+      assert(paid((i2.message || i2).id) === null, 'the same transfer must not pay a second invoice');
+    });
     let bMsg;
     await step('send via socket (message:send ack)', async () => {
       assert(sb, 'no socket');

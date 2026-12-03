@@ -66,7 +66,9 @@ class _CryptoCardState extends State<CryptoCard> {
 
   Future<void> _verify() async {
     if (widget.message.isLocal) return;
-    final r = await CryptoVerify.check(_paidTx != null ? {...c, 'tx': _paidTx} : c);
+    final r = await CryptoVerify.check(_paidTx != null
+        ? {...c, 'tx': _paidTx, '_after': widget.message.createdAt.millisecondsSinceEpoch} // paid only by a transfer made after the bill
+        : c);
     if (!mounted) return;
     setState(() => _check = r);
     if (r == CardCheck.pending) {
@@ -126,6 +128,9 @@ class _CryptoCardState extends State<CryptoCard> {
       CardCheck.failed when paid => (Icons.cancel_rounded, 'Not paid — the transfer failed', const Color(0xFFE5484D)),
       CardCheck.mismatch when paid => (Icons.gpp_bad_rounded, 'Not paid — no matching transfer on the network', const Color(0xFFE5484D)),
       CardCheck.checking when paid => (Icons.sync_rounded, 'Payment sent · checking on the network…', sub),
+      CardCheck.oldTransfer => (Icons.gpp_bad_rounded, 'Not paid — that transfer was made before this invoice', const Color(0xFFE5484D)),
+      CardCheck.unknownToken => (Icons.warning_amber_rounded, 'Unverified token — this may not be real ${c['symbol']}', const Color(0xFFE5484D)),
+      CardCheck.testnet => (Icons.science_outlined, 'Test network — not real money', const Color(0xFFE0A43A)),
       CardCheck.failed => (Icons.cancel_rounded, 'This transfer failed', const Color(0xFFE5484D)),
       CardCheck.mismatch => (Icons.gpp_bad_rounded, 'Not confirmed — don’t trust this card', const Color(0xFFE5484D)),
       CardCheck.checking => (Icons.sync_rounded, 'Checking on the network…', sub),
@@ -179,7 +184,7 @@ class _CryptoCardState extends State<CryptoCard> {
         ] else
           const SizedBox(height: 8),
         Text('$_amount ${c['symbol']}', style: TextStyle(color: fg, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-        Text('on $_network · to ${_short('${c['to']}')}', style: TextStyle(color: sub, fontSize: 12.5)),
+        Text('on $_network${c['testnet'] == true ? ' (test)' : ''} · to ${_short('${c['to']}')}', style: TextStyle(color: sub, fontSize: 12.5)),
         if ((c['note'] ?? '').toString().isNotEmpty) ...[
           const SizedBox(height: 6),
           Text('${c['note']}', style: TextStyle(color: fg, fontSize: 14.5)),
@@ -195,11 +200,19 @@ class _CryptoCardState extends State<CryptoCard> {
               Icon(Icons.open_in_new_rounded, size: 14, color: sub),
             ]),
           )
+        else if (CryptoVerify.nameCheck(c) == CardCheck.unknownToken || c['testnet'] == true)
+          Row(children: [
+            Icon(c['testnet'] == true ? Icons.science_outlined : Icons.warning_amber_rounded, size: 16,
+                color: c['testnet'] == true ? const Color(0xFFE0A43A) : const Color(0xFFE5484D)),
+            const SizedBox(width: 6),
+            Expanded(child: Text(c['testnet'] == true ? 'Test network — not real money' : 'Unverified token — this may not be real ${c['symbol']}',
+                style: TextStyle(color: c['testnet'] == true ? const Color(0xFFE0A43A) : const Color(0xFFE5484D), fontWeight: FontWeight.w700, fontSize: 12.5))),
+          ])
         else if (widget.isMine)
           Text(inv != null ? 'Not paid yet' : 'Waiting for payment', style: TextStyle(color: sub, fontSize: 12.5, fontStyle: FontStyle.italic)),
         // the transfer that paid it failed on the network: the payer can pay again
-        if (paid && !widget.isMine && (_check == CardCheck.failed || _check == CardCheck.mismatch)) const SizedBox(height: 8),
-        if (!sent && !widget.isMine && (!paid || _check == CardCheck.failed || _check == CardCheck.mismatch))
+        if (paid && !widget.isMine && (_check == CardCheck.failed || _check == CardCheck.mismatch || _check == CardCheck.oldTransfer)) const SizedBox(height: 8),
+        if (!sent && !widget.isMine && (!paid || _check == CardCheck.failed || _check == CardCheck.mismatch || _check == CardCheck.oldTransfer))
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(

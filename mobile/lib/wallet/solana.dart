@@ -212,6 +212,13 @@ class SolApi {
   }
 
   /// For chat cards: (paid exactly, confirmed) or null while unknown.
+  /// When a transfer happened (null when not known yet).
+  Future<DateTime?> txTime(String sig) async {
+    final t = await _rpc('getTransaction', [sig, {'encoding': 'json', 'maxSupportedTransactionVersion': 0, 'commitment': 'confirmed'}]) as Map?;
+    final sec = (t?['blockTime'] as num?)?.toInt();
+    return sec == null ? null : DateTime.fromMillisecondsSinceEpoch(sec * 1000);
+  }
+
   Future<(bool, bool)?> checkPayment(String sig, String to, BigInt amount) async {
     final t = await _rpc('getTransaction', [sig, {'encoding': 'jsonParsed', 'maxSupportedTransactionVersion': 0, 'commitment': 'confirmed'}]) as Map?;
     if (t == null) return null;

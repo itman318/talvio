@@ -87,6 +87,11 @@ void _android() {
     xml = xml.replaceFirst('</application>', '$comps</application>');
   }
   // Allows http:// during development. Remove once your server uses https://.
+  // No Android cloud backup: the wallet's and login's keys live in the phone's Keystore, which is never
+  // backed up — a restored copy of their locked data only gets in the way on the new phone.
+  if (!xml.contains('android:allowBackup')) {
+    xml = xml.replaceFirst('<application', '<application\n        android:allowBackup="false"\n        android:fullBackupContent="false"');
+  }
   if (!xml.contains('usesCleartextTraffic')) {
     xml = xml.replaceFirst('<application', '<application\n        android:usesCleartextTraffic="true"');
   }

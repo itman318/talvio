@@ -149,6 +149,7 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS messages_chat_id_idx ON messages (chat_id, id DESC);
 CREATE INDEX IF NOT EXISTS messages_media_idx ON messages (media_id) WHERE media_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS messages_created_idx ON messages (created_at);
+CREATE INDEX IF NOT EXISTS messages_paid_tx_idx ON messages ((meta->'crypto'->>'paid_tx')) WHERE type = 'crypto'; -- one transfer pays one invoice
 CREATE UNIQUE INDEX IF NOT EXISTS messages_client_id_uq ON messages (sender_id, client_id) WHERE client_id IS NOT NULL;
 
 -- "Delete for me"

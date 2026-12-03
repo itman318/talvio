@@ -75,10 +75,10 @@ class TronApi {
 
   static const feeLimitSun = 50000000; // never burn more than 50 TRX on one USDT transfer
 
-  Future<dynamic> _get(String path, {int tries = 3}) async {
+  Future<dynamic> _get(String path, {int tries = 5}) async {
     final r = await _http.get(Uri.parse('${net.api}$path'), headers: {'accept': 'application/json'}).timeout(const Duration(seconds: 15));
     if (r.statusCode == 429 && tries > 1) {
-      await Future<void>.delayed(Duration(milliseconds: 700 * (4 - tries)));
+      await Future<void>.delayed(Duration(milliseconds: 600 * (6 - tries)));
       return _get(path, tries: tries - 1);
     }
     if (r.statusCode == 429) throw WalletException('The network is busy. Try again in a moment.');
@@ -86,12 +86,12 @@ class TronApi {
     return jsonDecode(r.body);
   }
 
-  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body, {int tries = 3}) async {
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body, {int tries = 5}) async {
     final r = await _http
         .post(Uri.parse('${net.api}$path'), headers: {'content-type': 'application/json', 'accept': 'application/json'}, body: jsonEncode(body))
         .timeout(const Duration(seconds: 20));
     if (r.statusCode == 429 && tries > 1) {
-      await Future<void>.delayed(Duration(milliseconds: 700 * (4 - tries)));
+      await Future<void>.delayed(Duration(milliseconds: 600 * (6 - tries)));
       return _post(path, body, tries: tries - 1);
     }
     if (r.statusCode == 429) throw WalletException('The network is busy. Try again in a moment.');

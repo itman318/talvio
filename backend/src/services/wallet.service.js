@@ -18,6 +18,31 @@ const UTXO = {
 };
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
+// Each network's own coin: a card without a token contract always shows this name (a card can't call
+// a plain transfer "USDT").
+const NATIVE = {
+  tron: ['TRX', 6], eth: ['ETH', 18], bsc: ['BNB', 18], polygon: ['POL', 18], arbitrum: ['ETH', 18], base: ['ETH', 18],
+  avalanche: ['AVAX', 18], btc: ['BTC', 8], ltc: ['LTC', 8], doge: ['DOGE', 8], sol: ['SOL', 9],
+};
+// Tokens we know (the same list as the app). Anyone can make a token called "USDT"; only these are the
+// real ones, so only these keep their name without a warning.
+const KNOWN_TOKENS = {
+  tron: { TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t: ['USDT', 6] },
+  'tron-test': { TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf: ['USDT', 6] }, // Nile test network
+  eth: { '0xdac17f958d2ee523a2206206994597c13d831ec7': ['USDT', 6], '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': ['USDC', 6] },
+  bsc: { '0x55d398326f99059ff775485246999027b3197955': ['USDT', 18], '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d': ['USDC', 18] },
+  polygon: { '0xc2132d05d31c914a87c6611c10748aeb04b58e8f': ['USDT', 6], '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359': ['USDC', 6] },
+  arbitrum: { '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9': ['USDT', 6], '0xaf88d065e77c8cc2239327c5edb3a432268e5831': ['USDC', 6] },
+  base: { '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913': ['USDC', 6] },
+  avalanche: { '0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7': ['USDT', 6], '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e': ['USDC', 6] },
+};
+
+/** [symbol, decimals] of a known token, or null. */
+function knownToken(network, contract, testnet = false) {
+  const list = KNOWN_TOKENS[testnet ? `${network}-test` : network] || {};
+  return list[network === 'tron' ? contract : String(contract).toLowerCase()] || null;
+}
+
 function isTron(a) {
   if (typeof a !== 'string' || !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) return false;
   let n = 0n;
@@ -146,7 +171,21 @@ async function cardMeta(body = {}) {
     if (!ok) throw badRequest('invalid_tx', 'Invalid transaction id');
   }
   const note = c.note ? v.str(String(c.note), { field: 'note', max: 140 }) : null;
-  const out = { kind, network, symbol, amount, decimals, to, contract, tx, note };
+  // TRON's test network (free test coins): the card says so and never passes for real money
+  const testnet = network === 'tron' && c.testnet === true;
+  let name = symbol;
+  let places = decimals;
+  let unknownToken = false;
+  if (!contract) {
+    [name, places] = NATIVE[network];
+  } else {
+    const k = knownToken(network, contract, testnet);
+    if (k) [name, places] = k;
+    else unknownToken = true;
+  }
+  const out = { kind, network, symbol: name, amount, decimals: places, to, contract, tx, note };
+  if (testnet) out.testnet = true;
+  if (unknownToken) out.unknown_token = true;
   // an invoice: a payment request with a title, its own number and optional lines (a business bill)
   if (kind === 'request' && c.invoice && typeof c.invoice === 'object') {
     const iv = c.invoice;
@@ -168,8 +207,9 @@ function previewText(meta) {
   const base = 10n ** BigInt(c.decimals);
   const frac = (units % base).toString().padStart(c.decimals, '0').slice(0, 6).replace(/0+$/, '');
   const amt = `${units / base}${frac ? `.${frac}` : ''}`;
-  if (c.kind === 'request' && c.invoice) return `🧾 Invoice: ${amt} ${c.symbol}${c.paid_tx ? ' · payment sent' : ''}`;
-  return c.kind === 'request' ? `💸 Request: ${amt} ${c.symbol}` : `💸 Sent ${amt} ${c.symbol}`;
+  const sym = `${c.symbol}${c.testnet ? ' (test network)' : ''}${c.unknown_token ? ' (unverified token)' : ''}`;
+  if (c.kind === 'request' && c.invoice) return `🧾 Invoice: ${amt} ${sym}${c.paid_tx ? ' · payment sent' : ''}`;
+  return c.kind === 'request' ? `💸 Request: ${amt} ${sym}` : `💸 Sent ${amt} ${sym}`;
 }
 
 /**
@@ -187,8 +227,15 @@ async function linkPayment(chatId, senderId, replyToId, meta) {
   if (Number(req.sender_id) === Number(senderId)) return null; // you don't pay your own bill
   if (r.network !== c.network || String(r.to).toLowerCase() !== String(c.to).toLowerCase() || r.amount !== c.amount) return null;
   if (String(r.contract || '').toLowerCase() !== String(c.contract || '').toLowerCase()) return null;
+  if (!!r.testnet !== !!c.testnet) return null;
+  // one transfer pays one invoice: the same transfer id can't mark another request paid too
+  const used = await db.one(
+    `SELECT 1 AS x FROM messages WHERE type = 'crypto' AND meta->'crypto'->>'paid_tx' = $1 AND id <> $2 AND deleted_at IS NULL LIMIT 1`,
+    [String(c.tx), req.id],
+  );
+  if (used) return null;
   const meta2 = { ...req.meta, crypto: { ...r, paid_tx: c.tx, paid_by: Number(senderId), paid_at: new Date().toISOString() } };
   return db.one(`UPDATE messages SET meta = $2 WHERE id = $1 AND COALESCE(meta->'crypto'->>'paid_tx', '') = $3 RETURNING *`, [req.id, JSON.stringify(meta2), r.paid_tx || '']);
 }
 
-module.exports = { setMine, getFor, cardMeta, previewText, linkPayment, isTron, isEvm, isUtxoAddress, isSol, NETWORKS };
+module.exports = { setMine, getFor, cardMeta, previewText, linkPayment, isTron, isEvm, isUtxoAddress, isSol, knownToken, NETWORKS };

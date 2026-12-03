@@ -4,7 +4,10 @@ import 'tron_crypto.dart';
 import 'solana.dart';
 import 'utxo.dart';
 
-enum CardCheck { checking, confirmed, pending, failed, mismatch }
+/// [unknownToken]: the transfer is real but the token isn't one we know — anyone can make a token
+/// called "USDT". [testnet]: real, but on a test network (free test coins, not money).
+/// [oldTransfer]: a real transfer, but made before this invoice — it can't be what paid it.
+enum CardCheck { checking, confirmed, pending, failed, mismatch, unknownToken, testnet, oldTransfer }
 
 /// A "Sent 5 USDT" card in a chat is only what the sender's phone CLAIMS. This looks the transaction
 /// up on the network and says whether it really moved that amount of that coin to that address.
@@ -17,7 +20,7 @@ class CryptoVerify {
     if (tx.isEmpty) return CardCheck.mismatch;
     // the answer belongs to the WHOLE card: the same real transaction id with another amount or
     // receiver is a different (fake) card and is checked on its own
-    final key = '${c['network']}|$tx|${c['to']}|${c['amount']}|${c['contract'] ?? ''}'.toLowerCase();
+    final key = '${c['network']}|$tx|${c['to']}|${c['amount']}|${c['contract'] ?? ''}|${c['symbol']}|${c['testnet'] == true}|${c['_after'] ?? ''}'.toLowerCase();
     final hit = _cache[key];
     // final answers are kept; "pending" is asked again after 20 seconds
     if (hit != null && (hit.$1 != CardCheck.pending || DateTime.now().difference(hit.$2) < const Duration(seconds: 20))) return hit.$1;
@@ -31,6 +34,18 @@ class CryptoVerify {
           : u != null
               ? await _utxo(u, c, tx)
               : await _evm(c, tx);
+      // the name on the card must be the real one: a network's own coin, or a token we know
+      if (r == CardCheck.confirmed || r == CardCheck.pending) {
+        final name = nameCheck(c);
+        if (name != null) r = name;
+      }
+      // an invoice is paid only by a transfer made after it was sent
+      final after = int.tryParse('${c['_after'] ?? ''}');
+      if (r == CardCheck.confirmed && after != null) {
+        final at = await _txTime(c, tx);
+        if (at != null && at.millisecondsSinceEpoch < after - 10 * 60 * 1000) r = CardCheck.oldTransfer;
+      }
+      if (r == CardCheck.confirmed && c['testnet'] == true) r = CardCheck.testnet;
     } catch (_) {
       r = CardCheck.pending; // network not reachable right now
     }
@@ -38,10 +53,53 @@ class CryptoVerify {
     return r;
   }
 
+  static const _native = {
+    'tron': 'TRX', 'eth': 'ETH', 'bsc': 'BNB', 'polygon': 'POL', 'arbitrum': 'ETH', 'base': 'ETH', 'avalanche': 'AVAX',
+    'btc': 'BTC', 'ltc': 'LTC', 'doge': 'DOGE', 'sol': 'SOL',
+  };
+
+  /// Null when the card's coin name is right; otherwise why not (works without the network).
+  static CardCheck? nameCheck(Map c) {
+    final network = '${c['network']}';
+    final contract = '${c['contract'] ?? ''}';
+    final symbol = '${c['symbol']}';
+    if (contract.isEmpty) return _native[network] == null || _native[network] == symbol ? null : CardCheck.mismatch;
+    if (network == 'tron') {
+      final usdt = c['testnet'] == true ? TronNet.nile.usdt : TronNet.main.usdt;
+      if (contract != usdt) return CardCheck.unknownToken;
+      return symbol == 'USDT' ? null : CardCheck.mismatch;
+    }
+    final known = EvmToken.builtIn.where((t) => t.chain == network && t.address.toLowerCase() == contract.toLowerCase()).firstOrNull;
+    if (known == null) return CardCheck.unknownToken;
+    final decimals = (c['decimals'] as num?)?.toInt();
+    return known.symbol == symbol && (decimals == null || decimals == known.decimals) ? null : CardCheck.mismatch;
+  }
+
+  /// When the transfer happened (null when the network doesn't say yet).
+  static Future<DateTime?> _txTime(Map<String, dynamic> c, String tx) async {
+    final network = '${c['network']}';
+    if (network == 'tron') {
+      final t = await TronApi(c['testnet'] == true ? TronNet.nile : TronNet.main).txById(tx);
+      final ms = ((t?['raw_data'] as Map?)?['timestamp'] as num?)?.toInt();
+      return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+    }
+    if (network == 'sol') return SolApi().txTime(tx);
+    final u = UtxoChain.byId(network);
+    if (u != null) return UtxoApi(u).txTime(tx);
+    final chain = EvmChain.byId(network);
+    if (chain == null) return null;
+    final api = EvmApi(chain);
+    final rc = await api.call('eth_getTransactionReceipt', [tx]) as Map?;
+    if (rc == null || rc['blockNumber'] == null) return null;
+    final b = await api.call('eth_getBlockByNumber', [rc['blockNumber'], false]) as Map?;
+    final sec = b == null ? null : EvmApi.q(b['timestamp']);
+    return sec == null ? null : DateTime.fromMillisecondsSinceEpoch(sec.toInt() * 1000);
+  }
+
   static BigInt _amount(Map c) => BigInt.tryParse('${c['amount']}') ?? BigInt.zero;
 
   static Future<CardCheck> _tron(Map<String, dynamic> c, String tx) async {
-    for (final net in [TronNet.main, TronNet.nile]) {
+    for (final net in [c['testnet'] == true ? TronNet.nile : TronNet.main]) {
       final api = TronApi(net);
       final t = await api.txById(tx);
       if (t == null) continue;

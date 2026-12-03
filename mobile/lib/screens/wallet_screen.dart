@@ -2039,6 +2039,7 @@ class _SendScreenState extends State<_SendScreen> {
         Navigator.pop(context, <String, dynamic>{
           'kind': 'sent', 'network': a.network, 'symbol': a.symbol, 'amount': '$sendAmount', 'decimals': a.decimals, 'to': to,
           if (a.contract != null) 'contract': a.contract, 'tx': id,
+          if (a.isTron && w.net.isTest) 'testnet': true,
         });
         return;
       }
@@ -2820,6 +2821,7 @@ Future<Map<String, dynamic>?> walletRequestForChat(BuildContext context, {bool i
     'kind': 'request', 'network': a.network, 'symbol': a.symbol, 'amount': '$amount', 'decimals': a.decimals,
     'to': w.addressFor(a.network)!,
     if (a.contract != null) 'contract': a.contract,
+    if (a.isTron && w.net.isTest) 'testnet': true,
     if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
     if (invoice)
       'invoice': {

@@ -579,6 +579,22 @@ class UtxoApi {
       );
 
   /// For chat cards: did [txid] pay exactly [amount] to [to]? (true/false), or null while unknown / unconfirmed.
+  /// When a transfer was put in a block (null while unconfirmed or unknown).
+  Future<DateTime?> txTime(String txid) async {
+    try {
+      if (chain.blockcypher) {
+        final m = _json(await _get('/txs/$txid')) as Map;
+        final at = m['confirmed'] ?? m['received'];
+        return at == null ? null : DateTime.tryParse('$at');
+      }
+      final m = _json(await _get('/tx/$txid')) as Map;
+      final sec = ((m['status'] as Map?)?['block_time'] as num?)?.toInt();
+      return sec == null ? null : DateTime.fromMillisecondsSinceEpoch(sec * 1000);
+    } on WalletException {
+      return null;
+    }
+  }
+
   Future<(bool, bool)?> checkPayment(String txid, String to, BigInt amount) async {
     try {
       if (chain.blockcypher) {
