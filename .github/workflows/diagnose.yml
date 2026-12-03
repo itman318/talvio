@@ -51,6 +51,8 @@ jobs:
           grep -B1 -A3 'postgresql' /var/log/apt/history.log 2>/dev/null | grep -E 'Start-Date|Upgrade' | tail -4 | cut -c1-250
           echo "node restarts (30h): $(journalctl -u hushavia --since '-30 hours' 2>/dev/null | grep -c 'Started hushavia')"
           echo "nginx 5xx last 24h: $(awk -v d="$(date -d '-24 hours' '+%d/%b/%Y:%H')" '$9 ~ /^5/' /var/log/nginx/access.log 2>/dev/null | wc -l) · 4xx: $(awk '$9 ~ /^4/' /var/log/nginx/access.log 2>/dev/null | awk '{print $9, $7}' | sed -E 's#/[0-9]+#/N#g; s#\?.*##' | sort | uniq -c | sort -rn | head -8 | tr '\n' ';')"
+          echo "node exits (30h):"; journalctl -u hushavia --since '-30 hours' 2>/dev/null | grep -E 'Main process exited|Stopping|Failed with|code=' | awk '{print $1,$2,$3,$6,$7,$8,$9,$10}' | tail -16
+          echo "admin login 401/429 by hour:"; awk '$7 ~ /\/api\/admin\/login/ && $9 ~ /^(401|429)/ {print substr($4,2,14), $9}' /var/log/nginx/access.log 2>/dev/null | sort | uniq -c | tail -8
           echo "5xx detail:"; awk '$9 ~ /^5/ {print $4, $6, $7, $9}' /var/log/nginx/access.log 2>/dev/null | tail -8
           echo "--- speed: media (last 7 days)"
           sudo -u postgres psql -d hushavia -tAc "SELECT coalesce(split_part(mime,'/',1),'?')||': '||count(*)||' files · avg '||pg_size_pretty(avg(size)::bigint)||' · biggest '||pg_size_pretty(max(size)) FROM media WHERE created_at > now()-interval '7 days' GROUP BY 1 ORDER BY count(*) DESC LIMIT 5" 2>&1 | head -5
