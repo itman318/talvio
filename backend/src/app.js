@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const { readFile } = require('node:fs/promises');
 const { cut } = require('./utils/text');
 const express = require('express');
 require('./services/notice.service'); // in-app notifications listen to support replies etc.
@@ -126,10 +127,25 @@ function createApp() {
       next(err);
     });
   });
-  app.get('/', (req, res) => {
+  app.get('/', async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
-    res.sendFile(path.join(__dirname, '..', 'public-home', 'index.html'));
+    try {
+      const page = await readFile(path.join(__dirname, '..', 'public-home', 'index.html'), 'utf8');
+      let releaseInfo = '';
+      try {
+        const manifest = JSON.parse(await readFile(path.join(config.downloadDir, 'latest.json'), 'utf8'));
+        const bytes = manifest.files?.['hushavia.apk']?.size;
+        if (Number.isSafeInteger(manifest.build) && manifest.build > 0 && Number.isSafeInteger(bytes) && bytes > 0) {
+          releaseInfo = `Build ${manifest.build} · ${(bytes / 1000000).toFixed(1)} MB`;
+        }
+      } catch (_) {
+        // Downloads and instructions remain usable when release metadata is unavailable.
+      }
+      res.type('html').send(page.replace('<!-- android-release-info -->', releaseInfo));
+    } catch (err) {
+      next(err);
+    }
   });
   // Public legal pages, e.g. https://chat.example.com/p/privacy (for Play Store / App Store listings)
   app.get('/p/:slug', async (req, res, next) => {
