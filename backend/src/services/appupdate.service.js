@@ -29,15 +29,18 @@ let inFlight = null;
 
 /** Turns a GitHub release into { build, version, published_at, assets: { name: { url, size, sha256 } } }. */
 function parseRelease(r) {
+  if (!r || !Array.isArray(r.assets)) return null;
   const m = /#(\d+)/.exec(r.name || '') || /Hushavia \d+\.\d+\.(\d+)/.exec(r.body || '');
   if (!m) return null;
   const build = Number(m[1]);
   const assets = {};
-  for (const a of r.assets || []) {
-    if (!/\.apk$/.test(a.name)) continue;
+  for (const a of r.assets) {
+    if (!a || !/\.apk$/.test(a.name) || typeof a.browser_download_url !== 'string' ||
+        !a.browser_download_url.startsWith('https://')) continue;
     const sha = typeof a.digest === 'string' && a.digest.startsWith('sha256:') ? a.digest.slice(7) : null;
     assets[a.name] = { url: a.browser_download_url, size: a.size, sha256: sha };
   }
+  if (!Object.keys(assets).length) return null;
   return { build, version: `1.1.${build}`, published_at: r.published_at || r.created_at || null, assets };
 }
 
@@ -69,7 +72,9 @@ async function refreshRelease() {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`github ${res.status}`);
-    cache = { at: Date.now(), data: parseRelease(await res.json()) };
+    const data = parseRelease(await res.json());
+    if (!data) throw new Error('Release has no usable APKs');
+    cache = { at: Date.now(), data };
     retryAt = 0;
   } catch (_) {
     retryAt = Date.now() + FAILURE_RETRY_MS; // keep the last answer, even for manual checks

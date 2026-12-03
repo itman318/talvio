@@ -76,3 +76,19 @@ test('a maintained server manifest has precedence and skips external lookup', as
     () => JSON.stringify({ build: 407, files: { 'hushavia.apk': { file: 'hushavia-407.apk', size: 10 } } }));
   assert.equal((await s.latest({ fresh: true })).build, 407);
 });
+
+test('an incomplete release keeps the last usable update and retries after cooldown', async () => {
+  let calls = 0;
+  const s = service(async () => {
+    calls++;
+    if (calls === 2) return response(410, [{ name: 'hushavia.apk' }]);
+    return response(calls === 1 ? 409 : 410);
+  });
+  assert.equal((await s.latest()).build, 409);
+  s.advance(20_000);
+  const update = await s.check({ build: 408, abi: 'arm64-v8a', fresh: true });
+  assert.equal(update.latest_build, 409);
+  assert.equal(update.url, apk.browser_download_url);
+  s.advance(60_000);
+  assert.equal((await s.latest()).build, 410);
+});

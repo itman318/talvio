@@ -34,7 +34,7 @@ async function login(phone, first) {
   await call('POST', `/chats/${chat.id}/messages`, { text: 'Web pe aa gaye?' }, friend.token);
 
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, bypassCSP: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -97,7 +97,7 @@ async function login(phone, first) {
   if (!list.some((m) => m.text === 'Haan, web se likh raha hoon')) throw new Error('message sent from web did not reach the other user');
 
   // second browser: log in with an email code
-  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 }, bypassCSP: true });
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const p2 = await ctx2.newPage();
   p2.on('pageerror', (e) => errors.push(e.message));
   await p2.goto(BASE + '/web/');
@@ -114,10 +114,35 @@ async function login(phone, first) {
   await p2.waitForSelector('.chat-list', { timeout: 15000 });
   await p2.screenshot({ path: `${OUT}/web-3-email-login.png` });
 
+  // An expired access token and a temporary refresh outage must retain the
+  // browser session so that a reload can recover without a new login.
+  const savedRefresh = await page.evaluate(() => {
+    localStorage.setItem('wc_access', 'expired-access-token');
+    return localStorage.getItem('wc_refresh');
+  });
+  if (!savedRefresh) throw new Error('expected a saved browser session');
+  let failedRefreshes = 0;
+  await page.route('**/api/auth/refresh', (route) => {
+    failedRefreshes++;
+    return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Try again' } } });
+  });
+  // Expected 503 and 401 responses are logged by Chromium during this scenario.
+  const unexpectedBeforeOutage = errors.slice();
+  await page.reload();
+  await page.waitForSelector('.chat-list', { timeout: 15000 });
+  if (!failedRefreshes || await page.evaluate(() => localStorage.getItem('wc_refresh')) !== savedRefresh) {
+    throw new Error('temporary refresh failure discarded the browser session');
+  }
+  await page.unroute('**/api/auth/refresh');
+  await page.reload();
+  await page.waitForSelector('.tile:has-text("Hina")', { timeout: 15000 });
+  errors.splice(0, errors.length, ...unexpectedBeforeOutage, ...errors.slice(unexpectedBeforeOutage.length)
+    .filter((e) => !/status of (401|503)/.test(e)));
+
   const usingSocket = await page.evaluate(() => !!(window.io && document.querySelector('script[src*="socket.io"]')));
   await browser.close();
   const bad = errors.filter((e) => !/favicon|ERR_ABORTED/.test(e));
-  console.log(`PASS web client: QR login, open chat, send, live receive (socket.io: ${usingSocket}), sticker/contact/live location/disappearing, message requests, email-code login + profile`);
+  console.log(`PASS web client: QR login, open chat, send, live receive (socket.io: ${usingSocket}), sticker/contact/live location/disappearing, message requests, email-code login + profile, recovery after refresh outage`);
   if (bad.length) {
     console.log('Browser errors:\n' + bad.join('\n'));
     process.exit(1);
