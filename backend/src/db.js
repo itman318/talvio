@@ -18,7 +18,7 @@ const pool = new Pool({
 
 pool.on('error', (err) => {
   // eslint-disable-next-line no-console
-  console.error('Postgres pool error', err);
+  console.error('Postgres pool error:', err.code || '', err.message); // one line (the full object dump flooded the log)
 });
 
 function query(text, params) {

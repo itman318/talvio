@@ -46,6 +46,12 @@ jobs:
           echo "open connections (https/socket): $(ss -tn state established '( sport = :443 )' | tail -n +2 | wc -l) · to node: $(ss -tn state established '( dport = :4000 )' | tail -n +2 | wc -l)"
           echo "message send timing (server side, last 24h):"; journalctl -u hushavia --since '-24 hours' 2>/dev/null | grep -o 'send timing:.*' | tail -6
           echo "downloads on the server:"; ls -la --time-style=+%m-%d /var/lib/hushavia/downloads 2>/dev/null | awk 'NR>1{print $5, $6, $7, $8, $9}' | tail -15
+          echo "--- why the database restarted"
+          journalctl --since '-30 hours' 2>/dev/null | grep -iE 'postgresql.*(Stopp|Start|restart)|unattended-upgrade|Out of memory|oom-kill' | tail -8
+          grep -B1 -A3 'postgresql' /var/log/apt/history.log 2>/dev/null | grep -E 'Start-Date|Upgrade' | tail -4 | cut -c1-250
+          echo "node restarts (30h): $(journalctl -u hushavia --since '-30 hours' 2>/dev/null | grep -c 'Started hushavia')"
+          echo "nginx 5xx last 24h: $(awk -v d="$(date -d '-24 hours' '+%d/%b/%Y:%H')" '$9 ~ /^5/' /var/log/nginx/access.log 2>/dev/null | wc -l) · 4xx: $(awk '$9 ~ /^4/' /var/log/nginx/access.log 2>/dev/null | awk '{print $9, $7}' | sed -E 's#/[0-9]+#/N#g; s#\?.*##' | sort | uniq -c | sort -rn | head -8 | tr '\n' ';')"
+          echo "5xx detail:"; awk '$9 ~ /^5/ {print $4, $6, $7, $9}' /var/log/nginx/access.log 2>/dev/null | tail -8
           echo "--- speed: media (last 7 days)"
           sudo -u postgres psql -d hushavia -tAc "SELECT coalesce(split_part(mime,'/',1),'?')||': '||count(*)||' files · avg '||pg_size_pretty(avg(size)::bigint)||' · biggest '||pg_size_pretty(max(size)) FROM media WHERE created_at > now()-interval '7 days' GROUP BY 1 ORDER BY count(*) DESC LIMIT 5" 2>&1 | head -5
           echo "nginx: request times logged=$(grep -c request_time /etc/nginx/nginx.conf /etc/nginx/sites-enabled/* 2>/dev/null | awk -F: '{s+=$2} END{print s+0}') · http2=$(grep -c 'http2' /etc/nginx/sites-enabled/* 2>/dev/null | awk -F: '{s+=$2} END{print s+0}') · media served by: $(grep -E 'location .*(media|uploads)' /etc/nginx/sites-enabled/* 2>/dev/null | head -2 | tr -s ' ' | tr '\n' ' ')"
@@ -101,7 +107,7 @@ jobs:
           journalctl -u hushavia --since "-1d" --no-pager | grep -iE "push|firebase|fcm|messaging" | tail -15 | cut -c1-300
           echo "firebase pkg: $(cd /opt/hushavia/app && node -p "require('./node_modules/firebase-admin/package.json').version" 2>&1 | tail -1)"
           echo "sa file: $(ls -la /etc/hushavia/firebase.json 2>&1)"
-          echo "push tokens: $(sudo -u postgres psql -d hushavia -tAc "SELECT count(*) FROM push_tokens" 2>&1)"
+          echo "push tokens: $(sudo -u postgres psql -d hushavia -tAc "SELECT count(*) FROM sessions WHERE fcm_token IS NOT NULL AND revoked_at IS NULL" 2>&1)"
           echo "--- app crash reports (last 7 days, newest version first)"
           sudo -u postgres psql -d hushavia -tAc "SELECT app_version||' · '||platform||' · x'||count||' · '||users_count||' users · '||to_char(last_seen,'MM-DD HH24:MI')||' · '||left(regexp_replace(message, '\s+', ' ', 'g'), 160)||' @ '||left(regexp_replace(split_part(stack, E'\n', 1)||' | '||split_part(stack, E'\n', 2)||' | '||split_part(stack, E'\n', 3), '\s+', ' ', 'g'), 260) FROM client_errors WHERE resolved_at IS NULL AND last_seen > now() - interval '7 days' ORDER BY app_version DESC, count DESC LIMIT 25" 2>&1
           echo "--- calls (TURN)"
