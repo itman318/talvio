@@ -301,13 +301,27 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // groups
   const g = await step('create group', async () => {
-    const r = await api.post('/api/chats/group', { title: 'Dev Team', member_ids: [B.me.id] }, A.access_token);
+    const r = await api.post('/api/chats/group', { title: 'Dev Team' }, A.access_token);
     const c = r.chat || r;
     assert(c.id, `no id: ${JSON.stringify(r).slice(0, 200)}`);
     return c;
   });
   if (g) {
-    await step('add member C', () => api.post(`/api/chats/${g.id}/members`, { user_ids: [C.me.id] }, A.access_token));
+    await step('new account shares invite instead of directly adding members', async () => {
+      const blocked = await call('POST', `/api/chats/${g.id}/members`, {
+        token: A.access_token, body: { user_ids: [B.me.id] }, raw: true,
+      });
+      assert(blocked.status === 403 && (await blocked.json()).error?.code === 'new_account_limit',
+        'new accounts must use an invite link');
+    });
+    await step('invite link + preview + join', async () => {
+      const inv = await api.post(`/api/chats/${g.id}/invites`, {}, A.access_token);
+      const code = inv.code || (inv.invite && inv.invite.code);
+      assert(code, `no code: ${JSON.stringify(inv).slice(0, 200)}`);
+      await api.get(`/api/chats/invite/${code}`, B.access_token);
+      await api.post(`/api/chats/invite/${code}/join`, {}, B.access_token);
+      await api.post(`/api/chats/invite/${code}/join`, {}, C.access_token);
+    });
     await step('members list', async () => {
       const r = await api.get(`/api/chats/${g.id}/members`, A.access_token);
       const list = Array.isArray(r) ? r : r.members || [];
@@ -324,13 +338,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
       await step('vote', () => api.post(`/api/messages/${poll.id}/vote`, { options: [0] }, B.access_token));
       await step('close poll', () => api.post(`/api/messages/${poll.id}/poll/close`, {}, A.access_token));
     }
-    await step('invite link + preview + join', async () => {
-      const inv = await api.post(`/api/chats/${g.id}/invites`, {}, A.access_token);
-      const code = inv.code || (inv.invite && inv.invite.code);
-      assert(code, `no code: ${JSON.stringify(inv).slice(0, 200)}`);
-      await api.post(`/api/chats/${g.id}/members/${C.me.id}`, {}, A.access_token).catch(() => {});
-      await api.get(`/api/chats/invite/${code}`, C.access_token);
-    });
     await step('topics on (forum) + list', async () => {
       await api.patch(`/api/chats/${g.id}`, { is_forum: true }, A.access_token);
       await api.get(`/api/chats/${g.id}/topics`, A.access_token);
