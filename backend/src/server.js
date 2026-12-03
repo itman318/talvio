@@ -57,6 +57,11 @@ function shutdown(signal) {
   server.close(() => {
     db.close().finally(() => process.exit(0));
   });
+  // open websockets and keep-alive connections kept the old process alive for the full 10 s on every
+  // deploy (and it then ended as "failed"): close them so the new server takes over within a second
+  try { require('./realtime/socket').disconnectAll(); } catch (_) { /* not started */ }
+  if (server.closeIdleConnections) server.closeIdleConnections();
+  setTimeout(() => { if (server.closeAllConnections) server.closeAllConnections(); }, 1500).unref();
   setTimeout(() => process.exit(1), 10000).unref();
 }
 

@@ -543,4 +543,9 @@ function init(httpServer) {
 
 wireBus();
 
-module.exports = { init, emitToUsers };
+/** On shutdown: drop every live connection so the old process can exit at once (apps reconnect to the new one). */
+function disconnectAll() {
+  if (io) io.disconnectSockets(true);
+}
+
+module.exports = { init, emitToUsers, disconnectAll };

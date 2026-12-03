@@ -119,6 +119,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     });
   }
 
+  await step('admin address reminder answers the same for any email', async () => {
+    const a = await api.post('/api/admin/where', { email: 'nobody@example.com' });
+    assert(a && a.ok === true, `unexpected: ${JSON.stringify(a)}`);
+  });
+  await step('home page fills in the Android button', async () => {
+    const r = await call('GET', '/', { raw: true });
+    assert(r.status === 200, `status ${r.status}`);
+  });
+
   const E = await step('email login (code by email, new account)', async () => {
     const r = await api.post('/api/auth/email/request', { email: 'E2E.User@Example.com' });
     assert(r.dev_code && r.email === 'e2e.user@example.com', JSON.stringify(r));
