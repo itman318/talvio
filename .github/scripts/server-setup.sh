@@ -444,7 +444,7 @@ bantime = 1d
 EOF
 cat > /etc/fail2ban/filter.d/hushavia-admin.conf <<'EOF'
 [Definition]
-failregex = ^<HOST> \S+ \S+ \[[^]]+\] "POST /api/admin/login[^"]*" (?:401|429)
+failregex = ^<HOST> \S+ \S+ .*"POST /api/admin/login[^"]*" (?:401|429) 
 ignoreregex =
 EOF
 systemctl enable fail2ban >/dev/null 2>&1 || true
