@@ -52,6 +52,8 @@ jobs:
           echo "node restarts (30h): $(journalctl -u hushavia --since '-30 hours' 2>/dev/null | grep -c 'Started hushavia')"
           echo "nginx 5xx last 24h: $(awk -v d="$(date -d '-24 hours' '+%d/%b/%Y:%H')" '$9 ~ /^5/' /var/log/nginx/access.log 2>/dev/null | wc -l) · 4xx: $(awk '$9 ~ /^4/' /var/log/nginx/access.log 2>/dev/null | awk '{print $9, $7}' | sed -E 's#/[0-9]+#/N#g; s#\?.*##' | sort | uniq -c | sort -rn | head -8 | tr '\n' ';')"
           echo "node exits (30h):"; journalctl -u hushavia --since '-30 hours' 2>/dev/null | grep -E 'Main process exited|Stopping|Failed with|code=' | awk '{print $1,$2,$3,$6,$7,$8,$9,$10}' | tail -16
+          echo "fail2ban admin jail: $(fail2ban-client status hushavia-admin 2>&1 | grep -E 'Total failed|Currently banned|Total banned' | tr -s ' \t' ' ' | tr '\n' ';')"
+          echo "admin login without the panel: $(curl -s -X POST -H 'Content-Type: application/json' -d '{"email":"probe@example.com","password":"x"}' http://127.0.0.1:4000/api/admin/login | head -c 120)"
           echo "admin login 401/429 by hour:"; awk '$7 ~ /\/api\/admin\/login/ && $9 ~ /^(401|429)/ {print substr($4,2,14), $9}' /var/log/nginx/access.log 2>/dev/null | sort | uniq -c | tail -8
           echo "5xx detail:"; awk '$9 ~ /^5/ {print $4, $6, $7, $9}' /var/log/nginx/access.log 2>/dev/null | tail -8
           echo "--- speed: media (last 7 days)"
