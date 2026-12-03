@@ -100,7 +100,7 @@ class _BirthdayStripState extends State<BirthdayStrip> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(sub, style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+                  Text(sub, style: TextStyle(color: Brand.muted, fontSize: 12.5)),
                 ]),
               ),
               IconButton(tooltip: 'Hide for today', icon: const Icon(Icons.close_rounded, size: 18), onPressed: _hide),

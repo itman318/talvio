@@ -76,7 +76,7 @@ Future<void> showChannelBoost(BuildContext context, Chat chat) async {
                   ),
               ]),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 '• Shown at the top of Explore channels with a “Promoted” label\n'
                 '• A few promoted channels take turns at the top\n'
                 '• Paid once from your coins — no subscription',

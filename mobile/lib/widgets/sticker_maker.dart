@@ -274,7 +274,7 @@ class _StickerMakerScreenState extends State<StickerMakerScreen> {
           ),
         ),
         if (_note != null)
-          Padding(padding: const EdgeInsets.only(top: 10), child: Text(_note!, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted))),
+          Padding(padding: const EdgeInsets.only(top: 10), child: Text(_note!, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted))),
         const SizedBox(height: 16),
         const Text('Background', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),

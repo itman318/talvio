@@ -251,7 +251,7 @@ class _BusinessScreenState extends State<BusinessScreen> {
                   ),
                 SettingsTile(icon: Icons.add_rounded, color: Brand.green, title: 'New quick reply', onTap: () => _editReply(null)),
               ]),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(22, 2, 22, 0),
                 child: Text('In any chat, type “/” and pick a quick reply — or type its shortcut, like /price.', style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
               ),

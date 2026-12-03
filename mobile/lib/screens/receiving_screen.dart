@@ -145,11 +145,11 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Receive coin payments')),
       body: ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 28), children: [
-        const Text('For the Hushavia team only. Use a wallet made just for receiving — not your personal one.', style: TextStyle(color: Brand.muted, height: 1.35)),
+        Text('For the Hushavia team only. Use a wallet made just for receiving — not your personal one.', style: TextStyle(color: Brand.muted, height: 1.35)),
         const SizedBox(height: 18),
         const Text('1. Receiving key', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 4),
-        const Text('Paste it in the admin panel → Settings → “Receiving key for coin deposits”. It makes every member’s deposit address but can’t move any money. Still, keep it private.',
+        Text('Paste it in the admin panel → Settings → “Receiving key for coin deposits”. It makes every member’s deposit address but can’t move any money. Still, keep it private.',
             style: TextStyle(color: Brand.muted, fontSize: 13, height: 1.35)),
         const SizedBox(height: 10),
         if (_xpub == null)
@@ -175,7 +175,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
         const Text('2. Collect deposits', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 4),
         Text('Moves the USDT from members’ deposit addresses to your address. Fees are paid in BNB from this wallet’s BNB Smart Chain address: ${w.evmAddress ?? ''} — keep about \$1 of BNB there.',
-            style: const TextStyle(color: Brand.muted, fontSize: 13, height: 1.35)),
+            style: TextStyle(color: Brand.muted, fontSize: 13, height: 1.35)),
         const SizedBox(height: 10),
         TextField(
           controller: _dest,

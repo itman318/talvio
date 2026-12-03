@@ -77,7 +77,7 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen> {
             onTap: _paste,
           ),
         ]),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
           child: Text(
             'A proxy helps when Hushavia is slow or blocked on your network. All your messages, calls signalling, photos '
@@ -216,7 +216,7 @@ Future<void> confirmAddProxy(BuildContext context, ProxyServer p) async {
           if (p.username.isNotEmpty) _row('Username', p.username),
           if (p.password.isNotEmpty) _row('Password', '••••••'),
           const SizedBox(height: 10),
-          const Text('Only connect to proxies you trust.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+          Text('Only connect to proxies you trust.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12.5)),
           const SizedBox(height: 14),
           AuroraButton(label: 'Connect proxy', icon: Icons.link_rounded, onPressed: () => Navigator.pop(ctx, true)),
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -233,7 +233,7 @@ Future<void> confirmAddProxy(BuildContext context, ProxyServer p) async {
 Widget _row(String k, String v) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
-        SizedBox(width: 90, child: Text(k, style: const TextStyle(color: Brand.muted))),
+        SizedBox(width: 90, child: Text(k, style: TextStyle(color: Brand.muted))),
         Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w600))),
       ]),
     );

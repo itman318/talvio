@@ -79,7 +79,7 @@ class _WalletScreenState extends State<WalletScreen> {
           if (!context.watch<AuthState>().feature('wallet')) {
             return Scaffold(
               appBar: AppBar(title: const Text('Wallet')),
-              body: const Center(
+              body: Center(
                 child: Padding(
                   padding: EdgeInsets.all(32),
                   child: Text('The wallet is switched off for now. Your coins are safe on the networks — your 12 words still open them in any wallet.',
@@ -141,7 +141,7 @@ class _Welcome extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 2),
-                Text(s, style: const TextStyle(color: Brand.muted, fontSize: 13.5, height: 1.35)),
+                Text(s, style: TextStyle(color: Brand.muted, fontSize: 13.5, height: 1.35)),
               ]),
             ),
           ]),
@@ -154,7 +154,7 @@ class _Welcome extends StatelessWidget {
           const SizedBox(height: 18),
           const Text('Your own crypto wallet', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
           const SizedBox(height: 6),
-          const Text('Hold, send and receive BTC, ETH, USDT, BNB, SOL and more — right inside Hushavia.',
+          Text('Hold, send and receive BTC, ETH, USDT, BNB, SOL and more — right inside Hushavia.',
               textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 15)),
           const SizedBox(height: 18),
           point(Icons.key_rounded, 'Only you hold the keys', 'Your 12-word recovery phrase stays on this phone. Hushavia never sees it and can’t move your money.'),
@@ -907,7 +907,7 @@ class _WalletHomeState extends State<_WalletHome> {
           if (_txs == null)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
           else if (_txs!.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
               child: Text('No transfers yet. Tap Receive to get your addresses.', style: TextStyle(color: Brand.muted)),
             )
@@ -949,7 +949,7 @@ class _ManageCoinsScreenState extends State<_ManageCoinsScreen> {
           title: Row(children: [
             Text(a.symbol),
             const SizedBox(width: 6),
-            Text(a.networkName, style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+            Text(a.networkName, style: TextStyle(color: Brand.muted, fontSize: 12.5)),
           ]),
           subtitle: a.balance != null && a.balance! > BigInt.zero ? Text('${Units.format(a.balance!, decimals: a.decimals, maxFraction: 4)} ${a.symbol}') : null,
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1005,7 +1005,7 @@ class _ManageCoinsScreenState extends State<_ManageCoinsScreen> {
         ),
         const SliverToBoxAdapter(child: _Section('More coins')),
         SliverList.list(children: [for (final a in off) tile(a, false)]),
-        const SliverToBoxAdapter(
+        SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
             child: Text('A coin you hold always shows, even when it’s off here. Need another token? Wallet → ⋮ → Add a token.',
@@ -1178,7 +1178,7 @@ class _AddressBookScreenState extends State<_AddressBookScreen> {
       body: all == null
           ? const Center(child: CircularProgressIndicator())
           : all.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
                     padding: EdgeInsets.all(32),
                     child: Text('No saved addresses yet.\nAdd the wallets you send to often — then pick them by name, without copying long addresses.',
@@ -1426,7 +1426,7 @@ class _AssetTile extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(6)),
-          child: Text(a.networkName, style: const TextStyle(fontSize: 10.5, color: Brand.muted, fontWeight: FontWeight.w600)),
+          child: Text(a.networkName, style: TextStyle(fontSize: 10.5, color: Brand.muted, fontWeight: FontWeight.w600)),
         ),
       ]),
       subtitle: Row(children: [
@@ -1439,7 +1439,7 @@ class _AssetTile extends StatelessWidget {
       trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
         Text(a.balance == null ? '—' : (hidden ? '••••' : Units.format(a.balance!, decimals: a.decimals, maxFraction: 4)),
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-        if (a.balance != null && a.price != null && !hidden) Text(usd(a.value), style: const TextStyle(color: Brand.muted, fontSize: 13)),
+        if (a.balance != null && a.price != null && !hidden) Text(usd(a.value), style: TextStyle(color: Brand.muted, fontSize: 13)),
       ]),
     );
   }
@@ -1487,7 +1487,7 @@ class _TxTile extends StatelessWidget {
 void _txSheet(BuildContext context, WalletTx tx, bool incoming, TronNet tron) {
   Widget row(String k, String v, {bool copy = false}) => ListTile(
         dense: true,
-        title: Text(k, style: const TextStyle(color: Brand.muted, fontSize: 13)),
+        title: Text(k, style: TextStyle(color: Brand.muted, fontSize: 13)),
         subtitle: SelectableText(v, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
         trailing: copy
             ? IconButton(
@@ -1507,7 +1507,7 @@ void _txSheet(BuildContext context, WalletTx tx, bool incoming, TronNet tron) {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text('${incoming ? '+' : '−'}${Units.format(tx.amount, decimals: tx.decimals)} ${tx.token}',
             style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: incoming ? _mint : null)),
-        Text('${tx.ok ? (incoming ? 'Received' : 'Sent') : 'Failed'} on ${_netName(tx.network)}', style: const TextStyle(color: Brand.muted)),
+        Text('${tx.ok ? (incoming ? 'Received' : 'Sent') : 'Failed'} on ${_netName(tx.network)}', style: TextStyle(color: Brand.muted)),
         const SizedBox(height: 8),
         row('Date', DateFormat('d MMMM y, HH:mm').format(tx.time)),
         row(incoming ? 'From' : 'To', incoming ? tx.from : tx.to, copy: true),
@@ -1594,7 +1594,7 @@ class _ReceiveSheetState extends State<_ReceiveSheet> {
                 ? 'Send only ${widget.asset!.symbol} on ${widget.asset!.networkName} to this address'
                 : _what,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Brand.muted),
+            style: TextStyle(color: Brand.muted),
           ),
           const SizedBox(height: 14),
           Container(
@@ -2190,7 +2190,7 @@ class _SendScreenState extends State<_SendScreen> {
           ),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: Text('Available: ${Units.format(_have, decimals: a.decimals, maxFraction: 6)} ${a.symbol}', style: const TextStyle(color: Brand.muted))),
+            Expanded(child: Text('Available: ${Units.format(_have, decimals: a.decimals, maxFraction: 6)} ${a.symbol}', style: TextStyle(color: Brand.muted))),
           ]),
           const SizedBox(height: 6),
           if (!widget.locked || widget.amount == null)
@@ -2258,7 +2258,7 @@ class _ConfirmSheet extends StatelessWidget {
     Widget row(String k, Widget v) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 7),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 96, child: Text(k, style: const TextStyle(color: Brand.muted))),
+            SizedBox(width: 96, child: Text(k, style: TextStyle(color: Brand.muted))),
             Expanded(child: Align(alignment: Alignment.centerRight, child: v)),
           ]),
         );
@@ -2271,7 +2271,7 @@ class _ConfirmSheet extends StatelessWidget {
           const Text('Confirm transfer', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 14),
           Text('${Units.format(amount, decimals: asset.decimals)} ${asset.symbol}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-          if (asset.price != null) Text('≈ ${usd(Units.toDouble(amount, decimals: asset.decimals) * asset.price!)}', style: const TextStyle(color: Brand.muted)),
+          if (asset.price != null) Text('≈ ${usd(Units.toDouble(amount, decimals: asset.decimals) * asset.price!)}', style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 14),
           row('To', Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (name != null) Text(name!, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -2354,7 +2354,7 @@ class _SentScreen extends StatelessWidget {
               const SizedBox(height: 22),
               const Text('Sent', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted, fontSize: 15)),
+              Text(text, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 15)),
               const SizedBox(height: 4),
               const Text('It usually arrives within a minute.', style: TextStyle(color: Brand.faint)),
               const Spacer(),
@@ -2488,14 +2488,14 @@ class _AssetScreenState extends State<_AssetScreen> {
             Row(children: [
               if (ch != null) Text('${up ? '+' : ''}${ch.toStringAsFixed(2)}%', style: TextStyle(color: up ? _mint : _out, fontWeight: FontWeight.w700)),
               const SizedBox(width: 8),
-              Text(shown != null && _touch != null ? DateFormat('d MMM, HH:mm').format(shown.time) : _label(_days), style: const TextStyle(color: Brand.muted)),
+              Text(shown != null && _touch != null ? DateFormat('d MMM, HH:mm').format(shown.time) : _label(_days), style: TextStyle(color: Brand.muted)),
             ]),
           ]),
         ),
         SizedBox(
           height: 210,
           child: pts == null
-              ? Center(child: _err != null ? Text(_err!, style: const TextStyle(color: Brand.muted)) : const CircularProgressIndicator())
+              ? Center(child: _err != null ? Text(_err!, style: TextStyle(color: Brand.muted)) : const CircularProgressIndicator())
               : LayoutBuilder(
                   builder: (ctx, box) => GestureDetector(
                     onHorizontalDragUpdate: (d) => setState(() => _touch = (d.localPosition.dx / box.maxWidth * (pts.length - 1)).round().clamp(0, pts.length - 1)),
@@ -2529,11 +2529,11 @@ class _AssetScreenState extends State<_AssetScreen> {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Your balance', style: TextStyle(color: Brand.muted)),
+                Text('Your balance', style: TextStyle(color: Brand.muted)),
                 const SizedBox(height: 2),
                 Text(a.balance == null ? '—' : '${Units.format(a.balance!, decimals: a.decimals, maxFraction: 6)} ${a.symbol}',
                     style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                if (a.balance != null && a.price != null) Text(usd(a.value), style: const TextStyle(color: Brand.muted)),
+                if (a.balance != null && a.price != null) Text(usd(a.value), style: TextStyle(color: Brand.muted)),
               ]),
             ),
           ]),
@@ -2577,7 +2577,7 @@ class _AssetScreenState extends State<_AssetScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
             child: Text(a.isTron || a.isUtxo || a.isSol ? 'No transfers yet.' : 'Transfers you send from here show up below. For everything you received, tap “All on explorer”.',
-                style: const TextStyle(color: Brand.muted)),
+                style: TextStyle(color: Brand.muted)),
           )
         else
           for (final t in widget.txs.take(40)) _TxTile(tx: t, me: myAddress, hidden: false, tronNet: w.net),
@@ -2778,7 +2778,7 @@ Future<Map<String, dynamic>?> walletRequestForChat(BuildContext context, {bool i
           title: Text(invoice ? 'New invoice' : 'Ask for ${a.symbol}'),
           scrollable: true,
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('${a.symbol} on ${a.networkName} · paid to your own wallet', style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+            Text('${a.symbol} on ${a.networkName} · paid to your own wallet', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
             const SizedBox(height: 10),
             if (invoice) ...[
               TextField(

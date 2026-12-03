@@ -221,7 +221,7 @@ Future<bool> sendGiftFlow(BuildContext context, int chatId, String peerName) asy
               Text(fmtCoins(balance), style: const TextStyle(fontWeight: FontWeight.w800)),
             ]),
             const SizedBox(height: 2),
-            const Text('They receive the coins of the gift.', style: TextStyle(color: Brand.muted, fontSize: 13)),
+            Text('They receive the coins of the gift.', style: TextStyle(color: Brand.muted, fontSize: 13)),
             const SizedBox(height: 12),
             GridView.count(
               crossAxisCount: 3,
@@ -309,7 +309,7 @@ Future<void> tipFlow(BuildContext context, Message m) async {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Tip this post', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
-            const Text('Your coins go to the channel — a thank-you for good posts.', style: TextStyle(color: Brand.muted, fontSize: 13)),
+            Text('Your coins go to the channel — a thank-you for good posts.', style: TextStyle(color: Brand.muted, fontSize: 13)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final a in const [10, 50, 100, 500])
@@ -384,7 +384,7 @@ Future<bool> giveawayFlow(BuildContext context, int chatId) async {
                 decoration: const InputDecoration(labelText: 'Number of winners (1–100)'),
               ),
               const SizedBox(height: 14),
-              const Text('Ends in', style: TextStyle(color: Brand.muted, fontSize: 13)),
+              Text('Ends in', style: TextStyle(color: Brand.muted, fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
                 for (final (h, label) in const [(1.0, '1 hour'), (6.0, '6 hours'), (24.0, '1 day'), (72.0, '3 days'), (168.0, '7 days')])
@@ -392,7 +392,7 @@ Future<bool> giveawayFlow(BuildContext context, int chatId) async {
               ]),
               const SizedBox(height: 14),
               Text('${fmtCoins(e * w)} coins are taken from your balance now and held until the draw. Coins for prizes nobody wins come back to you.',
-                  style: const TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
+                  style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
             ]),
           ),
           actions: [

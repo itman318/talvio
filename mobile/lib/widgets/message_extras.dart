@@ -92,7 +92,7 @@ Future<void> showMessageInfo(BuildContext context, Message m) async {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
             const Text('Message info', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text('Sent ${fmt.format(m.createdAt)}', style: const TextStyle(color: Brand.muted)),
+            Text('Sent ${fmt.format(m.createdAt)}', style: TextStyle(color: Brand.muted)),
             if (played.isNotEmpty) section(m.type == 'video_note' || m.type == 'video' ? 'Watched' : 'Listened', m.type == 'video_note' || m.type == 'video' ? Icons.visibility_rounded : Icons.headphones_rounded, const Color(0xFF12A150), played),
             if (read.isNotEmpty) section('Read', Icons.done_all_rounded, Brand.accent, read),
             if (delivered.isNotEmpty) section('Delivered', Icons.done_all_rounded, Brand.muted, delivered),
@@ -195,7 +195,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
       body: list == null
           ? const Center(child: CircularProgressIndicator())
           : list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
                     padding: EdgeInsets.all(32),
                     child: Text('No reminders.\nLong-press any message → Remind me.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),

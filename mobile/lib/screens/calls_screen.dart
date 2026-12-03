@@ -272,7 +272,7 @@ Future<void> openCallLink(BuildContext context, String code) async {
             const SizedBox(height: 12),
             Text(user.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text(video ? 'Call link · video call' : 'Call link · voice call', style: const TextStyle(color: Brand.muted)),
+            Text(video ? 'Call link · video call' : 'Call link · voice call', style: TextStyle(color: Brand.muted)),
             const SizedBox(height: 18),
             AuroraButton(label: 'Call now', icon: video ? Icons.videocam_rounded : Icons.call_rounded, onPressed: () => Navigator.pop(ctx, true)),
           ]),

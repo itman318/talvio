@@ -138,7 +138,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           child: list == null
               ? Padding(padding: const EdgeInsets.all(24), child: Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator()))
               : list.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.all(24),
                       child: Text('Nobody is sharing a live location in this chat right now.\nUse 📎 → Location → Share live location.',
                           textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),

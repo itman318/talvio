@@ -380,7 +380,7 @@ class _ChatStatsScreenState extends State<ChatStatsScreen> {
             Icon(icon, color: color, size: 20),
             const SizedBox(height: 8),
             Text(compactNumber((value as num?)?.toInt() ?? int.tryParse('$value') ?? 0), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
-            Text(label, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            Text(label, style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),
       );
@@ -430,12 +430,12 @@ class _ChatStatsScreenState extends State<ChatStatsScreen> {
                       Text('${m['text'] ?? ''}'.isNotEmpty ? stripFormatting('${m['text']}') : '[${m['type']}]', maxLines: 2, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 6),
                       Row(children: [
-                        const Icon(Icons.visibility_rounded, size: 15, color: Brand.muted),
-                        Text(' ${compactNumber(n(m['views']))}   ', style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
-                        const Icon(Icons.favorite_rounded, size: 15, color: Brand.muted),
-                        Text(' ${compactNumber(n(m['reactions']))}   ', style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
-                        const Icon(Icons.shortcut_rounded, size: 15, color: Brand.muted),
-                        Text(' ${compactNumber(n(m['shares']))}', style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+                        Icon(Icons.visibility_rounded, size: 15, color: Brand.muted),
+                        Text(' ${compactNumber(n(m['views']))}   ', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+                        Icon(Icons.favorite_rounded, size: 15, color: Brand.muted),
+                        Text(' ${compactNumber(n(m['reactions']))}   ', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+                        Icon(Icons.shortcut_rounded, size: 15, color: Brand.muted),
+                        Text(' ${compactNumber(n(m['shares']))}', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
                       ]),
                     ]),
                   );
@@ -551,7 +551,7 @@ class _NewChannelScreenState extends State<NewChannelScreen> {
           ]),
           TextField(controller: _desc, maxLength: 255, maxLines: 3, decoration: const InputDecoration(labelText: 'Description (optional)')),
           const SizedBox(height: 8),
-          const Text('Only admins can post in a channel. Subscribers read, react and vote in polls.', style: TextStyle(color: Brand.muted)),
+          Text('Only admins can post in a channel. Subscribers read, react and vote in polls.', style: TextStyle(color: Brand.muted)),
           RadioListTile<bool>(
             value: false,
             groupValue: _public,
@@ -649,7 +649,7 @@ class _PublicChatPreviewScreenState extends State<PublicChatPreviewScreen> {
           Text(
             '${i['username'] != null ? '@${i['username']} · ' : ''}${i['count_hidden'] == true ? 'Official channel' : '${i['member_count']} ${isChannel ? 'subscribers' : 'members'}'}',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Brand.muted),
+            style: TextStyle(color: Brand.muted),
           ),
           if ('${i['description'] ?? ''}'.isNotEmpty) ...[
             const SizedBox(height: 16),

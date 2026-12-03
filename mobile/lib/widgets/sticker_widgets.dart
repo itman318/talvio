@@ -228,7 +228,7 @@ class _PackSheetState extends State<_PackSheet> {
       title = 'Sticker pack';
       body = _error == null
           ? const Center(child: CircularProgressIndicator(strokeWidth: 2.4))
-          : Center(child: Text(_error!, style: const TextStyle(color: Brand.muted)));
+          : Center(child: Text(_error!, style: TextStyle(color: Brand.muted)));
     }
     return Column(children: [
       Padding(
@@ -716,7 +716,7 @@ class _StickerPanelState extends State<StickerPanel> {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => const StickerPacksScreen()));
               if (mounted) _load();
             },
-            child: const Icon(Icons.add_rounded, color: Brand.muted),
+            child: Icon(Icons.add_rounded, color: Brand.muted),
           ),
         ]),
       ),
@@ -724,7 +724,7 @@ class _StickerPanelState extends State<StickerPanel> {
         padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Text(title.toUpperCase(), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Brand.muted)),
+          child: Text(title.toUpperCase(), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Brand.muted)),
         ),
       ),
       Expanded(
@@ -733,7 +733,7 @@ class _StickerPanelState extends State<StickerPanel> {
             : _sel == -2
             ? _taviGrid(context)
             : stickers.isEmpty
-            ? const Center(child: Text('No stickers here yet', style: TextStyle(color: Brand.muted)))
+            ? Center(child: Text('No stickers here yet', style: TextStyle(color: Brand.muted)))
             : GridView.builder(
                 padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 86, mainAxisSpacing: 6, crossAxisSpacing: 6),
@@ -963,7 +963,7 @@ class _GifPanelState extends State<GifPanel> {
       ),
       Expanded(
         child: _loadedOnce && !_loading && _results.isEmpty
-            ? Center(child: Text(_q.text.isEmpty ? 'GIFs are not available right now' : 'No GIFs found', style: const TextStyle(color: Brand.muted)))
+            ? Center(child: Text(_q.text.isEmpty ? 'GIFs are not available right now' : 'No GIFs found', style: TextStyle(color: Brand.muted)))
             : NotificationListener<ScrollNotification>(
                 onNotification: (n) {
                   if (n.metrics.extentAfter < 300) _search(more: true);
@@ -996,7 +996,7 @@ class _GifPanelState extends State<GifPanel> {
                         child: ColoredBox(
                           color: placeholder,
                           child: Image.network('${g['preview']}', fit: BoxFit.cover, gaplessPlayback: true,
-                              errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.gif_box_outlined, color: Brand.muted))),
+                              errorBuilder: (_, __, ___) => Center(child: Icon(Icons.gif_box_outlined, color: Brand.muted))),
                         ),
                       ),
                     );
@@ -1005,7 +1005,7 @@ class _GifPanelState extends State<GifPanel> {
               ),
       ),
       if (_loading && _results.isNotEmpty) const LinearProgressIndicator(minHeight: 2),
-      const Padding(padding: EdgeInsets.only(bottom: 4, top: 2), child: Text('Powered by Tenor', style: TextStyle(fontSize: 10.5, color: Brand.muted))),
+      Padding(padding: EdgeInsets.only(bottom: 4, top: 2), child: Text('Powered by Tenor', style: TextStyle(fontSize: 10.5, color: Brand.muted))),
     ]);
   }
 }

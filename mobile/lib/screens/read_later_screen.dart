@@ -91,7 +91,7 @@ class _ReadLaterScreenState extends State<ReadLaterScreen> {
                             const SizedBox(height: 2),
                             Text(
                               '${m.sender?.name ?? ''}${m.sender != null ? ' · ' : ''}${DateFormat('d MMM, HH:mm').format(m.createdAt)}',
-                              style: const TextStyle(fontSize: 12, color: Brand.muted),
+                              style: TextStyle(fontSize: 12, color: Brand.muted),
                             ),
                           ]),
                           isThreeLine: true,

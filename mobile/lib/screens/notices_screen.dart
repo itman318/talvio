@@ -123,7 +123,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
         lastDay = day;
         rows.add(Padding(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 6),
-          child: Text(day.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Brand.muted)),
+          child: Text(day.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Brand.muted)),
         ));
       }
       final (icon, color) = _look['${n['kind']}'] ?? _look['system']!;
@@ -150,7 +150,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text('${n['title']}', style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w700, fontSize: 14.5))),
-                      Text(messageTime(at), style: const TextStyle(fontSize: 11.5, color: Brand.muted)),
+                      Text(messageTime(at), style: TextStyle(fontSize: 11.5, color: Brand.muted)),
                     ]),
                     if ('${n['body'] ?? ''}'.isNotEmpty) ...[
                       const SizedBox(height: 3),

@@ -130,7 +130,7 @@ class _MonetizeScreenState extends State<MonetizeScreen> {
                     child: Text(s['eligible'] == true ? 'Turn on monetization' : 'Complete the requirements first'),
                   ),
                 const SizedBox(height: 10),
-                const Text('Earnings come as coins. Channels that break the rules (fake views, scams, stolen content) lose monetization and their earnings can be removed.',
+                Text('Earnings come as coins. Channels that break the rules (fake views, scams, stolen content) lose monetization and their earnings can be removed.',
                     textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
               ]),
             ),
@@ -148,7 +148,7 @@ class _MonetizeScreenState extends State<MonetizeScreen> {
               Flexible(child: Text(fmtCoins(((v as num?) ?? 0).toInt()), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
             ]),
             const SizedBox(height: 2),
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted, fontSize: 11.5)),
+            Text(label, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 11.5)),
           ]),
         ),
       );

@@ -248,7 +248,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   onChanged: (v) => _local('notif_vibrate', v),
                 ),
               ]),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(22, 2, 22, 0),
                 child: Text('To silence one chat, open it and tap Mute. Locked chats always show only “New message”.',
                     style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),

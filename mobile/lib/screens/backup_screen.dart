@@ -193,7 +193,7 @@ class _BackupScreenState extends State<BackupScreen> {
           const SizedBox(height: 14),
           if (_busy) LinearProgressIndicator(value: _progress, borderRadius: BorderRadius.circular(4)),
           const SizedBox(height: 8),
-          Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+          Text(_status, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
         ],
         const SizedBox(height: 10),
         OutlinedButton.icon(
@@ -203,7 +203,7 @@ class _BackupScreenState extends State<BackupScreen> {
           label: const Text('Open a backup'),
         ),
         const SizedBox(height: 18),
-        const Text(
+        Text(
           'Tip: in the save screen pick “Drive” to keep the backup in your Google Drive.\nVault chats are never backed up — their keys never leave this phone.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Brand.muted, fontSize: 12),
@@ -225,7 +225,7 @@ class BackupViewerScreen extends StatelessWidget {
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Backup'),
-          Text(DateFormat('d MMM yyyy, HH:mm').format(contents.createdAt), style: const TextStyle(fontSize: 12, color: Brand.muted)),
+          Text(DateFormat('d MMM yyyy, HH:mm').format(contents.createdAt), style: TextStyle(fontSize: 12, color: Brand.muted)),
         ]),
       ),
       body: ListView.separated(

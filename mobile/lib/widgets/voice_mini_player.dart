@@ -42,7 +42,7 @@ class VoiceMiniPlayer extends StatelessWidget {
                             stream: vp.player.positionStream,
                             builder: (_, snap) => Text(
                               '${vp.earpiece ? 'Earpiece · ' : ''}Voice message · ${duration((snap.data ?? Duration.zero).inSeconds)}',
-                              style: const TextStyle(fontSize: 11.5, color: Brand.muted),
+                              style: TextStyle(fontSize: 11.5, color: Brand.muted),
                             ),
                           ),
                         ]),
@@ -52,7 +52,7 @@ class VoiceMiniPlayer extends StatelessWidget {
                         style: TextButton.styleFrom(minimumSize: const Size(44, 32), padding: const EdgeInsets.symmetric(horizontal: 8)),
                         child: Text(speedLabel(vp.speed), style: const TextStyle(fontWeight: FontWeight.w800)),
                       ),
-                      IconButton(tooltip: 'Close', icon: const Icon(Icons.close_rounded, size: 20, color: Brand.muted), onPressed: vp.stop),
+                      IconButton(tooltip: 'Close', icon: Icon(Icons.close_rounded, size: 20, color: Brand.muted), onPressed: vp.stop),
                     ]),
                   ),
                   // progress line

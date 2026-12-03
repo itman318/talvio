@@ -69,7 +69,7 @@ class _MyQrScreenState extends State<MyQrScreen> {
                     ),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text(me.name, textAlign: TextAlign.center, style: const TextStyle(color: Brand.ink, fontSize: 20, fontWeight: FontWeight.w800)),
-                      if (me.username != null) Text('@${me.username}', style: const TextStyle(color: Brand.muted)),
+                      if (me.username != null) Text('@${me.username}', style: TextStyle(color: Brand.muted)),
                       const SizedBox(height: 14),
                       QrImageView(
                         data: link,
@@ -80,7 +80,7 @@ class _MyQrScreenState extends State<MyQrScreen> {
                         errorCorrectionLevel: QrErrorCorrectLevel.M,
                       ),
                       const SizedBox(height: 8),
-                      const Text('Scan with Hushavia to message me', style: TextStyle(color: Brand.muted, fontSize: 13)),
+                      Text('Scan with Hushavia to message me', style: TextStyle(color: Brand.muted, fontSize: 13)),
                     ]),
                   ),
                   Container(

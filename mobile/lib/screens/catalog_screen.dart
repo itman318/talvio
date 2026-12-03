@@ -106,7 +106,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(40),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.storefront_rounded, size: 56, color: Brand.muted),
+                      Icon(Icons.storefront_rounded, size: 56, color: Brand.muted),
                       const SizedBox(height: 12),
                       Text(_mine ? 'Show what you sell' : 'No products yet',
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -116,7 +116,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             ? 'Add photos, prices and a short description. Customers open your catalog from your profile and order in the chat — or pay with coins.'
                             : 'This business hasn’t added products yet.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Brand.muted, height: 1.4),
+                        style: TextStyle(color: Brand.muted, height: 1.4),
                       ),
                     ]),
                   ),
@@ -155,7 +155,7 @@ class _Photo extends StatelessWidget {
     final empty = Container(
       color: dark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFEEF0F6),
       alignment: Alignment.center,
-      child: const Icon(Icons.shopping_bag_outlined, size: 36, color: Brand.muted),
+      child: Icon(Icons.shopping_bag_outlined, size: 36, color: Brand.muted),
     );
     if (url == null) return empty;
     return CachedNetworkImage(
@@ -281,7 +281,7 @@ class _ProductSheetState extends State<_ProductSheet> {
               maxLines: 3,
               decoration: const InputDecoration(hintText: 'Note for the seller — size, colour, address (optional)'),
             ),
-            const Text('The order is sent in your chat. You can follow it in Orders.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+            Text('The order is sent in your chat. You can follow it in Orders.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -327,14 +327,14 @@ class _ProductSheetState extends State<_ProductSheet> {
             Text(it.title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
             const SizedBox(height: 6),
             Text(it.price, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Brand.primary)),
-            if (it.sold > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${it.sold} sold', style: const TextStyle(color: Brand.muted, fontSize: 13))),
+            if (it.sold > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${it.sold} sold', style: TextStyle(color: Brand.muted, fontSize: 13))),
             if (it.description.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(it.description, style: const TextStyle(fontSize: 15, height: 1.45)),
             ],
             const SizedBox(height: 20),
             if (it.soldOut)
-              const Text('This product is sold out. You can still ask the seller in the chat.', style: TextStyle(color: Brand.muted)),
+              Text('This product is sold out. You can still ask the seller in the chat.', style: TextStyle(color: Brand.muted)),
             if (it.soldOut) const SizedBox(height: 12),
             Row(children: [
               Expanded(

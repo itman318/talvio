@@ -254,7 +254,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
           if (hits.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(40),
               child: Column(children: [
                 Icon(Icons.search_off_rounded, size: 44, color: Brand.muted),
@@ -445,7 +445,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(children: [
               const BrandMark(size: 28),
               const SizedBox(height: 6),
-              Text('${AppConfig.appName} v${AppConfig.appVersion}', style: const TextStyle(color: Brand.muted, fontSize: 12)),
+              Text('${AppConfig.appName} v${AppConfig.appVersion}', style: TextStyle(color: Brand.muted, fontSize: 12)),
               TextButton.icon(
                 icon: const Icon(Icons.system_update_rounded, size: 18),
                 label: const Text('Check for updates'),
@@ -682,7 +682,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: Padding(
               padding: const EdgeInsets.only(top: 9),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: 0.3)),
+                Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: 0.3)),
                 field,
               ]),
             ),
@@ -824,7 +824,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('BIRTHDAY', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: 0.3)),
+                      Text('BIRTHDAY', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: 0.3)),
                       const SizedBox(height: 3),
                       Text(_birthday?.label ?? 'Add your birthday',
                           style: field.copyWith(color: _birthday == null ? Brand.primary : null, fontWeight: _birthday == null ? FontWeight.w600 : FontWeight.w500)),
@@ -834,7 +834,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     IconButton(
                       tooltip: 'Remove birthday',
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.close_rounded, size: 19, color: Brand.muted),
+                      icon: Icon(Icons.close_rounded, size: 19, color: Brand.muted),
                       onPressed: () => setState(() {
                         _birthday = null;
                         _bday.text = '';
@@ -842,7 +842,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       }),
                     )
                   else
-                    const Icon(Icons.chevron_right_rounded, color: Brand.muted),
+                    Icon(Icons.chevron_right_rounded, color: Brand.muted),
                 ]),
               ),
             ),
@@ -1276,7 +1276,7 @@ class _PrivacySettingScreenState extends State<PrivacySettingScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text('${PrivacyScreen.help[key] ?? ''} ${PrivacyScreen.noExceptions.contains(key) ? '' : 'Exceptions win over the choice above.'} People you block never see anything.',
-                  style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+                  style: TextStyle(color: Brand.muted, fontSize: 12.5)),
             ),
           ]),
         ),

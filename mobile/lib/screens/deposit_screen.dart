@@ -99,7 +99,7 @@ class _DepositScreenState extends State<DepositScreen> {
                       Text(' ${d['coins_per_usdt']} coins', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                     ]),
                     const SizedBox(height: 4),
-                    Text('Send USDT on ${d['network_name']} only', style: const TextStyle(color: Brand.muted, fontSize: 13)),
+                    Text('Send USDT on ${d['network_name']} only', style: TextStyle(color: Brand.muted, fontSize: 13)),
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.all(10),

@@ -338,7 +338,7 @@ class _ContactsSyncScreenState extends State<ContactsSyncScreen> {
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text('${found.length} of your contacts are here. They were added to your contacts list.',
-                              style: const TextStyle(color: Brand.muted)),
+                              style: TextStyle(color: Brand.muted)),
                         ),
                         ...found.map((u) => ListTile(
                               leading: Avatar(id: u.id, name: u.name, url: u.avatarAbsolute),
@@ -942,7 +942,7 @@ class _ContentBodyState extends State<_ContentBody> {
               Text(widget.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               if (updated != null) ...[
                 const SizedBox(height: 3),
-                Text(updated, style: const TextStyle(fontSize: 12.5, color: Brand.muted)),
+                Text(updated, style: TextStyle(fontSize: 12.5, color: Brand.muted)),
               ],
             ]),
           ),

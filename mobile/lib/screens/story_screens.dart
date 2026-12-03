@@ -183,7 +183,7 @@ Future<void> addStory(BuildContext context) async {
               setState(() => music = f);
             },
           ),
-          const Text('Disappears after 24 hours', style: TextStyle(fontSize: 12, color: Brand.muted)),
+          Text('Disappears after 24 hours', style: TextStyle(fontSize: 12, color: Brand.muted)),
         ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -547,6 +547,20 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> with SingleTicker
                     : (_video != null
                         ? AspectRatio(aspectRatio: _video!.value.aspectRatio, child: VideoPlayer(_video!))
                         : Image.file(_file!, fit: BoxFit.contain)),
+              ),
+            ),
+          ),
+          // a soft shade at the top, so the white bars, name and time read on bright photos
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 150,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x8C000000), Color(0x00000000)]),
+                ),
               ),
             ),
           ),

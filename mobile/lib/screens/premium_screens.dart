@@ -235,7 +235,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     const SizedBox(height: 10),
                     const Text('Hushavia Plus is almost here', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                     const SizedBox(height: 4),
-                    const Text('Everything in Hushavia stays free. Plus will add extras on top — here is what is coming.',
+                    Text('Everything in Hushavia stays free. Plus will add extras on top — here is what is coming.',
                         textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 13.5, height: 1.35)),
                     const SizedBox(height: 10),
                     TextButton.icon(
@@ -305,7 +305,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                               ],
                             ]),
                             const SizedBox(height: 2),
-                            Text('${_perMonth(plan)} / month', style: const TextStyle(color: Brand.muted, fontSize: 13)),
+                            Text('${_perMonth(plan)} / month', style: TextStyle(color: Brand.muted, fontSize: 13)),
                           ]),
                         ),
                         Text(_price(plan), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
@@ -608,7 +608,7 @@ Future<void> showPlusFeature(BuildContext context, {required IconData icon, requ
                 style: const TextStyle(color: Brand.premium, fontWeight: FontWeight.w800, fontSize: 12.5)),
           ),
           const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted, height: 1.4, fontSize: 14.5)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, height: 1.4, fontSize: 14.5)),
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,

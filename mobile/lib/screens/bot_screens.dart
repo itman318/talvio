@@ -169,7 +169,7 @@ Future<void> showTokenDialog(BuildContext context, String token, {String? classi
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted)),
+              Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted)),
               const SizedBox(height: 2),
               SelectableText(value, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
             ]),
@@ -186,7 +186,7 @@ Future<void> showTokenDialog(BuildContext context, String token, {String? classi
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Keep it secret — anyone with the key controls your bot. It is shown only now, copy it.'),
           box(ctx, 'HUSHAVIA KEY', token, 'Key'),
-          Text('Hushavia Bot API v2: ${AppConfig.serverUrl}/api/bots/v2/<method>, header X-Bot-Key', style: const TextStyle(fontSize: 11.5, color: Brand.muted)),
+          Text('Hushavia Bot API v2: ${AppConfig.serverUrl}/api/bots/v2/<method>, header X-Bot-Key', style: TextStyle(fontSize: 11.5, color: Brand.muted)),
           if (classicToken != null) ...[
             const SizedBox(height: 14),
             const Text('Already have a bot?', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -374,7 +374,7 @@ class _BotEditScreenState extends State<BotEditScreen> {
         const SizedBox(height: 2),
         Center(
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('@${b.username}', style: const TextStyle(color: Brand.muted)),
+            Text('@${b.username}', style: TextStyle(color: Brand.muted)),
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

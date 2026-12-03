@@ -476,7 +476,7 @@ class ChatTile extends StatelessWidget {
     Widget? tick;
     if (mine && !chat.isSavedMessages && !chat.isChannel) {
       if (last.sendState == SendState.sending) {
-        tick = const Icon(Icons.schedule, size: 14, color: Brand.muted);
+        tick = Icon(Icons.schedule, size: 14, color: Brand.muted);
       } else if (last.sendState == SendState.failed) {
         tick = const Icon(Icons.error, size: 15, color: Colors.red);
       } else {
@@ -520,8 +520,8 @@ class ChatTile extends StatelessWidget {
           // The name takes all the room it needs; only the time/ticks stay on the right.
           Expanded(
             child: Row(children: [
-              if (chat.isGroup) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.group_rounded, size: 17, color: Brand.muted)),
-              if (chat.isChannel) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.campaign_rounded, size: 17, color: Brand.muted)),
+              if (chat.isGroup) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.group_rounded, size: 17, color: Brand.muted)),
+              if (chat.isChannel) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.campaign_rounded, size: 17, color: Brand.muted)),
               Flexible(
                 child: Text(chat.title,
                     maxLines: 1,

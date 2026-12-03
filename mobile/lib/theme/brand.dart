@@ -17,7 +17,13 @@ class Brand {
   static const ink = Color(0xFF292634); // headers, my bubbles, dark surfaces
   static const inkSoft = Color(0xFF383344);
   /// Secondary text/icons readable on both the light and the dark background.
-  static const muted = Color(0xFF6D6879);
+  /// Secondary text (times, subtitles, hints). One grey per mode, both easy to read:
+  /// light #6D6879 (5.1:1 on the light background), dark #9A96A8 (5.5:1 on dark cards).
+  static const mutedLight = Color(0xFF6D6879);
+  static const mutedDark = Color(0xFF9A96A8);
+  /// Set by the app for the mode on screen (see main.dart).
+  static bool darkNow = false;
+  static Color get muted => darkNow ? mutedDark : mutedLight;
   static const faint = Color(0xFF959AAF);
   static const premium = Color(0xFFC9A45C); // champagne gold (Hushavia Plus)
   static const violet = Color(0xFF7C5CFF);
@@ -191,17 +197,17 @@ class Brand {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: scheme.primary, width: 1.6)),
-        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5484D), width: 1.2)),
+        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: dark ? const Color(0xFFFF6369) : const Color(0xFFC62F35), width: 1.2)),
         focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5484D), width: 1.6)),
         disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         floatingLabelStyle: WidgetStateTextStyle.resolveWith(
-          (st) => TextStyle(fontWeight: FontWeight.w600, color: st.contains(WidgetState.error) ? const Color(0xFFE5484D) : (st.contains(WidgetState.focused) ? scheme.primary : scheme.onSurfaceVariant)),
+          (st) => TextStyle(fontWeight: FontWeight.w600, color: st.contains(WidgetState.error) ? (dark ? const Color(0xFFFF6369) : const Color(0xFFC62F35)) : (st.contains(WidgetState.focused) ? scheme.primary : scheme.onSurfaceVariant)),
         ),
         prefixIconColor: WidgetStateColor.resolveWith((st) => st.contains(WidgetState.focused) ? scheme.primary : scheme.onSurfaceVariant),
         suffixIconColor: scheme.onSurfaceVariant,
         helperStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
         counterStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11.5),
-        errorStyle: const TextStyle(color: Color(0xFFE5484D), fontSize: 12, fontWeight: FontWeight.w500),
+        errorStyle: TextStyle(color: dark ? const Color(0xFFFF6369) : const Color(0xFFC62F35), fontSize: 12.5, fontWeight: FontWeight.w600),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       ),
       cardTheme: CardThemeData(

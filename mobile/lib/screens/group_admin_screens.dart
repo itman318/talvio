@@ -62,7 +62,7 @@ Future<(Map<String, bool>, String)?> editAdminRights(BuildContext context,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Admin rights · $name', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Text('They can only do what you switch on here.', style: TextStyle(color: Brand.muted, fontSize: 13)),
+              Text('They can only do what you switch on here.', style: TextStyle(color: Brand.muted, fontSize: 13)),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final (label, icon, set) in _presets)
@@ -748,7 +748,7 @@ Future<void> pickDiscussionGroup(BuildContext context, Chat channel) async {
             padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Text('Discussion group', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text('Every new post is also shared in this group so subscribers can talk about it.', style: TextStyle(color: Brand.muted)),
           ),
@@ -1034,7 +1034,7 @@ class _GroupProtectionScreenState extends State<GroupProtectionScreen> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text('Every message Guard stops is a warning. On the 3rd warning in 24 hours:', style: TextStyle(color: Brand.muted)),
           ),
@@ -1175,7 +1175,7 @@ class _GroupProtectionScreenState extends State<GroupProtectionScreen> {
               ]),
             ),
         ]),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
           child: Text('Admins and the owner are never limited. Everything here is also logged in Recent actions.',
               style: TextStyle(color: Brand.muted, fontSize: 12.5)),
@@ -1223,7 +1223,7 @@ class MemberPermissionsScreen extends StatelessWidget {
               },
             ),
         ]),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
           child: Text('Text messages are always allowed. Admins can send everything.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
         ),
@@ -1284,7 +1284,7 @@ class _BannedMembersScreenState extends State<BannedMembersScreen> {
       body: list == null
           ? const Center(child: CircularProgressIndicator())
           : list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
                     padding: EdgeInsets.all(32),
                     child: Text('Nobody is removed.\nPeople you remove appear here and can’t rejoin until you unban them.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),

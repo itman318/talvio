@@ -414,7 +414,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 10, 6),
         child: Row(children: [
-          Text(title.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Brand.muted)),
+          Text(title.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Brand.muted)),
           const Spacer(),
           if (action != null) TextButton(onPressed: onAction, style: TextButton.styleFrom(visualDensity: VisualDensity.compact), child: Text(action!)),
         ]),
@@ -558,7 +558,7 @@ class _MessageTile extends StatelessWidget {
       leading: Avatar(id: (chat['id'] as num).toInt(), name: '${chat['title']}', url: url == null ? null : AppConfig.absolute(url), size: 46),
       title: Row(children: [
         Expanded(child: Text('${chat['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle)),
-        Text(chatListTime(m.createdAt), style: const TextStyle(fontSize: 12, color: Brand.muted)),
+        Text(chatListTime(m.createdAt), style: TextStyle(fontSize: 12, color: Brand.muted)),
       ]),
       subtitle: _Hl(m.preview, query),
     );
@@ -607,7 +607,7 @@ class _ChannelCard extends StatelessWidget {
               Flexible(child: Text('${info['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5))),
               _verified(info['is_verified'] == true),
             ]),
-            Text(info['count_hidden'] == true ? 'Official' : '${compactNumber(n)} subscribers', style: const TextStyle(fontSize: 11.5, color: Brand.muted)),
+            Text(info['count_hidden'] == true ? 'Official' : '${compactNumber(n)} subscribers', style: TextStyle(fontSize: 11.5, color: Brand.muted)),
             const Spacer(),
             info['is_member'] == true
                 ? const Text('Joined', style: TextStyle(color: Brand.green, fontWeight: FontWeight.w700, fontSize: 12.5))

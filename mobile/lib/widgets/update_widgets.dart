@@ -118,7 +118,7 @@ Future<void> showUpdateSheet(BuildContext context) {
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 Text('Installed: ${AppConfig.appVersion}\nAvailable: ${i.version}${i.size > 0 ? ' · ${fileSize(i.size)}' : ''}',
-                    textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+                    textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
                 if (i.notes.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   Container(
@@ -129,7 +129,7 @@ Future<void> showUpdateSheet(BuildContext context) {
                 ],
                 if (force) ...[
                   const SizedBox(height: 10),
-                  const Text('This version of the app is too old to keep working.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
+                  Text('This version of the app is too old to keep working.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
                 ],
                 const SizedBox(height: 18),
                 if (busy) ...[

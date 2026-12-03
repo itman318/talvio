@@ -84,7 +84,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         title: const Text('Public link'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: ctrl, autofocus: true, maxLength: 32, decoration: const InputDecoration(prefixText: '@', hintText: 'username')),
-          const Text('Leave empty to make it private.', style: TextStyle(fontSize: 12, color: Brand.muted)),
+          Text('Leave empty to make it private.', style: TextStyle(fontSize: 12, color: Brand.muted)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -172,7 +172,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             decoration: const InputDecoration(labelText: 'Coins for 30 days', hintText: '0 = free', prefixIcon: Padding(padding: EdgeInsets.all(12), child: CoinIcon(size: 20))),
           ),
           const SizedBox(height: 10),
-          const Text('New members pay this to join, and again every 30 days from their balance. People already in the channel, and people you add yourself, stay for free. You receive the coins.',
+          Text('New members pay this to join, and again every 30 days from their balance. People already in the channel, and people you add yourself, stay for free. You receive the coins.',
               style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
         ]),
         actions: [
@@ -274,7 +274,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             title: Text('Tag for ${m.user.name}'),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(controller: c, autofocus: true, maxLength: 16, decoration: const InputDecoration(hintText: 'Mentor, VIP, Trader…')),
-              const Text('Shown next to their name in the group.', style: TextStyle(fontSize: 12.5, color: Brand.muted)),
+              Text('Shown next to their name in the group.', style: TextStyle(fontSize: 12.5, color: Brand.muted)),
             ]),
             actions: [
               if (m.tag != null) TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Remove')),
@@ -463,7 +463,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Flexible(child: Text(chat.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
-                if (info) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.edit_rounded, size: 16, color: Brand.muted)),
+                if (info) Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.edit_rounded, size: 16, color: Brand.muted)),
               ]),
             ),
           ),
@@ -492,7 +492,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(chat.username != null ? 'PUBLIC LINK' : 'INVITE LINK', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Brand.muted)),
+            Text(chat.username != null ? 'PUBLIC LINK' : 'INVITE LINK', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Brand.muted)),
             const SizedBox(height: 8),
             Container(
               width: double.infinity,

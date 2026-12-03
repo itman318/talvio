@@ -114,7 +114,7 @@ class _MediaListState extends State<_MediaList> with AutomaticKeepAliveClientMix
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(_emptyIcon, size: 56, color: Brand.faint),
             const SizedBox(height: 12),
-            Text(_error != null ? friendlyError(_error!) : _emptyText, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+            Text(_error != null ? friendlyError(_error!) : _emptyText, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
           ]),
         ),
       );
@@ -156,7 +156,7 @@ class _MediaListState extends State<_MediaList> with AutomaticKeepAliveClientMix
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(children: [
             Expanded(child: MessageFile(message: m, color: Brand.primary)),
-            Text(when, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            Text(when, style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         );
       case 'links':
@@ -171,7 +171,7 @@ class _MediaListState extends State<_MediaList> with AutomaticKeepAliveClientMix
           ),
           title: Text(title.isNotEmpty ? title : url, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(title.isNotEmpty ? url : m.text, maxLines: 2, overflow: TextOverflow.ellipsis),
-          trailing: Text(when, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+          trailing: Text(when, style: TextStyle(color: Brand.muted, fontSize: 12)),
           onTap: url.isEmpty ? null : () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
         );
       default:
@@ -186,7 +186,7 @@ class _MediaListState extends State<_MediaList> with AutomaticKeepAliveClientMix
             const SizedBox(width: 8),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(m.sender?.name ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              Text(when, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+              Text(when, style: TextStyle(color: Brand.muted, fontSize: 12)),
             ]),
           ]),
         );

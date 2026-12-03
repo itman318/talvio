@@ -27,7 +27,7 @@ class FoldersScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Chat folders')),
       body: Column(children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(16),
           child: Text('Folders appear as tabs above your chat list. Drag to reorder.', style: TextStyle(color: Brand.muted)),
         ),
@@ -285,14 +285,14 @@ class _SupportListScreenState extends State<SupportListScreen> {
         ]),
         title: Row(children: [
           Expanded(child: Text(x.subject, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: x.unread ? FontWeight.w800 : FontWeight.w600))),
-          if (x.updatedAt != null) Text(chatListTime(x.updatedAt!), style: const TextStyle(fontSize: 12, color: Brand.muted)),
+          if (x.updatedAt != null) Text(chatListTime(x.updatedAt!), style: TextStyle(fontSize: 12, color: Brand.muted)),
         ]),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Row(children: [
             _statusChip(x.status),
             const SizedBox(width: 6),
-            Text('#${x.number}', style: const TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w600)),
+            Text('#${x.number}', style: TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w600)),
             const SizedBox(width: 6),
             Expanded(child: Text(x.lastMessage ?? label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
           ]),
@@ -319,7 +319,7 @@ class _SupportListScreenState extends State<SupportListScreen> {
                     Row(children: [
                       const AppMascot(pose: TaviPose.wave, size: 74),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('How can we help?', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                           SizedBox(height: 3),
@@ -420,7 +420,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('New request')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-        const Text('TOPIC', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Brand.muted)),
+        Text('TOPIC', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Brand.muted)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final e in _categories.entries)
@@ -621,7 +621,7 @@ class _TicketScreenState extends State<TicketScreen> {
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(t?.subject ?? 'Support', maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (t != null) Text('Request #${t.number}', style: const TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w500)),
+          if (t != null) Text('Request #${t.number}', style: TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w500)),
         ]),
         actions: [if (t != null && !closed) TextButton(onPressed: _close, child: const Text('Close'))],
       ),
@@ -636,7 +636,7 @@ class _TicketScreenState extends State<TicketScreen> {
               Icon(t.status == 'resolved' || t.status == 'closed' ? Icons.check_circle_rounded : Icons.schedule_rounded, size: 18, color: _status(t.status).$2),
               const SizedBox(width: 8),
               Expanded(child: Text(_status(t.status).$1, style: TextStyle(fontWeight: FontWeight.w700, color: _status(t.status).$2))),
-              Text((_categories[t.category] ?? _categories['other']!).$1, style: const TextStyle(fontSize: 12, color: Brand.muted)),
+              Text((_categories[t.category] ?? _categories['other']!).$1, style: TextStyle(fontSize: 12, color: Brand.muted)),
             ]),
           ),
         Expanded(
@@ -661,7 +661,7 @@ class _TicketScreenState extends State<TicketScreen> {
               if (t?.rating != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Center(child: Text('You rated this ${'★' * t!.rating!}${'☆' * (5 - t.rating!)}', style: const TextStyle(color: Brand.muted))),
+                  child: Center(child: Text('You rated this ${'★' * t!.rating!}${'☆' * (5 - t.rating!)}', style: TextStyle(color: Brand.muted))),
                 ),
             ],
           ),
@@ -678,7 +678,7 @@ class _TicketScreenState extends State<TicketScreen> {
                     child: Row(children: [
                       IconButton(
                         tooltip: 'Add a screenshot',
-                        icon: const Icon(Icons.add_photo_alternate_rounded, color: Brand.muted),
+                        icon: Icon(Icons.add_photo_alternate_rounded, color: Brand.muted),
                         onPressed: _sending
                             ? null
                             : () async {

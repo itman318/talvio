@@ -362,14 +362,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 bot == null ? 'Asking the bot…' : '@${bot['username']}${(bot['placeholder'] ?? '').toString().isNotEmpty ? ' · ${bot['placeholder']}' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Brand.muted),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Brand.muted),
               ),
             ),
             if (_inlineLoading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
           ]),
         ),
         if (!_inlineLoading && results.isEmpty)
-          const Padding(padding: EdgeInsets.fromLTRB(14, 4, 14, 14), child: Text('No results', style: TextStyle(color: Brand.muted))),
+          Padding(padding: EdgeInsets.fromLTRB(14, 4, 14, 14), child: Text('No results', style: TextStyle(color: Brand.muted))),
         Flexible(
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 6), children: [
             for (final r in results)
@@ -719,7 +719,7 @@ class _ChatScreenState extends State<ChatScreen> {
               subtitle: const Text('Other admins can review and publish it'),
               onTap: () => Navigator.pop(ctx, 'draft'),
             ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Text('Send with effect', style: TextStyle(fontWeight: FontWeight.w700, color: Brand.muted, fontSize: 13)),
           ),
@@ -796,7 +796,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ListTile(leading: const Icon(Icons.share_location_rounded), title: const Text('For 15 minutes'), onTap: () => Navigator.pop(ctx, 15)),
               ListTile(leading: const Icon(Icons.share_location_rounded), title: const Text('For 1 hour'), onTap: () => Navigator.pop(ctx, 60)),
               ListTile(leading: const Icon(Icons.share_location_rounded), title: const Text('For 8 hours'), onTap: () => Navigator.pop(ctx, 480)),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text('Your location updates while Hushavia is open. You can stop sharing any time.', style: TextStyle(fontSize: 12, color: Brand.muted)),
               ),
@@ -2122,10 +2122,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     margin: const EdgeInsets.fromLTRB(0, 6, 0, 2),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(color: Brand.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: Color(0xFFB7791F))),
-                      SizedBox(width: 8),
-                      Text('Connecting…', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFFB7791F))),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF2C46B) : const Color(0xFF8A5A12))),
+                      const SizedBox(width: 8),
+                      Text('Connecting…', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF2C46B) : const Color(0xFF8A5A12))),
                     ]),
                   ),
           ),
@@ -2302,7 +2302,7 @@ class _ChatScreenState extends State<ChatScreen> {
             const SizedBox(height: 10),
             Text(ScamGuard.tip(kind), style: const TextStyle(fontSize: 14.5, height: 1.4)),
             const SizedBox(height: 8),
-            Text('${chat.title} is not in your contacts.', style: const TextStyle(color: Brand.muted, fontSize: 13)),
+            Text('${chat.title} is not in your contacts.', style: TextStyle(color: Brand.muted, fontSize: 13)),
             const SizedBox(height: 16),
             Row(children: [
               if (peer != null)
@@ -2616,7 +2616,7 @@ class _ChatScreenState extends State<ChatScreen> {
           const SizedBox(height: 16),
           const Text('This chat is locked', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          const Text('Use your fingerprint or screen lock to open it.', style: TextStyle(color: Brand.muted)),
+          Text('Use your fingerprint or screen lock to open it.', style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 20),
           SizedBox(
             width: 200,
@@ -2764,7 +2764,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: AppMascot(pose: chat.isSavedMessages ? TaviPose.think : (chat.isBot ? TaviPose.coffee : TaviPose.wave), size: 130),
           ),
           if (canSend && !chat.isSavedMessages)
-            const Text('Tap Tavi to say hi', style: TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w600)),
+            Text('Tap Tavi to say hi', style: TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           Text(cleared != null ? '🧹 Chat history cleared' : (chat.isSavedMessages ? 'Your notes' : 'No messages yet'),
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
@@ -2899,7 +2899,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     leading: const Icon(Icons.push_pin_outlined),
                     title: Text(taliToPlain(m.preview), maxLines: 3, overflow: TextOverflow.ellipsis),
                     subtitle: Text('${m.sender?.name ?? chat.title} · ${chatListTime(m.createdAt)}'),
-                    trailing: const Icon(Icons.north_east_rounded, size: 18, color: Brand.muted),
+                    trailing: Icon(Icons.north_east_rounded, size: 18, color: Brand.muted),
                     onTap: () {
                       Navigator.pop(ctx);
                       _jumpToMessage(m.id, missing: 'That message is too far back — open “Search messages” to find it');
@@ -3166,7 +3166,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   buttonMode: ButtonMode.MATERIAL,
                   recentsLimit: 32,
                   gridPadding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                  noRecents: const Text('No recent emoji', style: TextStyle(fontSize: 15, color: Brand.muted)),
+                  noRecents: Text('No recent emoji', style: TextStyle(fontSize: 15, color: Brand.muted)),
                 ),
                 categoryViewConfig: CategoryViewConfig(
                   backgroundColor: bg,
@@ -3242,7 +3242,7 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('${chat.title} is not in your contacts', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 2),
-          const Text('Accept to reply and get notifications from this chat.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 13)),
+          Text('Accept to reply and get notifications from this chat.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 13)),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
@@ -3291,7 +3291,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text('This group checks new members', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 4),
-              const Text('Confirm you’re a person to start chatting. Unverified members are removed after 5 minutes.',
+              Text('Confirm you’re a person to start chatting. Unverified members are removed after 5 minutes.',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Brand.muted)),
               const SizedBox(height: 12),
               AuroraButton(
@@ -3366,7 +3366,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Row(children: [
               Icon(chat.peer?.blockedMe == true || chat.peer?.blocked == true ? Icons.block_rounded : Icons.info_outline_rounded, color: Brand.muted, size: 22),
               const SizedBox(width: 10),
-              Expanded(child: Text(blockedText, style: const TextStyle(color: Brand.muted, fontSize: 13.5, height: 1.3))),
+              Expanded(child: Text(blockedText, style: TextStyle(color: Brand.muted, fontSize: 13.5, height: 1.3))),
               if (blockedAction != null) blockedAction else const SizedBox(width: 6),
             ]),
           ),
@@ -3521,7 +3521,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         IconButton(
                           tooltip: 'Stop and listen',
                           visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.stop_circle_outlined, color: Brand.muted),
+                          icon: Icon(Icons.stop_circle_outlined, color: Brand.muted),
                           onPressed: _stopForReview,
                         ),
                       ]),

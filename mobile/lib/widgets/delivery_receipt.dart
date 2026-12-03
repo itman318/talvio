@@ -13,7 +13,7 @@ Icon deliveryReceipt({
   // coloured bubble); sent / delivered = a quiet grey that clearly isn't "seen".
   final color = read
       ? (onDark ? const Color(0xFF7CF2CF) : const Color(0xFF4F35E0))
-      : (onDark ? const Color(0x8CFFFFFF) : const Color(0xFF9DA2B0));
+      : (onDark ? const Color(0x99FFFFFF) : const Color(0xFF6E7386));
   return Icon(
     delivered ? Icons.done_all_rounded : Icons.done_rounded,
     size: 19,

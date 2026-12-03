@@ -113,7 +113,7 @@ class _OrderListState extends State<_OrderList> with AutomaticKeepAliveClientMix
                   ? 'When someone orders from your catalog, it shows here. Update each order and the customer sees where it is.'
                   : 'Order from a business catalog and follow it here — packed, shipped, delivered.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Brand.muted, height: 1.4),
+              style: TextStyle(color: Brand.muted, height: 1.4),
             ),
           ]),
         ),
@@ -162,9 +162,9 @@ class _OrderCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text('#${o['id']}', style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              Text('#${o['id']}', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12.5)),
               const SizedBox(width: 8),
-              Text(_day(o['created_at'] as String?), style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+              Text(_day(o['created_at'] as String?), style: TextStyle(color: Brand.muted, fontSize: 12.5)),
               const Spacer(),
               _StatusChip(status: status),
             ]),
@@ -179,7 +179,7 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text('${seller ? 'From' : 'Sold by'} ${peer.name}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Brand.muted)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Brand.muted)),
                 ),
               ]),
             ],
@@ -224,7 +224,7 @@ class _Progress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (status == 'cancelled') {
-      return const Text('This order was cancelled', style: TextStyle(color: Brand.muted, fontSize: 13));
+      return Text('This order was cancelled', style: TextStyle(color: Brand.muted, fontSize: 13));
     }
     final at = _steps.indexOf(status);
     final track = Theme.of(context).colorScheme.outlineVariant;
@@ -286,7 +286,7 @@ Future<void> _openOrder(BuildContext context, Map<String, dynamic> o, bool selle
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Order #${o['id']}', style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w700)),
+          Text('Order #${o['id']}', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text('${o['title']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           if ((o['note'] ?? '').toString().isNotEmpty) ...[
@@ -301,7 +301,7 @@ Future<void> _openOrder(BuildContext context, Map<String, dynamic> o, bool selle
                 Icon(_icons[h['status']] ?? Icons.circle, size: 20, color: _colorOf('${h['status']}')),
                 const SizedBox(width: 10),
                 Expanded(child: Text(_labels[h['status']] ?? '${h['status']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                Text(_when(h['at'] as String?), style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+                Text(_when(h['at'] as String?), style: TextStyle(color: Brand.muted, fontSize: 12.5)),
               ]),
             ),
           const SizedBox(height: 8),

@@ -122,7 +122,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
               trailing: Text('${p['price_text']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               onTap: () => Navigator.pop(ctx, p),
             ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 4, 20, 12),
             child: Text('You pay on a secure Stripe page. Hushavia never sees your card.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
           ),
@@ -185,7 +185,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
               const SizedBox(height: 10),
               TextField(controller: note, maxLength: 120, decoration: const InputDecoration(labelText: 'Message (optional)', counterText: '')),
               const SizedBox(height: 4),
-              const Text('A gift can’t be taken back.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+              Text('A gift can’t be taken back.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
             ]),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -309,7 +309,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                 const SizedBox(height: 20),
                 const Text('Get coins', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 2),
-                Text(info['deposit'] is Map ? 'From your wallet or any exchange' : 'Paid with USDT from your wallet', style: const TextStyle(color: Brand.muted, fontSize: 13)),
+                Text(info['deposit'] is Map ? 'From your wallet or any exchange' : 'Paid with USDT from your wallet', style: TextStyle(color: Brand.muted, fontSize: 13)),
                 const SizedBox(height: 10),
                 if (info['deposit'] is Map)
                   Material(
@@ -379,8 +379,8 @@ class _CoinsScreenState extends State<CoinsScreen> {
                                       const SizedBox(width: 8),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFB347), Color(0xFF8F72FF)]), borderRadius: BorderRadius.circular(8)),
-                                        child: Text('${p['badge']}'.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+                                        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFC9701A), Color(0xFF6A4BE0)]), borderRadius: BorderRadius.circular(8)),
+                                        child: Text('${p['badge']}'.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
                                       ),
                                     ],
                                   ]),
@@ -425,7 +425,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                 const Text('History', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 8),
                 if ((info['history'] as List).isEmpty)
-                  const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Center(child: Text('Nothing yet', style: TextStyle(color: Brand.muted))))
+                  Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Center(child: Text('Nothing yet', style: TextStyle(color: Brand.muted))))
                 else
                   Material(
                     color: card,
@@ -449,7 +449,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                     ]),
                   ),
                 const SizedBox(height: 16),
-                Text('${info['rules'] ?? ''}', textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
+                Text('${info['rules'] ?? ''}', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
               ]),
             ),
     );

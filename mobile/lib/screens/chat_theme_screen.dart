@@ -203,7 +203,7 @@ class _ChatThemeScreenState extends State<ChatThemeScreen> {
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-        child: Text(t, style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.6, fontSize: 12, color: Brand.muted)),
+        child: Text(t, style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.6, fontSize: 12, color: Brand.muted)),
       );
 }
 

@@ -221,7 +221,7 @@ class _ForwardScreenState extends State<ForwardScreen> {
                                     child: Container(
                                       padding: const EdgeInsets.all(2),
                                       decoration: BoxDecoration(color: scheme.surface, shape: BoxShape.circle),
-                                      child: const Icon(Icons.cancel_rounded, size: 17, color: Brand.muted),
+                                      child: Icon(Icons.cancel_rounded, size: 17, color: Brand.muted),
                                     ),
                                   ),
                                 ]),
@@ -240,9 +240,9 @@ class _ForwardScreenState extends State<ForwardScreen> {
           child: chats.isEmpty
               ? Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.search_off_rounded, size: 42, color: Brand.muted),
+                    Icon(Icons.search_off_rounded, size: 42, color: Brand.muted),
                     const SizedBox(height: 8),
-                    Text(_q.isEmpty ? 'No chats here' : 'No chats match “$_q”', style: const TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
+                    Text(_q.isEmpty ? 'No chats here' : 'No chats match “$_q”', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
                   ]),
                 )
               : ListView.builder(
@@ -276,8 +276,8 @@ class _ForwardScreenState extends State<ForwardScreen> {
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Row(children: [
-                                if (c.isChannel) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.campaign_rounded, size: 16, color: Brand.muted)),
-                                if (c.isGroup) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.groups_rounded, size: 16, color: Brand.muted)),
+                                if (c.isChannel) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.campaign_rounded, size: 16, color: Brand.muted)),
+                                if (c.isGroup) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.groups_rounded, size: 16, color: Brand.muted)),
                                 Flexible(
                                   child: Text.rich(
                                     TextSpan(children: taliSpans(c.isSavedMessages ? 'My Notes' : c.title, const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),

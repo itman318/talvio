@@ -25,7 +25,7 @@ class _Vault {
 
   Color get accent => dark ? const Color(0xFF34D399) : const Color(0xFF059669);
   List<Color> get background => dark ? const [Color(0xFF07130F), Color(0xFF0B1B1A), Color(0xFF0A1420)] : const [Color(0xFFE9F7F1), Color(0xFFF2FAF7), Color(0xFFEAF4F6)];
-  LinearGradient get mine => const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF0D9488)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  LinearGradient get mine => const LinearGradient(colors: [Color(0xFF0D8A6B), Color(0xFF0B7A6E)], begin: Alignment.topLeft, end: Alignment.bottomRight);
   Color get other => dark ? const Color(0xFF15262A) : Colors.white;
   Color get otherText => dark ? const Color(0xFFE6F2EF) : const Color(0xFF13201D);
   Color get meta => dark ? Colors.white.withValues(alpha: 0.55) : const Color(0xFF5D7570);

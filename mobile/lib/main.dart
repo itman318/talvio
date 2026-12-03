@@ -317,6 +317,7 @@ class HushaviaApp extends StatefulWidget {
 
 class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
   late bool _locked;
+  bool _modeSeen = false; // the light/dark mode was applied once already
   DateTime? _pausedAt;
 
   @override
@@ -436,6 +437,22 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
         final scaled = MediaQuery(data: mq.copyWith(textScaler: TextScaler.linear(textScale)), child: child ?? const SizedBox());
         final showLock = _locked && lockEnabled && auth.status == AuthStatus.loggedIn;
         final dark = Theme.of(context).brightness == Brightness.dark;
+        if (Brand.darkNow != dark) {
+          final first = !_modeSeen;
+          _modeSeen = true;
+          Brand.darkNow = dark;
+          // the readable grey depends on the mode: redraw what was built with the other one
+          if (!first) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              void mark(Element e) {
+                e.markNeedsBuild();
+                e.visitChildren(mark);
+              }
+              (context as Element).visitChildren(mark);
+            });
+          }
+        }
+        _modeSeen = true;
         // system buttons bar at the bottom: same colour as the app (never the splash pink)
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle(

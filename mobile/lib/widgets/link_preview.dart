@@ -45,7 +45,7 @@ class LinkPreviewCard extends StatelessWidget {
               if (desc != null)
                 Text(desc, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: onSurface.withAlpha(190), height: 1.3)),
               if (image != null && saver)
-                const Padding(padding: EdgeInsets.only(top: 4), child: Text('Image hidden — data saver', style: TextStyle(fontSize: 11.5, color: Brand.muted))),
+                Padding(padding: EdgeInsets.only(top: 4), child: Text('Image hidden — data saver', style: TextStyle(fontSize: 11.5, color: Brand.muted))),
             ]),
           ),
         ]),

@@ -171,7 +171,7 @@ class _MessageMenu extends StatelessWidget {
               Divider(height: 9, thickness: 1, color: fg.withValues(alpha: 0.07)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
-                child: Text(header!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Brand.muted)),
+                child: Text(header!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Brand.muted)),
               ),
             ],
           ]),

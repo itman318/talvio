@@ -105,13 +105,13 @@ class _AdsScreenState extends State<AdsScreen> {
                 ),
                 if (m['open'] != true) ...[
                   const SizedBox(height: 14),
-                  const Text('Advertising is not open yet.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
+                  Text('Advertising is not open yet.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
                 ],
                 const SizedBox(height: 18),
                 Text(_ads.isEmpty ? 'Your ads' : 'Your ads (${_ads.length})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 8),
                 if (_ads.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Text('No ads yet. Tap “New ad” to make your first one.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted)),
                   ),
@@ -135,7 +135,7 @@ class _AdsScreenState extends State<AdsScreen> {
                               _pill(_state(a).$1, _state(a).$2),
                             ]),
                             const SizedBox(height: 4),
-                            Text('${a['text']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.muted)),
+                            Text('${a['text']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Brand.muted)),
                             const SizedBox(height: 10),
                             Row(children: [
                               _mini(Icons.visibility_rounded, fmtCoins((a['impressions'] as num).toInt())),
@@ -237,13 +237,13 @@ class _NewAdScreenState extends State<_NewAdScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('New ad')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-        const Text('Preview', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700)),
+        Text('Preview', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: dark ? const Color(0xFF242A44) : const Color(0xFFF1F2F7), borderRadius: BorderRadius.circular(14)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Sponsored · ${_name.text.isEmpty ? 'Your name' : _name.text}', style: const TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w600)),
+            Text('Sponsored · ${_name.text.isEmpty ? 'Your name' : _name.text}', style: TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(_text.text.isEmpty ? 'Your ad text appears here.' : _text.text, style: const TextStyle(fontSize: 15)),
             const SizedBox(height: 8),
@@ -257,7 +257,7 @@ class _NewAdScreenState extends State<_NewAdScreen> {
         TextField(controller: _url, autocorrect: false, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Link', hintText: 'https://… or @channel')),
         const SizedBox(height: 18),
         const Text('Topics', style: TextStyle(fontWeight: FontWeight.w800)),
-        const Text('Shown in channels about these. None = all topics.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+        Text('Shown in channels about these. None = all topics.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final e in _topics.entries)
@@ -265,7 +265,7 @@ class _NewAdScreenState extends State<_NewAdScreen> {
         ]),
         const SizedBox(height: 14),
         const Text('Countries', style: TextStyle(fontWeight: FontWeight.w800)),
-        const Text('From the viewer’s phone number. None = everywhere.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+        Text('From the viewer’s phone number. None = everywhere.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final e in _countries.entries)
@@ -311,7 +311,7 @@ class _NewAdScreenState extends State<_NewAdScreen> {
               style: const TextStyle(height: 1.35)),
         ),
         const SizedBox(height: 10),
-        const Text('Ads are reviewed before they run. No scams, gambling, adult content, fake offers or anything illegal. Unspent coins come back when an ad ends or is not approved.',
+        Text('Ads are reviewed before they run. No scams, gambling, adult content, fake offers or anything illegal. Unspent coins come back when an ad ends or is not approved.',
             style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
         const SizedBox(height: 16),
         FilledButton(
@@ -392,7 +392,7 @@ class _AdDetailScreenState extends State<_AdDetailScreen> {
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-                Row(children: [_pill(_state(a).$1, _state(a).$2), const Spacer(), Text('${fmtCoins((a['cpm_coins'] as num).toInt())} coins / 1,000 views', style: const TextStyle(color: Brand.muted, fontSize: 13))]),
+                Row(children: [_pill(_state(a).$1, _state(a).$2), const Spacer(), Text('${fmtCoins((a['cpm_coins'] as num).toInt())} coins / 1,000 views', style: TextStyle(color: Brand.muted, fontSize: 13))]),
                 if (a['reject_reason'] != null) ...[
                   const SizedBox(height: 10),
                   Container(
@@ -445,7 +445,7 @@ class _AdDetailScreenState extends State<_AdDetailScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${a['text']}', style: const TextStyle(fontSize: 15)),
                     const SizedBox(height: 6),
-                    Text('${a['url']}', style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+                    Text('${a['url']}', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
                   ]),
                 ),
                 if (a['status'] != 'ended' && a['review'] != 'rejected') ...[
@@ -483,7 +483,7 @@ class _AdDetailScreenState extends State<_AdDetailScreen> {
           child: Column(children: [
             Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(color: Brand.muted, fontSize: 12)),
+            Text(label, style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),
       );
@@ -510,7 +510,7 @@ class _Bars extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text('${d['day']}'.substring(8), style: const TextStyle(fontSize: 9.5, color: Brand.muted)),
+              Text('${d['day']}'.substring(8), style: TextStyle(fontSize: 9.5, color: Brand.muted)),
             ]),
           ),
         ),

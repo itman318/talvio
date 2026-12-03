@@ -71,7 +71,7 @@ Future<bool> payWithWallet(BuildContext context, {required Map<String, dynamic> 
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 2),
                 child: Align(alignment: Alignment.centerLeft, child: Text('Pay with USDT on…', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Align(alignment: Alignment.centerLeft, child: Text('Choose the network where your USDT is.', style: TextStyle(color: Brand.muted))),
               ),

@@ -460,7 +460,7 @@ class _OtpScreenState extends State<OtpScreen> {
                 textAlign: TextAlign.center),
           if (widget.isEmail && !_inApp) ...[
             const SizedBox(height: 6),
-            const Text('Not in your inbox? Check the Spam / Promotions folder.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Brand.muted)),
+            Text('Not in your inbox? Check the Spam / Promotions folder.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Brand.muted)),
           ],
           if (_devCode != null) ...[
             const SizedBox(height: 12),
