@@ -180,11 +180,13 @@
     constructor(status, code, message, extra) { super(message); this.status = status; this.code = code; this.extra = extra || {}; }
   }
 
+  const sessionEndingCodes = ['invalid_refresh_token', 'session_revoked', 'account_banned', 'account_deleted'];
   let refreshing = null;
   async function refreshTokens() {
     if (!auth.refresh) throw new ApiError(401, 'invalid_refresh_token', 'Please log in again');
     if (!refreshing) {
       refreshing = fetch('/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: auth.refresh }) })
+        .catch(() => { throw new ApiError(0, 'network', 'No connection'); })
         .then(async (r) => {
           const j = await r.json().catch(() => ({}));
           if (!r.ok) throw new ApiError(r.status, (j.error && j.error.code) || 'error', (j.error && j.error.message) || 'Please log in again');
@@ -212,7 +214,7 @@
         try {
           await refreshTokens();
         } catch (e) {
-          logout('Your session ended. Please log in again.');
+          if (sessionEndingCodes.includes(e.code)) logout(e.message);
           throw e;
         }
         return api(method, path, body, { retry: false, raw });
@@ -1571,7 +1573,13 @@
       S.connected = false;
       const code = (err && err.message) || '';
       if (code === 'invalid_token' || code === 'unauthorized') {
-        try { await refreshTokens(); s.connect(); } catch (_) { logout('Please log in again.'); }
+        try {
+          await refreshTokens();
+          if (S.socket === s) s.connect();
+        } catch (e) {
+          if (sessionEndingCodes.includes(e.code)) logout(e.message);
+          else if (!s.active) setTimeout(() => { if (S.socket === s) s.connect(); }, 5000);
+        }
       } else if (['session_revoked', 'account_banned', 'account_deleted'].includes(code)) logout('You were logged out.');
     });
     s.on('message:new', ({ chat_id: chatId, message: m }) => {

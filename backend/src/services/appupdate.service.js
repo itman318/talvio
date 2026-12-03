@@ -20,21 +20,27 @@ const MIN_BUILD = Number(process.env.APP_UPDATE_MIN_BUILD ?? 393);
 const MAX_BUILD = Number(process.env.APP_UPDATE_MAX_BUILD ?? 409);
 const approved = (d) => !!d && (!MIN_BUILD || d.build >= MIN_BUILD) && (!MAX_BUILD || d.build <= MAX_BUILD);
 const TTL_MS = 2 * 60 * 1000; // a new build reaches phones within ~2 minutes
+const FAILURE_RETRY_MS = 60 * 1000;
 const FRESH_MS = 20 * 1000; // "Check for updates" button: ask GitHub again if older than this
 
 let cache = { at: 0, data: null };
+let retryAt = 0;
+let inFlight = null;
 
 /** Turns a GitHub release into { build, version, published_at, assets: { name: { url, size, sha256 } } }. */
 function parseRelease(r) {
+  if (!r || !Array.isArray(r.assets)) return null;
   const m = /#(\d+)/.exec(r.name || '') || /Hushavia \d+\.\d+\.(\d+)/.exec(r.body || '');
   if (!m) return null;
   const build = Number(m[1]);
   const assets = {};
-  for (const a of r.assets || []) {
-    if (!/\.apk$/.test(a.name)) continue;
+  for (const a of r.assets) {
+    if (!a || !/\.apk$/.test(a.name) || typeof a.browser_download_url !== 'string' ||
+        !a.browser_download_url.startsWith('https://')) continue;
     const sha = typeof a.digest === 'string' && a.digest.startsWith('sha256:') ? a.digest.slice(7) : null;
     assets[a.name] = { url: a.browser_download_url, size: a.size, sha256: sha };
   }
+  if (!Object.keys(assets).length) return null;
   return { build, version: `1.1.${build}`, published_at: r.published_at || r.created_at || null, assets };
 }
 
@@ -59,11 +65,7 @@ function fromOwnServer() {
   }
 }
 
-async function latest({ fresh = false } = {}) {
-  const own = fromOwnServer();
-  if (own) return approved(own) ? own : null;
-  const age = Date.now() - cache.at;
-  if (cache.at && age < (fresh ? FRESH_MS : TTL_MS)) return approved(cache.data) ? cache.data : null; // fresh (even "nothing")
+async function refreshRelease() {
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${TAG}`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'hushavia-server' },
@@ -71,14 +73,34 @@ async function latest({ fresh = false } = {}) {
     });
     if (!res.ok) throw new Error(`github ${res.status}`);
     const data = parseRelease(await res.json());
-    if (data) cache = { at: Date.now(), data };
+    if (!data) throw new Error('Release has no usable APKs');
+    cache = { at: Date.now(), data };
+    retryAt = 0;
   } catch (_) {
-    cache.at = Date.now() - TTL_MS + 60 * 1000; // GitHub down: try again in a minute, keep the last answer
+    retryAt = Date.now() + FAILURE_RETRY_MS; // keep the last answer, even for manual checks
+  }
+}
+
+async function latest({ fresh = false } = {}) {
+  const own = fromOwnServer();
+  if (own) return approved(own) ? own : null;
+  const now = Date.now();
+  if (inFlight) {
+    await inFlight;
+  } else if ((!retryAt && (!cache.at || now - cache.at >= (fresh ? FRESH_MS : TTL_MS))) ||
+             (retryAt && now >= retryAt)) {
+    inFlight = Promise.resolve().then(refreshRelease).finally(() => { inFlight = null; });
+    await inFlight;
   }
   return approved(cache.data) ? cache.data : null;
 }
 
-const ABI_FILES = { 'armeabi-v7a': 'hushavia-arm32.apk', x86_64: 'hushavia-x86_64-emulator.apk' };
+const ABI_FILES = new Map([
+  ['', 'hushavia.apk'], // older callers may not send an ABI
+  ['arm64-v8a', 'hushavia.apk'],
+  ['armeabi-v7a', 'hushavia-arm32.apk'],
+  ['x86_64', 'hushavia-x86_64-emulator.apk'],
+]);
 
 function olderThan(a, b) {
   const pa = String(a || '0').split('.').map((x) => parseInt(x, 10) || 0);
@@ -100,7 +122,8 @@ async function check({ build, abi, fresh = false, base = '' } = {}) {
   // numbers) say "you have the newest" instead of "could not confirm" — e.g. on a test build newer than the published one
   if (!current) return { update: false, force, current_build: current, latest_build: l ? l.build : null };
   if (!l) return { update: false, force, current_build: current, latest_build: current };
-  const asset = l.assets[ABI_FILES[abi] || 'hushavia.apk']; // never another CPU's APK: it wouldn't install
+  const file = ABI_FILES.get(abi ?? '');
+  const asset = file ? l.assets[file] : null; // do not guess an architecture
   if (!asset || l.build <= current) return { update: false, force, current_build: current, latest_build: Math.max(l.build, current) };
   return {
     update: true,
@@ -119,6 +142,7 @@ async function check({ build, abi, fresh = false, base = '' } = {}) {
 /** Tests: pretend this is what GitHub said. */
 function _setRelease(release) {
   cache = { at: Date.now(), data: release ? parseRelease(release) : null };
+  retryAt = 0;
 }
 
 module.exports = { check, latest, parseRelease, _setRelease };

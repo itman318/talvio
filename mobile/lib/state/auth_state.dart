@@ -94,7 +94,6 @@ class AuthState extends ChangeNotifier {
       await accounts.load();
     }
 
-
     // Fast start: use the last server settings right away and refresh them in the background.
     final cachedCfg = await _storage.read(key: 'app_config');
     if (cachedCfg != null) {
@@ -110,44 +109,56 @@ class AuthState extends ChangeNotifier {
       return c;
     }
 
-    if (appConfig.isNotEmpty) {
-      unawaited(() async {
-        try {
-          appConfig = await fetchCfg();
-          if (appConfig['maintenance_mode'] == true) {
-            status = AuthStatus.maintenance;
-          } else if (_isOlder(AppConfig.appVersion, '${appConfig['min_app_version'] ?? '0'}')) {
-            status = AuthStatus.updateRequired;
-          }
-          notifyListeners();
-        } catch (_) {}
-      }());
-    }
+    final mustRefresh = appConfig.isEmpty || _configGate != null;
     try {
-      // first start: short timeout, an unreachable server must not keep the splash screen up
-      if (appConfig.isEmpty) appConfig = await fetchCfg();
-      if (appConfig['maintenance_mode'] == true) {
-        status = AuthStatus.maintenance;
-        notifyListeners();
-        return;
-      }
-      if (_isOlder(AppConfig.appVersion, '${appConfig['min_app_version'] ?? '0'}')) {
-        status = AuthStatus.updateRequired;
-        notifyListeners();
-        return;
-      }
+      // Revalidate a cached launch gate before showing it.
+      if (mustRefresh) appConfig = await fetchCfg();
     } on TimeoutException {
-      // offline / server down: carry on with the cached session
+      // Offline: use the cached configuration.
     } on ApiException catch (e) {
       if (e.code == 'maintenance') {
         appConfig['maintenance_message'] = e.message;
-        status = AuthStatus.maintenance;
-        notifyListeners();
-        return;
+        appConfig['maintenance_mode'] = true;
       }
-      // offline: carry on with cached session
     }
 
+    if (_applyConfigGate()) return;
+    final pendingConfig = mustRefresh
+        ? null
+        : fetchCfg().then<Map<String, dynamic>?>(
+            (config) => config,
+            onError: (Object _) => null,
+          );
+    try {
+      await _restoreSession();
+    } finally {
+      if (pendingConfig != null) {
+        unawaited(pendingConfig.then((config) {
+          if (config == null) return;
+          appConfig = config;
+          if (!_applyConfigGate()) notifyListeners();
+        }));
+      }
+    }
+  }
+
+  AuthStatus? get _configGate {
+    if (appConfig['maintenance_mode'] == true) return AuthStatus.maintenance;
+    if (_isOlder(AppConfig.appVersion, '${appConfig['min_app_version'] ?? '0'}')) {
+      return AuthStatus.updateRequired;
+    }
+    return null;
+  }
+
+  bool _applyConfigGate() {
+    final gate = _configGate;
+    if (gate == null) return false;
+    status = gate;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> _restoreSession() async {
     await api.loadTokens();
     if (!api.isLoggedIn) {
       status = AuthStatus.loggedOut;
