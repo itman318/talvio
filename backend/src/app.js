@@ -133,16 +133,27 @@ function createApp() {
     try {
       const page = await readFile(path.join(__dirname, '..', 'public-home', 'index.html'), 'utf8');
       let releaseInfo = '';
+      let checksum = '';
       try {
         const manifest = JSON.parse(await readFile(path.join(config.downloadDir, 'latest.json'), 'utf8'));
         const bytes = manifest.files?.['hushavia.apk']?.size;
+        const sha = manifest.files?.['hushavia.apk']?.sha256;
         if (Number.isSafeInteger(manifest.build) && manifest.build > 0 && Number.isSafeInteger(bytes) && bytes > 0) {
           releaseInfo = `Build ${manifest.build} · ${(bytes / 1000000).toFixed(1)} MB`;
+          if (/^[a-f0-9]{64}$/.test(sha || '')) checksum = `<p class="apk-sum">SHA-256 of the recommended APK (build ${manifest.build}):<br><code>${sha}</code></p>`;
         }
       } catch (_) {
         // Downloads and instructions remain usable when release metadata is unavailable.
       }
-      res.type('html').send(page.replace('<!-- android-release-info -->', releaseInfo));
+      // the big hero button downloads the APK on Android phones; everyone else goes to the platform list
+      const android = /Android/i.test(req.get('user-agent') || '');
+      res.setHeader('Vary', 'User-Agent');
+      let html = page
+        .replace('<!-- android-release-info -->', releaseInfo)
+        .replace('<!-- android-checksum -->', checksum)
+        .replace('<!-- hero-download-href -->', android ? '/download/hushavia.apk' : '#downloads');
+      if (!android) html = html.replace(/(<div class="actions"><a class="btn" href="#downloads">[\s\S]*?<\/svg>)Download for Android</, '$1Download Hushavia<');
+      res.type('html').send(html);
     } catch (err) {
       next(err);
     }
