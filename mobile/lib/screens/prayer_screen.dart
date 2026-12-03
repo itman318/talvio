@@ -77,7 +77,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   Future<void> _pickCity() async {
     final prefs = context.read<AppPrefs>();
-    final picked = await showModalBottomSheet<(String, double, double)>(
+    final picked = await showModalBottomSheet<(String, double, double)>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       isScrollControlled: true,
       builder: (ctx) => DraggableScrollableSheet(

@@ -24,7 +24,7 @@ Future<void> showChannelBoost(BuildContext context, Chat chat) async {
   final until = DateTime.tryParse('${info['promoted_until'] ?? ''}')?.toLocal();
   final public = info['public'] == true;
 
-  await showModalBottomSheet<void>(
+  await showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

@@ -112,7 +112,7 @@ class _BirthdayStripState extends State<BirthdayStrip> {
   }
 
   void _showAll(List<(AppUser, int)> list) {
-    showModalBottomSheet<void>(
+    showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: ListView(shrinkWrap: true, children: [

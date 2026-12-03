@@ -17,7 +17,7 @@ import 'avatar.dart';
 Future<void> showEditHistory(BuildContext context, Message m) async {
   final api = context.read<AppServices>().api;
   final fmt = DateFormat('d MMM, HH:mm');
-  await showModalBottomSheet<void>(
+  await showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     builder: (ctx) => SizedBox(
@@ -60,7 +60,7 @@ Future<void> showEditHistory(BuildContext context, Message m) async {
 Future<void> showMessageInfo(BuildContext context, Message m) async {
   final store = context.read<ChatStore>();
   final fmt = DateFormat('d MMM, HH:mm');
-  await showModalBottomSheet<void>(
+  await showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     builder: (ctx) => SizedBox(
@@ -119,7 +119,7 @@ Future<void> pickReminder(BuildContext context, Chat chat, Message m) async {
     ('Tomorrow at 9 AM', tomorrow),
     ('Next week', DateTime(now.year, now.month, now.day + 7, 9)),
   ];
-  final choice = await showModalBottomSheet<Object>(
+  final choice = await showModalBottomSheet<Object>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -306,7 +306,7 @@ class ChecklistText extends StatelessWidget {
 Future<String?> buildChecklist(BuildContext context) async {
   final title = TextEditingController();
   final items = <TextEditingController>[TextEditingController(), TextEditingController()];
-  return showModalBottomSheet<String>(
+  return showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(

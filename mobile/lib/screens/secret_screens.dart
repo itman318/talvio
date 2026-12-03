@@ -178,7 +178,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
   }
 
   Future<void> _attach() async {
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
@@ -239,7 +239,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
 
   Future<void> _messageMenu(SecretMessage m) async {
     if (m.isService) return;
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
@@ -325,7 +325,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
                 ),
               ),
             ),
-          PopupMenuButton<String>(
+          PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
             onSelected: (val) async {
               if (val == 'key') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => SecretKeyScreen(chat: chat)));

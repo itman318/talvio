@@ -119,7 +119,7 @@ class _AliveStickerState extends State<_AliveSticker> with TickerProviderStateMi
 /// Tapped a sticker in a chat: its pack slides up — tap one to send it here, or add the pack.
 Future<void> showStickerPackSheet(BuildContext context, Message message) {
   HapticFeedback.selectionClick();
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -293,7 +293,7 @@ class _GifViewState extends State<GifView> {
 
 /// Bottom sheet from the composer: stickers and GIF search.
 Future<void> showStickerGifSheet(BuildContext context, int chatId, {bool openGifs = false}) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

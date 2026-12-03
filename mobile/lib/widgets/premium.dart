@@ -822,10 +822,10 @@ class BrandHeaderCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF12152A), Color(0xFF1A1E3C), Color(0xFF29235F)],
+          colors: dark ? const [Color(0xFF12152A), Color(0xFF1A1E3C), Color(0xFF29235F)] : const [Color(0xFF7A5CFF), Color(0xFF5E3FE6), Color(0xFF4A2FD0)],
           stops: [0, 0.55, 1],
         ),
         border: dark ? Border.all(color: Colors.white.withValues(alpha: 0.08)) : null,

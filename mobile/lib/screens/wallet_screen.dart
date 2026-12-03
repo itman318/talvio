@@ -656,7 +656,7 @@ class _WalletHomeState extends State<_WalletHome> {
 
   void _menu() {
     final w = context.read<WalletStore>();
-    showModalBottomSheet<void>(
+    showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
@@ -841,7 +841,7 @@ class _WalletHomeState extends State<_WalletHome> {
                 _CardAction(
                   icon: Icons.arrow_downward_rounded,
                   label: 'Receive',
-                  onTap: () => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => _ReceiveSheet(tron: w.address!, evm: w.evmAddress!, utxo: w.utxoAddr, sol: w.solAddress)),
+                  onTap: () => showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), context: context, isScrollControlled: true, builder: (_) => _ReceiveSheet(tron: w.address!, evm: w.evmAddress!, utxo: w.utxoAddr, sol: w.solAddress)),
                 ),
                 const SizedBox(width: 10),
                 _CardAction(icon: Icons.qr_code_scanner_rounded, label: 'Scan', onTap: () async {
@@ -1046,7 +1046,7 @@ class _AddressBookScreenState extends State<_AddressBookScreen> {
   Future<void> _editor({SavedAddress? edit}) async {
     final name = TextEditingController(text: edit?.name ?? '');
     final addr = TextEditingController(text: edit?.address ?? '');
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showModalBottomSheet<bool>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
@@ -1113,7 +1113,7 @@ class _AddressBookScreenState extends State<_AddressBookScreen> {
   }
 
   void _actions(SavedAddress x) {
-    showModalBottomSheet<void>(
+    showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1284,7 +1284,7 @@ Future<WalletAsset?> _pickAsset(BuildContext context, List<WalletAsset> assets, 
   final list = toAddress == null
       ? assets
       : assets.where((a) => _familyOfAsset(a) == _familyOf(toAddress)).toList();
-  return showModalBottomSheet<WalletAsset>(
+  return showModalBottomSheet<WalletAsset>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     builder: (ctx) => DraggableScrollableSheet(
@@ -1500,7 +1500,7 @@ void _txSheet(BuildContext context, WalletTx tx, bool incoming, TronNet tron) {
             : null,
       );
   final url = _explorerTx(tx, tron);
-  showModalBottomSheet<void>(
+  showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
@@ -1951,7 +1951,7 @@ class _SendScreenState extends State<_SendScreen> {
     final sendAmount = q.amount ?? amount; // Bitcoin "send all": what's left after the fee
     final needNative = q.fee + (a.isNative ? sendAmount : BigInt.zero);
     final short = needNative > feeHave;
-    final go = await showModalBottomSheet<bool>(
+    final go = await showModalBottomSheet<bool>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _ConfirmSheet(
@@ -2103,7 +2103,7 @@ class _SendScreenState extends State<_SendScreen> {
                       showInfo(context, 'No saved ${a.networkName} addresses yet. They’re saved after you send.');
                       return;
                     }
-                    final pick = await showModalBottomSheet<String>(
+                    final pick = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
                       context: context,
                       builder: (ctx) => SafeArea(
                         child: ListView(shrinkWrap: true, children: [
@@ -2557,7 +2557,7 @@ class _AssetScreenState extends State<_AssetScreen> {
             Expanded(
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: _mint, minimumSize: const Size.fromHeight(50)),
-                onPressed: () => showModalBottomSheet<void>(
+                onPressed: () => showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
                   context: context,
                   isScrollControlled: true,
                   builder: (_) => _ReceiveSheet(tron: w.address!, evm: w.evmAddress!, utxo: w.utxoAddr, sol: w.solAddress, startEvm: !a.isTron, asset: a),

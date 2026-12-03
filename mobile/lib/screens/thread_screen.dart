@@ -287,7 +287,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
   }
 
   Future<void> _menu(Topic t) async {
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [

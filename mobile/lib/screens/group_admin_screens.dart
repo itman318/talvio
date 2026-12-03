@@ -40,7 +40,7 @@ Future<(Map<String, bool>, String)?> editAdminRights(BuildContext context,
   bool ok(String k) => allowed == null || allowed[k] != false;
   final rights = {for (final k in adminRightLabels.keys) k: ok(k) && (current?[k] ?? (k != 'add_admins'))};
   final titleCtl = TextEditingController(text: title ?? '');
-  return showModalBottomSheet<(Map<String, bool>, String)>(
+  return showModalBottomSheet<(Map<String, bool>, String)>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
@@ -95,7 +95,7 @@ Future<(Map<String, bool>, String)?> editAdminRights(BuildContext context,
 
 /// Mute a member: 1 hour / 1 day / 1 week / 1 year, or lift it. Returns minutes (0 = lift) or null.
 Future<int?> pickRestriction(BuildContext context, {required String name, required bool restricted}) {
-  return showModalBottomSheet<int>(
+  return showModalBottomSheet<int>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -363,7 +363,7 @@ Future<void> editAllowedReactions(BuildContext context, Chat chat) async {
   final all = ChatStore.reactionEmojis;
   var mode = chat.allowedReactions == null ? 'all' : (chat.allowedReactions!.isEmpty ? 'none' : 'some');
   final picked = {...(chat.allowedReactions ?? all)};
-  final ok = await showModalBottomSheet<bool>(
+  final ok = await showModalBottomSheet<bool>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSt) => SafeArea(
@@ -430,7 +430,7 @@ Future<void> editChatText(BuildContext context, Chat chat, {required String fiel
 Future<void> pickDiscussionGroup(BuildContext context, Chat channel) async {
   final store = context.read<ChatStore>();
   final groups = store.chats.where((c) => c.isGroup && c.isAdmin).toList();
-  final picked = await showModalBottomSheet<int>(
+  final picked = await showModalBottomSheet<int>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
@@ -484,7 +484,7 @@ const channelCategories = <String, (IconData, String)>{
 };
 
 Future<void> pickChannelCategory(BuildContext context, Chat chat) async {
-  final v = await showModalBottomSheet<String>(
+  final v = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
@@ -722,7 +722,7 @@ class _GroupProtectionScreenState extends State<GroupProtectionScreen> {
   }
 
   Future<void> _pickPenalty(String current) async {
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

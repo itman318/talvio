@@ -97,7 +97,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   }
 
   Future<void> _changePhoto(Chat chat) async {
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
@@ -218,7 +218,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     final canMute = chat.isGroup && m.role == 'member' && chat.can('ban_users');
     // the owner manages every admin; an admin with "Add new admins" only the ones they added
     final canPromote = chat.isOwner || (chat.can('add_admins') && (m.role == 'member' || (m.role == 'admin' && m.promotedBy == _store.myId)));
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
@@ -384,7 +384,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       showInfo(context, chat.isChannel ? 'Add subscribers first, then make one an admin' : 'Add members first, then make one an admin');
       return;
     }
-    final pick = await showModalBottomSheet<GroupMember>(
+    final pick = await showModalBottomSheet<GroupMember>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

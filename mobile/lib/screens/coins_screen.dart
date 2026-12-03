@@ -105,7 +105,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
 
   Future<void> _card(Map<String, dynamic> info) async {
     final packs = [for (final p in ((info['card'] as Map)['packs'] as List)) Map<String, dynamic>.from(p as Map)];
-    final pick = await showModalBottomSheet<Map<String, dynamic>>(
+    final pick = await showModalBottomSheet<Map<String, dynamic>>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

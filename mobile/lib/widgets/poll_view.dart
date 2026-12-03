@@ -39,7 +39,7 @@ class _PollViewState extends State<PollView> {
     try {
       final users = await context.read<ChatStore>().pollVoters(widget.message, option);
       if (!mounted) return;
-      await showModalBottomSheet<void>(
+      await showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
         context: context,
         builder: (ctx) => SafeArea(
           child: ListView(

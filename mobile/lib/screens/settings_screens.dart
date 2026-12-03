@@ -602,7 +602,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final auth = context.read<AuthState>();
     final api = context.read<AppServices>().api;
     final hasAvatar = auth.me!.avatarUrl != null;
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
@@ -981,7 +981,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
 
   Future<void> _pickNumber(String title, String help, String key, Map<int, String> options, Object current) async {
     final cur = current is num ? current.toInt() : 0;
-    final v = await showModalBottomSheet<int>(
+    final v = await showModalBottomSheet<int>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

@@ -278,7 +278,7 @@ class BotIntro extends StatelessWidget {
 
 /// "/" menu: the bot's commands.
 Future<String?> pickBotCommand(BuildContext context, BotInfo bot) {
-  return showModalBottomSheet<String>(
+  return showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     builder: (ctx) => SafeArea(
       child: ListView(

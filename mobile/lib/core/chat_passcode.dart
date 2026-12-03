@@ -60,7 +60,7 @@ class ChatPasscode {
 
   /// A small number-pad sheet.
   static Future<String?> askCode(BuildContext context, {required String title, String? subtitle, bool Function(String)? verify}) {
-    return showModalBottomSheet<String>(
+    return showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       isScrollControlled: true,
       builder: (_) => _PinPad(title: title, subtitle: subtitle, verify: verify),

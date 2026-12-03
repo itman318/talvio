@@ -145,7 +145,7 @@ class MyProfileScreen extends StatelessWidget {
           ),
         _completeCard(context, me, () => go(const EditProfileScreen())),
         ListTile(leading: const Icon(Icons.visibility_outlined), title: const Text('View as'), subtitle: const Text('Preview your default privacy settings'), onTap: () async {
-          final contact = await showModalBottomSheet<bool>(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          final contact = await showModalBottomSheet<bool>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(title: const Text('Contact'), onTap: () => Navigator.pop(ctx, true)),
             ListTile(title: const Text('Non-contact'), onTap: () => Navigator.pop(ctx, false)),
           ])));
@@ -446,12 +446,18 @@ class _Header extends StatelessWidget {
     final hasStats = auth.feature('coins') || auth.feature('premium') || auth.feature('wallet');
     // The whole top of the page is the "ID" area: deep ink, a soft glow, and the brand line at the bottom.
     // The stats card floats half over its lower edge.
+    final darkMode = Theme.of(context).brightness == Brightness.dark;
     return Stack(clipBehavior: Clip.none, children: [
       Column(children: [
         Container(
           width: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF12152A), Color(0xFF1E1A48)]),
+          decoration: BoxDecoration(
+            // light mode: the brand violet (one family with the rest of the app); dark mode: deep ink
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: darkMode ? const [Color(0xFF12152A), Color(0xFF1E1A48)] : const [Color(0xFF7457F5), Color(0xFF5434D9)],
+            ),
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
           ),
           clipBehavior: Clip.antiAlias,
@@ -471,8 +477,8 @@ class _Header extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(8, top + 2, 8, hasStats ? 50 : 16),
               child: Column(children: [
                 Row(children: [
-                  const SizedBox(width: 48),
-                  const Expanded(child: Text('Profile', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700))),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('Profile', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.5))),
                   IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined, color: Colors.white), onPressed: onSettings),
                 ]),
                 const SizedBox(height: 8),
@@ -487,7 +493,7 @@ class _Header extends StatelessWidget {
                     ),
                     child: Container(
                       padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF16193A)),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: darkMode ? const Color(0xFF16193A) : const Color(0xFF6346E8)),
                       child: Hero(tag: 'avatar-${me.id}', child: ClipOval(child: Avatar(id: me.id, name: me.name, url: url, size: 76))),
                     ),
                   ),

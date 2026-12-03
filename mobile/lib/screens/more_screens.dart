@@ -138,7 +138,7 @@ class _InviteLinksScreenState extends State<InviteLinksScreen> {
                   subtitle: Text(parts.join(' · ')),
                   trailing: expired
                       ? null
-                      : PopupMenuButton<String>(
+                      : PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
                           onSelected: (v) async {
                             if (v == 'copy') {
                               await Clipboard.setData(ClipboardData(text: inviteChatLink('${l['code']}')));
@@ -651,7 +651,7 @@ class _StorageScreenState extends State<StorageScreen> {
     final store = context.read<ChatStore>();
     final services = context.read<AppServices>();
     final cache = services.media;
-    final chat = await showModalBottomSheet<Chat>(context: context, builder: (ctx) => SafeArea(child: ListView(children: [
+    final chat = await showModalBottomSheet<Chat>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), context: context, builder: (ctx) => SafeArea(child: ListView(children: [
       for (final c in store.mainChats) ListTile(title: Text(c.title), onTap: () => Navigator.pop(ctx, c)),
     ])));
     if (chat == null || !mounted) return;

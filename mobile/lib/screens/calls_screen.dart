@@ -107,7 +107,7 @@ class _CallsScreenState extends State<CallsScreen> {
             icon: const Icon(Icons.add_link_rounded),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CallLinksScreen())),
           ),
-          PopupMenuButton<String>(
+          PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
             onSelected: (_) => _clearAll(),
             itemBuilder: (_) => const [PopupMenuItem(value: 'clear', child: Text('Clear call history'))],
           ),
@@ -262,7 +262,7 @@ Future<void> openCallLink(BuildContext context, String code) async {
       showInfo(context, 'This is your own call link — share it so others can call you');
       return;
     }
-    final go = await showModalBottomSheet<bool>(
+    final go = await showModalBottomSheet<bool>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(

@@ -51,7 +51,7 @@ class _CallScreenState extends State<CallScreen> with SingleTickerProviderStateM
   /// Can't talk now: decline and send a quick message instead.
   Future<void> _declineWithMessage(CallManager c) async {
     final peer = c.peer;
-    final text = await showModalBottomSheet<String>(
+    final text = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       backgroundColor: const Color(0xFF1B2140),
       showDragHandle: true,

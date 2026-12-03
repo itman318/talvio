@@ -540,7 +540,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final key = 'rules_ok_${chat.id}_${chat.rules.hashCode}';
     final sp = await SharedPreferences.getInstance();
     if (sp.getBool(key) == true || !mounted) return;
-    await showModalBottomSheet<void>(
+    await showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       isScrollControlled: true,
       isDismissible: false,
@@ -706,7 +706,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Long-press on send: send silently or schedule.
   Future<void> _sendOptions() async {
     if (_text.text.trim().isEmpty) return;
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
@@ -786,7 +786,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       if (!mounted) return;
       final liveOk = context.read<AuthState>().feature('live_location');
-      final choice = await showModalBottomSheet<int>(
+      final choice = await showModalBottomSheet<int>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
         context: context,
         builder: (ctx) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -923,7 +923,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ('giveaway', Icons.celebration_rounded, 'Giveaway', const [Color(0xFF9A7BFF), Color(0xFF4A2FD8)]),
     ];
     final choice = preset ??
-        await showModalBottomSheet<String>(
+        await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
           context: context,
           showDragHandle: true,
           builder: (ctx) => SafeArea(
@@ -1012,7 +1012,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     if (choice == 'crypto') {
       if (!mounted) return;
-      final what = await showModalBottomSheet<String>(
+      final what = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
         context: context,
         builder: (ctx) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1431,7 +1431,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final channelAdmin = chat.isChannel && chat.can('post_messages');
     if (m.isLocal) {
       if (m.sendState != SendState.failed) return;
-      final a = await showModalBottomSheet<String>(
+      final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
         context: context,
         builder: (ctx) => SafeArea(
           child: Wrap(children: [
@@ -1759,7 +1759,7 @@ class _ChatScreenState extends State<ChatScreen> {
           break;
         case 'lock':
           // one place for both kinds of lock: fingerprint/screen lock, or a passcode just for this chat
-          final how = await showModalBottomSheet<String>(
+          final how = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
             context: context,
             showDragHandle: true,
             builder: (ctx) => SafeArea(
@@ -1789,7 +1789,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (mounted) showInfo(context, chat.isLocked ? 'Chat unlocked' : 'Chat locked — it now lives in “Locked chats”');
           break;
         case 'disappearing':
-          final secs = await showModalBottomSheet<int>(
+          final secs = await showModalBottomSheet<int>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
             context: context,
             builder: (ctx) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1810,7 +1810,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (secs != null && secs != chat.disappearAfterSec) await _store.setDisappearing(chatId, secs);
           break;
         case 'more':
-          final pick = await showModalBottomSheet<String>(
+          final pick = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
             context: context,
             showDragHandle: true,
             builder: (ctx) => SafeArea(
@@ -2074,7 +2074,7 @@ class _ChatScreenState extends State<ChatScreen> {
               icon: Icon(chat.voiceChat != null ? Icons.phone_in_talk_rounded : Icons.add_call, color: chat.voiceChat != null ? Brand.accent : null),
               onPressed: () => _chatMenu('voice_chat', chat),
             ),
-          PopupMenuButton<String>(
+          PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
             onSelected: (a) => _chatMenu(a, chat),
             itemBuilder: (_) => [
               if (chat.peer != null && !chat.isSavedMessages && !chat.peer!.deleted && !chat.isBot && auth.feature('calls') && auth.feature('video_calls'))
@@ -2296,7 +2296,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _scamSheet(Chat chat, ScamKind kind) {
     final peer = chat.peer;
-    showModalBottomSheet<void>(
+    showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -2695,7 +2695,7 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {});
       return;
     }
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
@@ -2883,7 +2883,7 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final pins = await _store.listPins(chat.id);
       if (!mounted) return;
-      await showModalBottomSheet<void>(
+      await showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
         context: context,
         isScrollControlled: true,
         showDragHandle: true,

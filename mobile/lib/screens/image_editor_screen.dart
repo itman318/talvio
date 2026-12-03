@@ -391,7 +391,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     final ctrl = TextEditingController(text: existing?.text ?? '');
     var style = existing?.style ?? _textStyle;
     var color = existing?.color ?? _color;
-    final result = await showModalBottomSheet<String>(
+    final result = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF15151C),
@@ -462,7 +462,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   }
 
   Future<void> _addEmoji() async {
-    final e = await showModalBottomSheet<String>(
+    final e = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       backgroundColor: const Color(0xFF15151C),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),

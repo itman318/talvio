@@ -174,7 +174,7 @@ class _BusinessScreenState extends State<BusinessScreen> {
                   title: 'Greet again after',
                   trailing: '${s['greeting_days']} day${s['greeting_days'] == 1 ? '' : 's'} of silence',
                   onTap: () async {
-                    final d = await showModalBottomSheet<int>(
+                    final d = await showModalBottomSheet<int>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
                       context: context,
                       builder: (c) => SafeArea(
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -212,7 +212,7 @@ class _BusinessScreenState extends State<BusinessScreen> {
                   title: 'Send it',
                   trailing: const {'always': 'Always', 'outside_hours': 'Outside working hours', 'offline': 'When I’m offline'}[s['away_mode']] ?? '',
                   onTap: () async {
-                    final m = await showModalBottomSheet<String>(
+                    final m = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
                       context: context,
                       builder: (c) => SafeArea(
                         child: Column(mainAxisSize: MainAxisSize.min, children: [

@@ -87,7 +87,7 @@ class _UpdateBannerState extends State<UpdateBanner> with WidgetsBindingObserver
 Future<void> showUpdateSheet(BuildContext context) {
   final up = AppUpdater.instance;
   final force = up.info?.force == true;
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isDismissible: !force,
     enableDrag: !force,

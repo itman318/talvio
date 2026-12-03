@@ -107,7 +107,7 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen> {
       title: Text(s.label, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(status, style: TextStyle(color: color, fontSize: 13)),
       onTap: () => pm.use(s),
-      trailing: PopupMenuButton<String>(
+      trailing: PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
         onSelected: (v) async {
           switch (v) {
             case 'share':
@@ -140,7 +140,7 @@ Future<void> editProxy(BuildContext context, {ProxyServer? existing}) async {
   final pass = TextEditingController(text: existing?.password ?? '');
   final name = TextEditingController(text: existing?.name ?? '');
   var type = existing?.type ?? 'socks5';
-  final result = await showModalBottomSheet<ProxyServer>(
+  final result = await showModalBottomSheet<ProxyServer>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -199,7 +199,7 @@ Future<void> editProxy(BuildContext context, {ProxyServer? existing}) async {
 /// Someone opened a proxy link: show the details and ask before connecting.
 Future<void> confirmAddProxy(BuildContext context, ProxyServer p) async {
   final pm = ProxyManager.instance;
-  final ok = await showModalBottomSheet<bool>(
+  final ok = await showModalBottomSheet<bool>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(

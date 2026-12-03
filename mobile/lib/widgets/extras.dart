@@ -159,7 +159,14 @@ class _MessageTextState extends State<MessageText> {
         final shown = _shown.contains(at);
         spans.add(TextSpan(
           text: m.group(5),
-          style: shown ? base : base.copyWith(color: Colors.transparent, backgroundColor: fg.withValues(alpha: 0.35)),
+          style: shown
+              ? base
+              : base.copyWith(
+                  color: Colors.transparent,
+                  background: Paint()
+                    ..color = fg.withValues(alpha: 0.22)
+                    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+                ),
           recognizer: shown ? null : _tap(() => setState(() => _shown.add(at))),
         ));
       }

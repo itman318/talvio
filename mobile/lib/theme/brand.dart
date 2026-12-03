@@ -49,14 +49,14 @@ class Brand {
 
   /// Avatar gradients (initials avatars get one of these by id) — muted, jewel-toned.
   static const avatarGradients = [
-    [Color(0xFFFF8A6E), Color(0xFFE2553A)],
-    [Color(0xFFEE6A9A), Color(0xFFC8366E)],
-    [Color(0xFF8E7CF0), Color(0xFF5B49D6)],
-    [Color(0xFF34CDB6), Color(0xFF0E9A86)],
-    [Color(0xFFF7C56B), Color(0xFFE29A2E)],
-    [Color(0xFF5DA9F0), Color(0xFF2F6FD0)],
-    [Color(0xFF6FCB8C), Color(0xFF2F9D5A)],
-    [Color(0xFF8A93B4), Color(0xFF4E5675)],
+    [Color(0xFFF59A82), Color(0xFFDA6A52)],
+    [Color(0xFFE884A8), Color(0xFFC4547E)],
+    [Color(0xFF9C8DF0), Color(0xFF6A59D8)],
+    [Color(0xFF55C4B2), Color(0xFF26968A)],
+    [Color(0xFFEFC37C), Color(0xFFD89C45)],
+    [Color(0xFF74AEEA), Color(0xFF4881CF)],
+    [Color(0xFF82C79A), Color(0xFF44A068)],
+    [Color(0xFF9AA2BE), Color(0xFF636B89)],
   ];
 
   static final _lightTheme = _theme(Brightness.light);
@@ -176,7 +176,7 @@ class Brand {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-          backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? (dark ? const Color(0xFF262B49) : ink) : Colors.transparent),
+          backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? (dark ? const Color(0xFF5A48C9) : primary) : Colors.transparent),
           foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : scheme.onSurface),
           side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
           shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: radius12)),
@@ -214,7 +214,7 @@ class Brand {
         shape: RoundedRectangleBorder(borderRadius: radius12),
         side: BorderSide.none,
         backgroundColor: scheme.surfaceContainerHighest,
-        selectedColor: dark ? const Color(0xFF2A3052) : ink,
+        selectedColor: dark ? const Color(0xFF5A48C9) : primary,
         labelStyle: TextStyle(fontFamily: font, fontWeight: FontWeight.w600, color: scheme.onSurface),
         secondaryLabelStyle: const TextStyle(fontFamily: font, fontWeight: FontWeight.w700, color: Colors.white),
         checkmarkColor: Colors.white,
@@ -393,10 +393,10 @@ class QuickSlideTransitionsBuilder extends PageTransitionsBuilder {
   const QuickSlideTransitionsBuilder();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 230);
+  Duration get transitionDuration => const Duration(milliseconds: 200);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 170);
 
   static final _in = Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero);
   static final _under = Tween<Offset>(begin: Offset.zero, end: const Offset(-0.22, 0));

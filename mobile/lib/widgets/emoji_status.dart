@@ -84,7 +84,7 @@ const _durations = <String, Duration?>{
 
 /// Pick (or remove) my emoji status.
 Future<void> showEmojiStatusPicker(BuildContext context) {
-  return showModalBottomSheet(
+  return showModalBottomSheet(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

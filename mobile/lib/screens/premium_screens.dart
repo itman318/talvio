@@ -339,7 +339,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: premiumColor, minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDDBB72), foregroundColor: const Color(0xFF2B2111), minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                     onPressed: _busy || _planId == null ? null : () => _pay('${method['id']}'),
                     icon: Icon(isCrypto ? Icons.account_balance_wallet_rounded : Icons.lock_rounded, size: 18),
                     label: Text(isCrypto ? 'Pay ${chosen!['usdt']} USDT from your wallet' : 'Pay with ${method['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -585,7 +585,7 @@ class PaymentHistoryScreen extends StatelessWidget {
 /// A Plus-only feature was tapped: explain it, and (while Plus isn't on sale) say it's coming soon.
 Future<void> showPlusFeature(BuildContext context, {required IconData icon, required String title, required String text}) {
   final available = context.read<AuthState>().plusAvailable;
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(

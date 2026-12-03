@@ -112,7 +112,7 @@ class _StoryAvatar extends StatelessWidget {
 }
 
 Future<void> addStory(BuildContext context) async {
-  final choice = await showModalBottomSheet<String>(
+  final choice = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     builder: (ctx) => SafeArea(
       child: Wrap(children: [
@@ -427,7 +427,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> with SingleTicker
     try {
       final list = await _store.highlightsOf(_store.myId!);
       if (!mounted) return;
-      final pick = await showModalBottomSheet<Object>(
+      final pick = await showModalBottomSheet<Object>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
         context: context,
         builder: (ctx) => SafeArea(
           child: ListView(shrinkWrap: true, children: [
@@ -473,7 +473,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> with SingleTicker
     try {
       final viewers = await _store.storyViewers(_story);
       if (!mounted) return;
-      await showModalBottomSheet<void>(
+      await showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
         context: context,
         builder: (ctx) => SafeArea(
           child: ListView(shrinkWrap: true, children: [
@@ -828,7 +828,7 @@ class _HighlightsRowState extends State<HighlightsRow> {
   }
 
   Future<void> _menu(StoryHighlight h) async {
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [

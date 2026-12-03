@@ -63,7 +63,7 @@ Future<bool> payWithWallet(BuildContext context, {required Map<String, dynamic> 
   if (nets.isEmpty) return false;
   final net = nets.length == 1
       ? nets.first
-      : await showModalBottomSheet<Map<String, dynamic>>(
+      : await showModalBottomSheet<Map<String, dynamic>>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
           context: context,
           builder: (ctx) => SafeArea(
             child: Column(mainAxisSize: MainAxisSize.min, children: [

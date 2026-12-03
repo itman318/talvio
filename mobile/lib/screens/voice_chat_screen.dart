@@ -53,7 +53,7 @@ class VoiceChatScreen extends StatelessWidget {
 
   Future<void> _manage(BuildContext context, VoiceChatManager vc, VcParticipant p) async {
     if (!vc.canManage || p.user.id == vc.me?.user.id) return;
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       backgroundColor: const Color(0xFF1A1D33),
       builder: (ctx) => SafeArea(
@@ -116,7 +116,7 @@ class VoiceChatScreen extends StatelessWidget {
         ]),
         actions: [
           if (vc.canManage)
-            PopupMenuButton<String>(
+            PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
               icon: const Icon(Icons.more_vert_rounded),
               onSelected: (v) async {
                 if (v == 'end' &&

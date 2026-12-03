@@ -204,7 +204,7 @@ Future<bool> sendGiftFlow(BuildContext context, int chatId, String peerName) asy
   }
   if (!context.mounted) return false;
   final note = TextEditingController();
-  final pick = await showModalBottomSheet<Map>(
+  final pick = await showModalBottomSheet<Map>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -297,7 +297,7 @@ Future<bool> sendGiftFlow(BuildContext context, int chatId, String peerName) asy
 Future<void> tipFlow(BuildContext context, Message m) async {
   final api = context.read<AppServices>().api;
   final custom = TextEditingController();
-  final amount = await showModalBottomSheet<int>(
+  final amount = await showModalBottomSheet<int>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

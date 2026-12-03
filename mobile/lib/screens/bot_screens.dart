@@ -277,7 +277,7 @@ class _BotEditScreenState extends State<BotEditScreen> {
   }
 
   Future<void> _photo() async {
-    final a = await showModalBottomSheet<String>(
+    final a = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

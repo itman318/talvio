@@ -278,7 +278,7 @@ Future<void> _openOrder(BuildContext context, Map<String, dynamic> o, bool selle
     }
   }
 
-  await showModalBottomSheet<void>(
+  await showModalBottomSheet<void>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

@@ -87,7 +87,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       showInfo(context, 'You need to be an admin of a group or channel first');
       return;
     }
-    final pick = await showModalBottomSheet<Chat>(
+    final pick = await showModalBottomSheet<Chat>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

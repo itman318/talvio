@@ -85,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _compose() async {
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
@@ -198,7 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _found = [];
             }),
           ),
-          PopupMenuButton<String>(
+          PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
             onSelected: (v) {
               final Widget page = switch (v) {
                 'archived' => const ArchivedChatsScreen(),
@@ -672,7 +672,7 @@ class ChatTile extends StatelessWidget {
 
 Future<void> showChatActions(BuildContext context, Chat chat) async {
   final store = context.read<ChatStore>();
-  final action = await showModalBottomSheet<String>(
+  final action = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     builder: (ctx) => SafeArea(
       child: Wrap(children: [

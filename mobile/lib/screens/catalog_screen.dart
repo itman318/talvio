@@ -214,7 +214,7 @@ class _Tile extends StatelessWidget {
 
 /// A product for a customer: big photo, price, description, "Order in chat" and "Buy with coins".
 Future<bool?> showProductSheet(BuildContext context, CatalogItem item, String seller) {
-  return showModalBottomSheet<bool>(
+  return showModalBottomSheet<bool>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
