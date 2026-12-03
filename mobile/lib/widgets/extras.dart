@@ -42,9 +42,12 @@ final _mentionRe = RegExp(r'(@[A-Za-z][A-Za-z0-9_]{3,31}|@all\b)|(https?://\S+)|
 
 /// Message text: formatting, highlighted @mentions / #tags, tappable links, Tali emoji, spoilers.
 class MessageText extends StatefulWidget {
-  const MessageText(this.text, {super.key, this.style, this.onCommand, this.trailing});
+  const MessageText(this.text, {super.key, this.style, this.onCommand, this.trailing, this.preview = false});
   final String text;
   final TextStyle? style;
+
+  /// Review renders the post's formatting and reveals spoilers without opening links.
+  final bool preview;
 
   /// Added after the last word (the bubble keeps room there for the time and ticks).
   final InlineSpan? trailing;
@@ -75,6 +78,7 @@ class _MessageTextState extends State<MessageText> {
   }
 
   List<InlineSpan> _linked(String text, TextStyle style, Color accent) {
+    if (widget.preview) return taliSpans(text, style);
     final spans = <InlineSpan>[];
     var last = 0;
     for (final m in _mentionRe.allMatches(text)) {
@@ -156,7 +160,7 @@ class _MessageTextState extends State<MessageText> {
         ));
       } else {
         final at = m.start;
-        final shown = _shown.contains(at);
+        final shown = widget.preview || _shown.contains(at);
         spans.add(TextSpan(
           text: m.group(5),
           style: shown

@@ -1519,8 +1519,21 @@ class ChatStore extends ChangeNotifier {
       await api.get('/channels/directory', query: {if (category != null) 'category': category, if (q.isNotEmpty) 'q': q}) as Map);
 
   Future<Map<String, dynamic>> postQueue(int chatId) async => Map<String, dynamic>.from(await api.get('/chats/$chatId/queue') as Map);
-  Future<void> publishQueued(int chatId, int id) async {
-    await api.post('/chats/$chatId/queue/$id/publish');
+  Future<Map<String, dynamic>> previewQueued(int chatId, int id) async =>
+      Map<String, dynamic>.from(await api.get('/chats/$chatId/queue/$id') as Map);
+
+  Future<void> reviewQueued(int chatId, int id, int revision, String status, String reason) async {
+    await api.post('/chats/$chatId/queue/$id/review', {'revision': revision, 'status': status, 'reason': reason});
+    await refreshChat(chatId);
+  }
+
+  Future<void> reviseQueued(int chatId, int id, int revision, String? text) async {
+    await api.patch('/chats/$chatId/queue/$id', {'revision': revision, if (text != null) 'text': text});
+    await refreshChat(chatId);
+  }
+
+  Future<void> publishQueued(int chatId, int id, {int? revision}) async {
+    await api.post('/chats/$chatId/queue/$id/publish', {if (revision != null) 'revision': revision});
     await refreshChat(chatId);
   }
 
@@ -1712,7 +1725,17 @@ class ChatStore extends ChangeNotifier {
     return data.map((j) => Map<String, dynamic>.from(j as Map)).toList();
   }
 
-  Future<void> cancelScheduled(int id) async => api.delete('/scheduled/$id');
+  Future<void> updateScheduled(int chatId, int id, int revision, {String? text, DateTime? at, bool retry = false}) async {
+    await api.patch('/chats/$chatId/scheduled/$id', {
+      'revision': revision,
+      if (text != null) 'text': text,
+      if (at != null) 'schedule_at': at.toUtc().toIso8601String(),
+      if (retry) 'retry': true,
+    });
+  }
+
+  Future<void> cancelScheduled(int id, {int? chatId}) async =>
+      api.delete(chatId == null ? '/scheduled/$id' : '/chats/$chatId/scheduled/$id');
 
   // ------------------------------------------------------------------ folders
   Future<void> loadFolders() async {

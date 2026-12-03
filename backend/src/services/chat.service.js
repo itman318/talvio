@@ -18,16 +18,15 @@ const MAX_PINNED = 5;
 const isMulti = (chat) => MULTI_TYPES.includes(chat.type);
 
 // ------------------------------------------------------------------ helpers
-async function requireMember(chatIdRaw, userId) {
+async function requireMember(chatIdRaw, userId, client = null) {
   const chatId = v.id(chatIdRaw, 'chat_id');
-  const row = await db.one(
-    `SELECT c.*, cm.role AS my_role, cm.cleared_before_id, cm.last_read_message_id,
+  const sql = `SELECT c.*, cm.role AS my_role, cm.cleared_before_id, cm.last_read_message_id,
             cm.admin_rights AS my_rights, cm.restricted_until AS my_restricted_until, cm.joined_at AS my_joined_at,
             cm.captcha_until AS my_captcha_until
      FROM chats c JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = $2
-     WHERE c.id = $1`,
-    [chatId, userId],
-  );
+     WHERE c.id = $1`;
+  const args = [chatId, userId];
+  const row = client ? (await client.query(`${sql} FOR UPDATE OF c, cm`, args)).rows[0] : await db.one(sql, args);
   if (!row) throw notFound('chat_not_found', 'Chat not found');
   return row;
 }
@@ -115,7 +114,10 @@ SELECT c.id, c.type, c.title, c.description, c.avatar_media_id, c.invite_code, c
        c.anti_forward, c.anti_mentions, c.raid_shield, c.guard_penalty, c.hidden_members,
        (SELECT l.title FROM chats l WHERE l.id = c.linked_chat_id) AS linked_title,
        (SELECT ch.id FROM chats ch WHERE ch.linked_chat_id = c.id LIMIT 1) AS linked_channel_id,
-       CASE WHEN c.type = 'channel' AND cm.role IN ('owner', 'admin') THEN (SELECT count(*) FROM post_queue q WHERE q.chat_id = c.id) ELSE 0 END AS queue_count,
+       CASE WHEN c.type = 'channel' AND cm.role IN ('owner', 'admin') THEN (SELECT count(*) FROM post_queue q WHERE q.chat_id = c.id AND
+         (q.author_id = cm.user_id OR (q.status = 'pending' AND
+           (cm.role = 'owner' OR cm.admin_rights->'post_messages' IS DISTINCT FROM 'false'::jsonb))))
+         ELSE 0 END AS queue_count,
        cm.role AS my_role, cm.last_read_message_id, cm.muted_until, cm.is_pinned, cm.is_archived, cm.marked_unread, cm.is_request, cm.is_locked,
        (SELECT count(*) FROM message_mentions mm JOIN messages mmsg ON mmsg.id = mm.message_id
           WHERE mm.user_id = $1 AND mm.chat_id = c.id AND mmsg.deleted_at IS NULL

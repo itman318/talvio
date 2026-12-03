@@ -287,6 +287,16 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
   message_id   BIGINT,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE scheduled_messages ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE scheduled_messages ADD COLUMN IF NOT EXISTS retry_after TIMESTAMPTZ;
+-- Older workers claimed rows as sent before inserting the message. Reconcile any
+-- interrupted claims against the old delivery key. Ambiguous rows require review.
+UPDATE scheduled_messages s SET message_id = m.id
+FROM messages m WHERE s.status = 'sent' AND s.message_id IS NULL
+  AND m.chat_id = s.chat_id AND m.sender_id = s.sender_id AND m.client_id = 'sched-' || s.id;
+UPDATE scheduled_messages SET status = 'failed',
+  error = 'Delivery was interrupted before confirmation. Check the chat before retrying.'
+WHERE status = 'sent' AND message_id IS NULL;
 CREATE INDEX IF NOT EXISTS scheduled_due_idx ON scheduled_messages (send_at) WHERE status = 'pending';
 
 -- chat folders
@@ -860,6 +870,15 @@ CREATE TABLE IF NOT EXISTS post_queue (
   body       JSONB       NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE post_queue ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending'
+  CHECK (status IN ('pending', 'returned', 'declined'));
+ALTER TABLE post_queue ADD COLUMN IF NOT EXISTS review_reason TEXT;
+ALTER TABLE post_queue ADD COLUMN IF NOT EXISTS reviewed_by BIGINT REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE post_queue ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+ALTER TABLE post_queue ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE post_queue ADD COLUMN IF NOT EXISTS preview JSONB;
+ALTER TABLE post_queue ADD COLUMN IF NOT EXISTS reply_markup JSONB;
+ALTER TABLE post_queue ADD COLUMN IF NOT EXISTS any_media BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS post_queue_chat_idx ON post_queue (chat_id, id);
 
 -- ---------------------------------------------------------------- call links, birthdays, highlights, privacy exceptions, read receipts

@@ -823,16 +823,8 @@ class _ChatScreenState extends State<ChatScreen> {
     final draft = _text.text;
     final text = draft.trim();
     if (text.isEmpty) return;
-    final now = DateTime.now();
-    final day = await showDatePicker(context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: now);
-    if (day == null || !mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(now.add(const Duration(minutes: 10))));
-    if (time == null || !mounted) return;
-    final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
-    if (!at.isAfter(DateTime.now().add(const Duration(seconds: 30)))) {
-      showInfo(context, 'Pick a time in the future');
-      return;
-    }
+    final at = await pickScheduleTime(context);
+    if (at == null || !mounted) return;
     try {
       await _store.scheduleText(chatId, text, at);
       if (!mounted) return;
@@ -1888,7 +1880,7 @@ class _ChatScreenState extends State<ChatScreen> {
           );
           break;
         case 'scheduled':
-          await Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledScreen(chatId: chatId)));
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledScreen(chatId: chatId, channel: chat.isChannel)));
           break;
         case 'stats':
           await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatStatsScreen(chat: chat)));

@@ -156,9 +156,68 @@ class _CreatePollScreenState extends State<CreatePollScreen> {
 }
 
 // ------------------------------------------------------------------ scheduled messages
+Future<DateTime?> pickScheduleTime(BuildContext context, {DateTime? initial}) async {
+  final now = DateTime.now();
+  final suggested = initial != null && initial.isAfter(now)
+      ? initial
+      : now.add(const Duration(minutes: 10));
+  final day = await showDatePicker(
+    context: context,
+    firstDate: now,
+    lastDate: now.add(const Duration(days: 365)),
+    initialDate: suggested,
+  );
+  if (day == null || !context.mounted) return null;
+  final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(suggested));
+  if (time == null || !context.mounted) return null;
+  final result = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+  if (!result.isAfter(DateTime.now().add(const Duration(seconds: 30)))) {
+    showInfo(context, 'Pick a time in the future');
+    return null;
+  }
+  return result;
+}
+
+Future<String?> editPostText(BuildContext context, {
+  required String title, required String text, required String action,
+  int maxLength = 4096, bool requiredText = false,
+}) async {
+  var value = text;
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(
+        title: Text(title),
+        content: TextFormField(
+          initialValue: text,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 6,
+          maxLength: maxLength,
+          onChanged: (v) => update(() => value = v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: requiredText && value.trim().isEmpty ? null : () => Navigator.pop(ctx, value.trim()),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+int postTextLimit(Object? type) => switch (type) {
+  'poll' => 300,
+  'text' => 4096,
+  _ => 1024,
+};
+
 class ScheduledScreen extends StatefulWidget {
-  const ScheduledScreen({super.key, required this.chatId});
+  const ScheduledScreen({super.key, required this.chatId, this.channel = false});
   final int chatId;
+  final bool channel;
 
   @override
   State<ScheduledScreen> createState() => _ScheduledScreenState();
@@ -166,6 +225,8 @@ class ScheduledScreen extends StatefulWidget {
 
 class _ScheduledScreenState extends State<ScheduledScreen> {
   List<Map<String, dynamic>>? _items;
+  bool _loadFailed = false;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -175,10 +236,50 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await context.read<ChatStore>().listScheduled(widget.chatId);
-      if (mounted) setState(() => _items = r);
+      final rows = await context.read<ChatStore>().listScheduled(widget.chatId);
+      if (mounted) setState(() { _items = rows; _loadFailed = false; });
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      setState(() => _loadFailed = true);
+      showError(context, e);
+    }
+  }
+
+  Future<void> _act(String action, Map<String, dynamic> row) async {
+    if (_busy) return;
+    final id = (row['id'] as num).toInt();
+    final revision = (row['revision'] as num?)?.toInt();
+    final store = context.read<ChatStore>();
+    setState(() => _busy = true);
+    try {
+      if (action == 'cancel') {
+        if (!await confirm(context, 'Cancel schedule?', 'This message will be removed from the schedule.', ok: 'Cancel schedule', danger: true)) return;
+        await store.cancelScheduled(id, chatId: revision == null ? null : widget.chatId);
+      } else if (revision != null) {
+        String? text;
+        DateTime? at;
+        if (action == 'edit') {
+          final type = row['type'];
+          text = await editPostText(context, title: 'Edit scheduled message', text: '${row['text'] ?? ''}',
+            action: 'Save', maxLength: postTextLimit(type), requiredText: type == 'text' || type == 'poll');
+          if (text == null) return;
+        } else if (action == 'reschedule' || action == 'retry_at') {
+          at = await pickScheduleTime(context, initial: DateTime.tryParse('${row['send_at']}')?.toLocal());
+          if (at == null) return;
+        } else if (!await confirm(context, 'Retry delivery?', 'The message will be queued to send now.', ok: 'Retry')) {
+          return;
+        }
+        if (!mounted) return;
+        await store.updateScheduled(widget.chatId, id, revision, text: text, at: at, retry: action == 'retry' || action == 'retry_at');
+      }
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) {
+        showError(context, e);
+        await _load();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -186,38 +287,60 @@ class _ScheduledScreenState extends State<ScheduledScreen> {
   Widget build(BuildContext context) {
     final items = _items;
     return Scaffold(
-      appBar: AppBar(title: const Text('Scheduled messages')),
+      appBar: AppBar(
+        title: Text(widget.channel ? 'Scheduled posts' : 'Scheduled messages'),
+        actions: [IconButton(tooltip: 'Refresh schedule', onPressed: _busy ? null : _load, icon: const Icon(Icons.refresh))],
+      ),
       body: items == null
-          ? const Center(child: CircularProgressIndicator())
-          : items.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Nothing scheduled.\nType a message and hold the send button to schedule it.', textAlign: TextAlign.center),
-                  ),
-                )
-              : ListView(
-                  children: items.map((m) {
-                    final at = DateTime.parse(m['send_at'] as String).toLocal();
-                    final failed = m['status'] == 'failed';
-                    return ListTile(
-                      leading: Icon(failed ? Icons.error_outline : Icons.schedule, color: failed ? Colors.red : null),
-                      title: Text('${m['text']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(failed ? 'Failed: ${m['error'] ?? ''}' : 'Sends ${chatListTime(at)} at ${messageTime(at)}'),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          try {
-                            await context.read<ChatStore>().cancelScheduled((m['id'] as num).toInt());
-                            await _load();
-                          } catch (e) {
-                            if (context.mounted) showError(context, e);
-                          }
-                        },
-                      ),
-                    );
-                  }).toList(),
-                ),
+          ? Center(child: _loadFailed
+              ? TextButton(onPressed: _load, child: const Text('Retry loading schedule'))
+              : const CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  if (items.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('Nothing scheduled.\nType a message and hold the send button to schedule it.', textAlign: TextAlign.center),
+                    ),
+                  for (final row in items) _row(row),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _row(Map<String, dynamic> row) {
+    final at = DateTime.parse(row['send_at'] as String).toLocal();
+    final failed = row['status'] == 'failed';
+    final author = row['author'] is Map ? AppUser.fromJson(Map<String, dynamic>.from(row['author'] as Map)).name : null;
+    final text = '${row['text'] ?? ''}';
+    return ListTile(
+      leading: Icon(failed ? Icons.error_outline : Icons.schedule, color: failed ? Brand.rose : null),
+      title: Text(text.isEmpty ? '${row['type'] ?? 'Message'} attachment' : text, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text([
+        if (author != null) author,
+        if (failed) 'Failed: ${row['error'] ?? 'Delivery failed'}'
+        else if (row['error'] != null) '${row['error']}'
+        else if (at.isBefore(DateTime.now())) 'Waiting to send'
+        else 'Sends ${chatListTime(at)} at ${messageTime(at)}',
+      ].join('\n')),
+      trailing: row['can_manage'] == false ? null : PopupMenuButton<String>(
+        enabled: !_busy,
+        tooltip: 'Scheduled message actions',
+        onSelected: (action) => _act(action, row),
+        itemBuilder: (_) => [
+          if (row['can_edit_text'] == true) const PopupMenuItem(value: 'edit', child: Text('Edit text')),
+          if (row['revision'] != null && !failed) const PopupMenuItem(value: 'reschedule', child: Text('Reschedule')),
+          if (failed && row['revision'] != null) ...[
+            const PopupMenuItem(value: 'retry', child: Text('Retry now')),
+            const PopupMenuItem(value: 'retry_at', child: Text('Retry at another time')),
+          ],
+          const PopupMenuItem(value: 'cancel', child: Text('Cancel schedule')),
+        ],
+      ),
     );
   }
 }

@@ -246,7 +246,18 @@ router.post('/chats/:id/boost', h(async (req, res) => res.json(await boosts.boos
 router.get('/channels/directory', h(async (req, res) => res.json(await chatService.directory(req.userId, req.query))));
 router.get('/messages/:id/info', h(async (req, res) => res.json(await messageService.messageInfo(req.userId, req.params.id))));
 router.get('/chats/:id/queue', h(async (req, res) => res.json(await messageService.listQueue(req.userId, req.params.id))));
-router.post('/chats/:id/queue/:qid/publish', h(async (req, res) => res.json(await messageService.publishQueued(req.userId, req.params.id, req.params.qid))));
+router.post('/chats/:id/queue/:qid/publish', h(async (req, res) => res.json(await messageService.publishQueued(req.userId, req.params.id, req.params.qid, req.body))));
+router.get('/chats/:id/queue/:qid', h(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(await messageService.previewQueued(req.userId, req.params.id, req.params.qid));
+}));
+router.get('/chats/:id/queue/:qid/media', h(async (req, res) => {
+  const media = await messageService.queuedMedia(req.userId, req.params.id, req.params.qid, req.query.revision);
+  const preview = req.query.v === 'p' ? await mediaService.previewPath(media, 'p') : null;
+  sendMedia(res, media, false, preview, true);
+}));
+router.post('/chats/:id/queue/:qid/review', h(async (req, res) => res.json(await messageService.reviewQueued(req.userId, req.params.id, req.params.qid, req.body))));
+router.patch('/chats/:id/queue/:qid', h(async (req, res) => res.json(await messageService.reviseQueued(req.userId, req.params.id, req.params.qid, req.body))));
 router.delete('/chats/:id/queue/:qid', h(async (req, res) => res.json(await messageService.deleteQueued(req.userId, req.params.id, req.params.qid))));
 router.post('/chats/:id/leave', h(async (req, res) => res.json(await chatService.leaveChat(req.userId, req.params.id))));
 router.put('/chats/:id/members/:userId/tag', h(async (req, res) => res.json(await chatService.setMemberTag(req.userId, req.params.id, req.params.userId, req.body.tag))));
@@ -366,6 +377,8 @@ router.put('/chats/:id/username', h(async (req, res) => res.json(await chatServi
 router.get('/chats/:id/stats', h(async (req, res) => res.json(await chatService.chatStats(req.userId, req.params.id))));
 router.post('/chats/:id/views', h(async (req, res) => res.json(await messageService.recordViews(req.userId, req.params.id, req.body.message_ids))));
 router.get('/chats/:id/scheduled', h(async (req, res) => res.json(await messageService.listScheduled(req.userId, req.params.id))));
+router.patch('/chats/:id/scheduled/:sid', h(async (req, res) => res.json(await messageService.updateScheduled(req.userId, req.params.id, req.params.sid, req.body))));
+router.delete('/chats/:id/scheduled/:sid', h(async (req, res) => res.json(await messageService.cancelScheduled(req.userId, req.params.sid, req.params.id))));
 router.delete('/scheduled/:id', h(async (req, res) => res.json(await messageService.cancelScheduled(req.userId, req.params.id))));
 
 // --- messages

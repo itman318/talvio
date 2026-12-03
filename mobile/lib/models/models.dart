@@ -764,6 +764,7 @@ class Chat {
     if (isOwner) return true;
     if (!isAdmin) return false;
     final r = extra['my_rights'];
+    if (right == 'add_admins') return r is Map && r[right] == true;
     return r is! Map || r[right] != false;
   }
 

@@ -1,3 +1,10 @@
+import 'dart:async';
+
+import 'package:just_audio/just_audio.dart';
+import 'package:video_player/video_player.dart';
+
+import '../core/services.dart';
+import 'channel_screens.dart' show editPostText, postTextLimit;
 import '../core/api_client.dart';
 import '../widgets/coin_cards.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +17,9 @@ import '../state/chat_store.dart';
 import '../theme/brand.dart';
 import '../utils/format.dart';
 import '../widgets/avatar.dart';
+import '../widgets/extras.dart' show MessageText;
+import '../widgets/mascot.dart';
+import '../widgets/pebo_stickers.dart';
 import '../widgets/premium.dart';
 import 'chat_screen.dart';
 
@@ -204,6 +214,8 @@ class _RecentActionsScreenState extends State<RecentActionsScreen> {
         return (Icons.tune_rounded, Brand.violet, '$who changed settings${f.isEmpty ? '' : ': $f'}');
       case 'post_approved':
         return (Icons.check_circle_rounded, Brand.green, '$who published a post by $target');
+      case 'post_returned':
+        return (Icons.edit_note_rounded, Brand.amber, '$who returned a post by $target for changes');
       case 'post_declined':
         return (Icons.cancel_rounded, Colors.red, '$who declined a post by $target');
       case 'member_unbanned':
@@ -266,8 +278,19 @@ class PostQueueScreen extends StatefulWidget {
   State<PostQueueScreen> createState() => _PostQueueScreenState();
 }
 
+String _draftStatus(Object? status) => switch (status) {
+  'returned' => 'Changes requested',
+  'declined' => 'Declined',
+  _ => 'Awaiting approval',
+};
+
+String? _draftAuthor(Map<String, dynamic> draft) => draft['author'] is Map
+    ? AppUser.fromJson(Map<String, dynamic>.from(draft['author'] as Map)).name
+    : null;
+
 class _PostQueueScreenState extends State<PostQueueScreen> {
-  Map<String, dynamic>? _data;
+  List<Map<String, dynamic>>? _posts;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -277,83 +300,367 @@ class _PostQueueScreenState extends State<PostQueueScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await context.read<ChatStore>().postQueue(widget.chat.id);
-      if (mounted) setState(() => _data = r);
+      final data = await context.read<ChatStore>().postQueue(widget.chat.id);
+      final posts = (data['posts'] as List).map((p) => Map<String, dynamic>.from(p as Map)).toList();
+      if (mounted) setState(() { _posts = posts; _loadFailed = false; });
     } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
-
-  Future<void> _act(Future<void> Function() f, String done) async {
-    try {
-      await f();
-      if (mounted) showInfo(context, done);
-      await _load();
-    } catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      setState(() => _loadFailed = true);
+      showError(context, e);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final d = _data;
-    final store = context.read<ChatStore>();
-    final posts = ((d?['posts'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    final canPublish = d?['can_publish'] == true;
-    final fmt = DateFormat('d MMM, HH:mm');
+    final posts = _posts;
+    final date = DateFormat('d MMM, HH:mm');
     return Scaffold(
-      appBar: AppBar(title: const Text('Drafts & approvals')),
-      body: d == null
-          ? const Center(child: CircularProgressIndicator())
-          : posts.isEmpty
-              ? const EmptyState(tali: 'cool', title: 'All clear', subtitle: 'Posts saved as drafts, or written by admins who need approval, wait here.')
-              : ListView(padding: const EdgeInsets.all(12), children: [
+      appBar: AppBar(
+        title: const Text('Drafts & approvals'),
+        actions: [IconButton(tooltip: 'Refresh drafts', onPressed: _load, icon: const Icon(Icons.refresh))],
+      ),
+      body: posts == null
+          ? Center(child: _loadFailed
+              ? TextButton(onPressed: _load, child: const Text('Retry loading drafts'))
+              : const CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  if (posts.isEmpty)
+                    const EmptyState(tali: 'cool', title: 'All clear', subtitle: 'Channel drafts and posts awaiting approval appear here.'),
                   for (final p in posts)
                     Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Row(children: [
-                            if (p['author'] is Map)
-                              Builder(builder: (_) {
-                                final u = AppUser.fromJson(Map<String, dynamic>.from(p['author'] as Map));
-                                return Avatar(id: u.id, name: u.name, url: u.avatarAbsolute, size: 30);
-                              }),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                p['author'] is Map ? AppUser.fromJson(Map<String, dynamic>.from(p['author'] as Map)).name : 'Admin',
-                                style: const TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            Text(fmt.format(DateTime.parse('${p['created_at']}').toLocal()), style: const TextStyle(fontSize: 12, color: Brand.muted)),
-                          ]),
-                          const SizedBox(height: 10),
-                          if (p['has_media'] == true)
-                            const Padding(padding: EdgeInsets.only(bottom: 6), child: Row(children: [Icon(Icons.attachment_rounded, size: 16), SizedBox(width: 4), Text('With a photo / file')])),
-                          Text('${p['text']}'.isEmpty ? '(no text)' : '${p['text']}', maxLines: 8, overflow: TextOverflow.ellipsis),
-                          const SizedBox(height: 10),
-                          Row(children: [
-                            if (canPublish || p['mine'] == true)
-                              TextButton.icon(
-                                onPressed: () => _act(() => store.deleteQueued(widget.chat.id, (p['id'] as num).toInt()), 'Deleted'),
-                                icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
-                                label: Text(p['mine'] == true ? 'Delete' : 'Decline', style: const TextStyle(color: Colors.red)),
-                              ),
-                            const Spacer(),
-                            if (canPublish)
-                              FilledButton.icon(
-                                onPressed: () => _act(() => store.publishQueued(widget.chat.id, (p['id'] as num).toInt()), 'Published'),
-                                icon: const Icon(Icons.send_rounded, size: 18),
-                                label: const Text('Publish'),
-                              ),
-                          ]),
-                        ]),
+                      child: ListTile(
+                        leading: Icon(p['has_media'] == true ? Icons.attachment_rounded : Icons.article_outlined),
+                        title: Text('${p['text']}'.isEmpty ? 'Post with no caption' : '${p['text']}',
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                        subtitle: Text([
+                          if (_draftAuthor(p) case final String author) author,
+                          _draftStatus(p['status']),
+                          date.format(DateTime.parse('${p['created_at']}').toLocal()),
+                        ].join(' · ')),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () async {
+                          await Navigator.push<void>(context, MaterialPageRoute(builder: (_) =>
+                            _QueuedPostScreen(chatId: widget.chat.id, id: (p['id'] as num).toInt())));
+                          if (mounted) await _load();
+                        },
                       ),
                     ),
-                ]),
+                ],
+              ),
+            ),
     );
+  }
+}
+
+class _QueuedPostScreen extends StatefulWidget {
+  const _QueuedPostScreen({required this.chatId, required this.id});
+  final int chatId;
+  final int id;
+
+  @override
+  State<_QueuedPostScreen> createState() => _QueuedPostScreenState();
+}
+
+class _QueuedPostScreenState extends State<_QueuedPostScreen> {
+  Map<String, dynamic>? _post;
+  bool _loadFailed = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final post = await context.read<ChatStore>().previewQueued(widget.chatId, widget.id);
+      if (mounted) setState(() { _post = post; _loadFailed = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _post = null; _loadFailed = true; });
+      showError(context, e);
+    }
+  }
+
+  Future<void> _act(String action, Map<String, dynamic> p) async {
+    if (_busy) return;
+    final store = context.read<ChatStore>();
+    final chatId = widget.chatId;
+    final id = widget.id;
+    final revision = (p['revision'] as num).toInt();
+    setState(() => _busy = true);
+    try {
+      if (action == 'publish') {
+        if (!await confirm(context, 'Publish this post?', 'Subscribers will be able to see it.', ok: 'Publish') || !mounted) return;
+        await store.publishQueued(chatId, id, revision: revision);
+      } else if (action == 'delete') {
+        if (!await confirm(context, 'Delete this draft?', 'The draft will be removed.', ok: 'Delete', danger: true) || !mounted) return;
+        await store.deleteQueued(chatId, id);
+      } else if (action == 'resubmit') {
+        final type = p['type'];
+        String? text;
+        final editable = ['text', 'poll', 'image', 'video', 'file', 'voice', 'gif'].contains(type);
+        if (editable) {
+          text = await editPostText(context, title: 'Revise draft', text: '${p['text'] ?? ''}',
+            action: 'Resubmit', maxLength: postTextLimit(type), requiredText: type == 'text' || type == 'poll');
+          if (text == null) return;
+        } else if (!await confirm(context, 'Resubmit this draft?', 'It will go back to the approval queue.', ok: 'Resubmit')) {
+          return;
+        }
+        if (!mounted) return;
+        await store.reviseQueued(chatId, id, revision, text);
+      } else {
+        final returned = action == 'returned';
+        final reason = await editPostText(context, title: returned ? 'Return for changes' : 'Decline post',
+          text: '', action: returned ? 'Return' : 'Decline', maxLength: 500, requiredText: true);
+        if (reason == null || !mounted) return;
+        await store.reviewQueued(chatId, id, revision, action, reason);
+      }
+      if (!mounted) return;
+      showInfo(context, switch (action) {
+        'publish' => 'Published',
+        'delete' => 'Draft deleted',
+        'resubmit' => 'Resubmitted for approval',
+        'returned' => 'Returned for changes',
+        _ => 'Declined',
+      });
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        showError(context, e);
+        await _load();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _post;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Post preview')),
+      body: p == null
+          ? Center(child: _loadFailed
+              ? TextButton(onPressed: _load, child: const Text('Retry loading preview'))
+              : const CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text([if (_draftAuthor(p) case final String author) author, _draftStatus(p['status']), if (p['silent'] == true) 'Silent post'].join(' · ')),
+                if (p['review_reason'] case final String reason) ...[
+                  const SizedBox(height: 8),
+                  SelectableText('Reviewer’s reason: $reason'),
+                ],
+                const SizedBox(height: 16),
+                if (p['media'] case final Map media)
+                  _DraftAttachment(key: ValueKey(media['url']), media: Map<String, dynamic>.from(media)),
+                if ('${p['text'] ?? ''}'.isNotEmpty)
+                  SelectionArea(child: MessageText('${p['text']}', preview: true)),
+                if (p['poll'] case final Map poll) ...[
+                  for (final option in (poll['options'] as List? ?? const []))
+                    Padding(padding: const EdgeInsets.only(top: 6), child: Text('• $option')),
+                  if (poll['quiz'] == true && poll['correct_option'] is int)
+                    Text('Correct answer: option ${(poll['correct_option'] as int) + 1}'),
+                  if ('${poll['explanation'] ?? ''}'.isNotEmpty) SelectableText('${poll['explanation']}'),
+                  Text([if (poll['quiz'] == true) 'Quiz', if (poll['anonymous'] == true) 'Anonymous',
+                    if (poll['multiple'] == true) 'Multiple answers', if (poll['close_in_sec'] != null) 'Closes after ${poll['close_in_sec']} s'].join(' · ')),
+                ],
+                if (p['meta'] case final Map meta) ..._draftDetails(meta),
+                if (p['reply_to_id'] != null) Text('Reply to message #${p['reply_to_id']}'),
+                for (final row in (p['buttons'] as List? ?? const []))
+                  Wrap(spacing: 8, children: [
+                    for (final button in row as List)
+                      Chip(label: Text('${button['text'] ?? 'Button'}')),
+                  ]),
+                for (final row in (p['buttons'] as List? ?? const []))
+                  for (final button in row as List)
+                    if (button['url'] != null || button['copy_text'] != null || button['action'] != null)
+                      SelectableText('${button['text']}: ${button['url'] ?? button['copy_text'] ?? button['action']}'),
+                const SizedBox(height: 20),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  if (p['status'] == 'pending' && p['can_publish'] == true) ...[
+                    FilledButton.icon(onPressed: _busy ? null : () => _act('publish', p),
+                      icon: const Icon(Icons.send_rounded), label: const Text('Publish')),
+                    OutlinedButton(onPressed: _busy ? null : () => _act('returned', p),
+                      child: const Text('Return for changes')),
+                    TextButton(onPressed: _busy ? null : () => _act('declined', p), child: const Text('Decline')),
+                  ],
+                  if (p['mine'] == true) ...[
+                    if (p['status'] != 'pending')
+                      FilledButton(onPressed: _busy ? null : () => _act('resubmit', p), child: const Text('Revise & resubmit')),
+                    TextButton(onPressed: _busy ? null : () => _act('delete', p), child: const Text('Delete draft')),
+                  ],
+                ]),
+              ],
+            ),
+    );
+  }
+}
+
+List<Widget> _draftDetails(Map meta) => [
+  if (meta['location'] case final Map place)
+    SelectableText('Location: ${place['title'] ?? ''} (${place['lat']}, ${place['lng']})'),
+  if (meta['contact'] case final Map contact)
+    SelectableText([contact['name'], contact['phone'], contact['email']].whereType<String>().join('\n')),
+  if (meta['gif'] case final Map gif)
+    _DraftGif(url: '${gif['url'] ?? ''}'),
+  if (meta['sticker'] case final Map sticker)
+    if (taviPoseByName(sticker['tavi'] as String?) case final TaviPose pose)
+      TaviMascot(pose: pose, animate: false)
+    else if (peboPoseByName('${sticker['anim'] ?? ''}') case final PeboPose pose)
+      PeboSticker(pose: pose, animate: false)
+    else
+      Text('${sticker['emoji'] ?? ''} ${sticker['pack_title'] ?? 'Sticker'}'),
+  if (meta['crypto'] case final Map card)
+    SelectableText('Wallet card: ${card['amount']} ${card['symbol']} · ${card['network']}\n${card['to']}'),
+];
+
+class _DraftGif extends StatefulWidget {
+  const _DraftGif({required this.url});
+  final String url;
+
+  @override
+  State<_DraftGif> createState() => _DraftGifState();
+}
+
+class _DraftGifState extends State<_DraftGif> {
+  bool _load = false;
+
+  @override
+  Widget build(BuildContext context) {
+    // GIFs are external content. Only fetch from the app's supported provider
+    // when the reviewer asks, with no Hushavia credentials.
+    final safe = RegExp(r'^https://(media[0-9]*\.tenor\.com|c\.tenor\.com)/').hasMatch(widget.url);
+    if (!safe) return const Text('GIF preview unavailable');
+    if (!_load) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton(onPressed: () => setState(() => _load = true), child: const Text('Load GIF preview')),
+      );
+    }
+    return Image.network(
+      widget.url, height: 200, fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) => const Text('GIF preview unavailable'),
+    );
+  }
+}
+
+class _DraftAttachment extends StatefulWidget {
+  const _DraftAttachment({super.key, required this.media});
+  final Map<String, dynamic> media;
+
+  @override
+  State<_DraftAttachment> createState() => _DraftAttachmentState();
+}
+
+class _DraftAttachmentState extends State<_DraftAttachment> {
+  ImageProvider? _image;
+  VideoPlayerController? _video;
+  AudioPlayer? _audio;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _image?.evict();
+    _video?.dispose();
+    _audio?.dispose();
+    super.dispose();
+  }
+
+  Uri? get _uri {
+    final path = '${widget.media['url']}';
+    if (!RegExp(r'^/api/chats/[0-9]+/queue/[0-9]+/media\?revision=[0-9]+$').hasMatch(path)) return null;
+    return Uri.parse(AppConfig.absolute(path));
+  }
+
+  Future<void> _play(Uri uri, bool video) async {
+    if (_busy) return;
+    final headers = context.read<AppServices>().api.authHeaders;
+    setState(() => _busy = true);
+    try {
+      if (video) {
+        final controller = _video ??= VideoPlayerController.networkUrl(uri, httpHeaders: headers);
+        if (!controller.value.isInitialized) await controller.initialize().timeout(const Duration(seconds: 20));
+        if (!mounted) return;
+        if (controller.value.isPlaying) {
+          await controller.pause();
+        } else {
+          if (controller.value.isCompleted) await controller.seekTo(Duration.zero);
+          await controller.play();
+        }
+      } else {
+        final player = _audio ??= AudioPlayer();
+        if (player.audioSource == null) await player.setUrl(uri.toString(), headers: headers).timeout(const Duration(seconds: 20));
+        if (!mounted) return;
+        if (player.playing && player.processingState != ProcessingState.completed) {
+          await player.pause();
+        } else {
+          if (player.processingState == ProcessingState.completed) await player.seek(Duration.zero);
+          unawaited(player.play().catchError((Object e) { if (mounted) showError(context, e); }));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        if (video) {
+          unawaited(_video?.dispose());
+          _video = null;
+        } else {
+          unawaited(_audio?.dispose());
+          _audio = null;
+        }
+        showError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = widget.media;
+    final uri = _uri;
+    final mime = '${media['mime']}';
+    final inline = media['inline'] == true && uri != null;
+    final video = mime.startsWith('video/');
+    final controller = _video;
+    if (inline && mime.startsWith('image/')) {
+      final photo = uri.replace(queryParameters: {...uri.queryParameters, 'v': 'p'});
+      final image = _image ??= ResizeImage(
+        NetworkImage(photo.toString(), headers: context.read<AppServices>().api.authHeaders),
+        width: 1200, height: 1200, policy: ResizeImagePolicy.fit,
+      );
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: SizedBox(height: 280, child: InteractiveViewer(
+          child: Image(image: image, fit: BoxFit.contain, errorBuilder: (context, error, stackTrace) => const Center(child: Text('Image unavailable'))),
+        )),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.attachment_rounded),
+        title: Text('${media['name'] ?? 'Attachment'}'),
+        subtitle: Text(inline ? mime : '$mime · preview unavailable'),
+      ),
+      if (inline && (video || mime.startsWith('audio/')))
+        OutlinedButton(
+          onPressed: _busy ? null : () => _play(uri, video),
+          child: Text(_busy ? 'Loading…' : video ? 'Play / pause video' : 'Play / pause audio'),
+        ),
+      if (controller != null && controller.value.isInitialized) ...[
+        AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller)),
+        VideoProgressIndicator(controller, allowScrubbing: true),
+      ],
+      const SizedBox(height: 12),
+    ]);
   }
 }
 

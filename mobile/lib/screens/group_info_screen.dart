@@ -310,7 +310,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   Widget _adminCard(Chat chat) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final what = chat.isChannel ? 'channel' : 'group';
-    final waiting = chat.isChannel ? chat.queueCount : chat.pendingRequests;
+    final waiting = (chat.isChannel ? chat.queueCount : 0) +
+        (chat.can('invite_users') ? chat.pendingRequests : 0);
     Widget tile(IconData icon, Color c, String label, VoidCallback onTap, {int badge = 0}) => Expanded(
           child: Material(
             color: c.withValues(alpha: dark ? 0.16 : 0.09),
@@ -602,9 +603,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               onTap: () => pickChannelCategory(context, chat),
             ),
         ]),
-      if (chat.isChannel && info)
+      if (chat.isChannel)
         SettingsGroup(title: 'Posts', children: [
-          SettingsSwitchTile(
+          if (info) SettingsSwitchTile(
             icon: Icons.draw_rounded,
             color: Brand.amber,
             title: 'Sign messages',
@@ -612,7 +613,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             value: chat.signatures,
             onChanged: (v) => _run(() => _store.setSignatures(chat.id, v)),
           ),
-          if (auth.feature('channel_comments'))
+          if (info && auth.feature('channel_comments'))
             SettingsSwitchTile(
               icon: Icons.mode_comment_rounded,
               color: Brand.sky,
@@ -621,7 +622,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               value: chat.commentsEnabled,
               onChanged: (v) => _run(() => _store.patchChat(chat.id, {'comments_enabled': v})),
             ),
-          SettingsTile(
+          if (info) SettingsTile(
             icon: Icons.forum_rounded,
             color: Brand.green,
             title: 'Discussion group',
@@ -635,33 +636,27 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             trailingWidget: chat.queueCount > 0 ? CountBadge(chat.queueCount) : null,
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostQueueScreen(chat: chat))),
           ),
+          if (chat.can('post_messages'))
+            SettingsTile(
+              icon: Icons.schedule_send_outlined,
+              color: Brand.sky,
+              title: 'Scheduled posts',
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ScheduledScreen(chatId: chat.id, channel: true))),
+            ),
         ]),
-      if (chat.isGroup)
-        SettingsGroup(title: 'Members', children: [
-          if (info)
-            SettingsTile(
-              icon: Icons.tune_rounded,
-              color: Brand.violet,
-              title: 'Member permissions',
-              subtitle: () {
-                final off = chat.memberPerms.entries.where((e) => !e.value).length;
-                return off == 0 ? 'Members can send everything' : '$off kind${off == 1 ? '' : 's'} of messages turned off';
-              }(),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MemberPermissionsScreen(chatId: chat.id))),
-            ),
-          if (info) SettingsTile(icon: Icons.timer_rounded, color: const Color(0xFF5E6B8C), title: 'Slow mode', trailing: _slowLabel(chat.slowModeSec), onTap: () => _pickSlowMode(chat)),
-          if (chat.isChannel && chat.isOwner && auth.feature('coins'))
-            SettingsTile(
-              icon: Icons.verified_rounded,
-              color: const Color(0xFF12B89C),
-              title: 'Monetization',
-              subtitle: chat.monetized ? 'On — the channel earns from ads, tips and subscriptions' : 'See the requirements and start earning',
-              trailing: chat.monetized ? 'On' : 'Off',
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MonetizeScreen(chat: chat))).then((_) {
-                if (mounted) setState(() {});
-              }),
-            ),
-          if (chat.isChannel && chat.isOwner && chat.monetized && auth.feature('coins'))
+      if (chat.isChannel && chat.isOwner && auth.feature('coins'))
+        SettingsGroup(title: 'Earnings', children: [
+          SettingsTile(
+            icon: Icons.verified_rounded,
+            color: const Color(0xFF12B89C),
+            title: 'Monetization',
+            subtitle: chat.monetized ? 'On — the channel earns from ads, tips and subscriptions' : 'See the requirements and start earning',
+            trailing: chat.monetized ? 'On' : 'Off',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MonetizeScreen(chat: chat))).then((_) {
+              if (mounted) setState(() {});
+            }),
+          ),
+          if (chat.monetized)
             SettingsTile(
               icon: Icons.monetization_on_rounded,
               color: const Color(0xFFF5A623),
@@ -670,7 +665,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               trailing: chat.subPrice > 0 ? '${fmtCoins(chat.subPrice)} coins' : 'Off',
               onTap: () => _setSubPrice(chat),
             ),
-          if (chat.isChannel && chat.isOwner && chat.monetized && auth.feature('coins'))
+          if (chat.monetized)
             SettingsSwitchTile(
               icon: Icons.campaign_rounded,
               color: const Color(0xFFE5484D),
@@ -683,7 +678,22 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 if (mounted) setState(() {});
               }),
             ),
-          if (info && auth.feature('topics'))
+        ]),
+      if (chat.isGroup || (chat.isChannel && (info || chat.can('invite_users'))))
+        SettingsGroup(title: 'Members', children: [
+          if (chat.isGroup && info)
+            SettingsTile(
+              icon: Icons.tune_rounded,
+              color: Brand.violet,
+              title: 'Member permissions',
+              subtitle: () {
+                final off = chat.memberPerms.entries.where((e) => !e.value).length;
+                return off == 0 ? 'Members can send everything' : '$off kind${off == 1 ? '' : 's'} of messages turned off';
+              }(),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MemberPermissionsScreen(chatId: chat.id))),
+            ),
+          if (chat.isGroup && info) SettingsTile(icon: Icons.timer_rounded, color: const Color(0xFF5E6B8C), title: 'Slow mode', trailing: _slowLabel(chat.slowModeSec), onTap: () => _pickSlowMode(chat)),
+          if (chat.isGroup && info && auth.feature('topics'))
             SettingsSwitchTile(
               icon: Icons.topic_rounded,
               color: Brand.violet,
@@ -710,7 +720,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JoinRequestsScreen(chat: chat))),
             ),
         ]),
-      if (info)
+      if (info || (chat.isChannel && chat.can('ban_users')))
         SettingsGroup(title: 'Safety', children: [
           if (chat.isGroup)
             SettingsTile(
@@ -740,7 +750,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               subtitle: 'They can’t come back by link until you unban them',
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BannedMembersScreen(chat: chat))),
             ),
-          SettingsSwitchTile(
+          if (info) SettingsSwitchTile(
             icon: Icons.no_encryption_gmailerrorred_rounded,
             color: Brand.rose,
             title: 'Protect content',
@@ -748,7 +758,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             value: chat.protectedContent,
             onChanged: (v) => _run(() => _store.updateChat(chat.id, {'protected_content': v})),
           ),
-          SettingsTile(
+          if (info) SettingsTile(
             icon: Icons.add_reaction_rounded,
             color: Brand.primary,
             title: 'Reactions',

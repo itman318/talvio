@@ -10,7 +10,7 @@ const mediaService = require('./media.service');
 const moderation = require('./moderation.service');
 const rateLimit = require('../utils/rateLimit');
 const v = require('../utils/validate');
-const { badRequest, forbidden, notFound } = require('../utils/errors');
+const { AppError, badRequest, conflict, forbidden, notFound } = require('../utils/errors');
 
 const EFFECTS = ['confetti', 'hearts', 'balloons', 'fireworks'];
 const SEND_TYPES = ['text', 'image', 'video', 'voice', 'video_note', 'file', 'poll', 'location', 'sticker', 'gif', 'contact', 'crypto', 'gift', 'giveaway'];
@@ -584,10 +584,12 @@ async function insertMessage({
   savedSourceChat = null,
   savedSourceTitle = null,
   forwardSourceId = null,
+  delivery = null,
 }) {
   let row;
   try {
     row = await db.tx(async (c) => {
+      if (delivery) await delivery.lock(c);
       const r = await c.query(
         `INSERT INTO messages (chat_id, sender_id, type, text, media_id, reply_to_id, client_id,
                                forwarded_from_user_id, forwarded_from_name, meta, silent, thread_id, topic_id, reply_markup, via_bot_id, album_id, expires_at,
@@ -653,10 +655,11 @@ async function insertMessage({
           [chatId, senderId, m.id],
         );
       }
+      if (delivery) await delivery.finish(c, m.id);
       return m;
     });
   } catch (err) {
-    if (err.code === '23505' && clientId && senderId) {
+    if (!delivery && err.code === '23505' && clientId && senderId) {
       // Same client_id sent twice (retry after a flaky connection) → return the original.
       const existing = await db.one('SELECT * FROM messages WHERE sender_id = $1 AND client_id = $2', [senderId, clientId]);
       if (existing) return (await serializeRows(BROADCAST_VIEWER, [existing]))[0];
@@ -878,7 +881,7 @@ async function sendMessage(userId, chatIdRaw, body = {}, internal = {}) {
     }
   }
 
-  const clientId = body.client_id ? v.str(String(body.client_id), { field: 'client_id', max: 64 }) : null;
+  const clientId = !internal.delivery && body.client_id ? v.str(String(body.client_id), { field: 'client_id', max: 64 }) : null;
   if (clientId) {
     const existing = await db.one('SELECT * FROM messages WHERE sender_id = $1 AND client_id = $2', [userId, clientId]);
     if (existing) return (await serializeRows(userId, [existing]))[0];
@@ -886,15 +889,18 @@ async function sendMessage(userId, chatIdRaw, body = {}, internal = {}) {
 
   const prepared = await prepareMessage(userId, chat, body, internal);
 
-  if (chat.type === 'channel' && !prepared.threadId && body.schedule_at && !chatService.hasRight(chat, 'post_messages')) {
+  if (chat.type === 'channel' && !prepared.threadId && (body.schedule_at || internal.scheduled) && !chatService.hasRight(chat, 'post_messages')) {
     throw forbidden('no_right', 'Your posts need an admin’s approval — send it now and it will wait for review');
   }
   // channel posts by admins who may not publish (or saved as a draft) wait for approval
   if (chat.type === 'channel' && !prepared.threadId && !internal.skipQueue && !body.schedule_at
       && (body.as_draft === true || !chatService.hasRight(chat, 'post_messages'))) {
-    const q = await db.one('INSERT INTO post_queue (chat_id, author_id, body) VALUES ($1, $2, $3) RETURNING id', [
-      chat.id, userId, JSON.stringify({ ...body, client_id: undefined, as_draft: undefined }),
-    ]);
+    const q = await db.one(
+      `INSERT INTO post_queue (chat_id, author_id, body, preview, reply_markup, any_media)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [chat.id, userId, { ...body, client_id: undefined, as_draft: undefined },
+        draftPreview(prepared), internal.replyMarkup ? JSON.stringify(internal.replyMarkup) : null, internal.anyMedia === true],
+    );
     await chatService.emitUpdated(chat.id);
     return { queued: { id: q.id } };
   }
@@ -959,6 +965,7 @@ async function sendMessage(userId, chatIdRaw, body = {}, internal = {}) {
     albumId: prepared.albumId,
     replyMarkup: internal.replyMarkup || null,
     viaBotId: internal.viaBotId || null,
+    delivery: internal.delivery || null,
   });
   moderation.afterSend(sender, message, flags).catch((err) => console.error('moderation error', err)); // eslint-disable-line no-console
   if (chat.type === 'channel' && chat.linked_chat_id && !message.thread_id) {
@@ -1119,53 +1126,191 @@ async function messageInfo(userId, messageIdRaw) {
 }
 
 // ------------------------------------------------------------------ channel post queue (drafts & approval)
-async function listQueue(userId, chatIdRaw) {
-  const chat = await chatService.requireMember(chatIdRaw, userId);
-  chatService.requireGroupAdmin(chat);
-  const rows = await db.many('SELECT * FROM post_queue WHERE chat_id = $1 ORDER BY id', [chat.id]);
-  const users = await userService.getUsersMap(userId, [...new Set(rows.map((r) => r.author_id))]);
+function draftPreview(prepared) {
   return {
-    can_publish: chatService.hasRight(chat, 'post_messages'),
-    posts: rows.map((r) => ({
-      id: r.id,
-      author: users.get(r.author_id) || null,
-      type: r.body.type || 'text',
-      text: String(r.body.text || (r.body.poll && r.body.poll.question) || ''),
-      has_media: !!r.body.media_id,
-      created_at: new Date(r.created_at).toISOString(),
-      mine: r.author_id === userId,
-    })),
+    type: prepared.type, text: prepared.text, media_id: prepared.mediaId,
+    poll: prepared.poll, meta: prepared.meta, reply_to_id: prepared.replyToId,
+    album_id: prepared.albumId,
   };
 }
 
-async function publishQueued(userId, chatIdRaw, queueIdRaw) {
-  const chat = await chatService.requireMember(chatIdRaw, userId);
-  chatService.requireRight(chat, 'post_messages');
-  const q = await db.one('DELETE FROM post_queue WHERE id = $1 AND chat_id = $2 RETURNING *', [v.id(queueIdRaw, 'queue_id'), chat.id]);
-  if (!q) throw notFound('post_not_found', 'This post is no longer waiting');
-  try {
-    // published under the author's name (signatures), approved by this admin
-    // (if the author is no longer an admin, it goes out under the approving admin)
-    const author = await db.one(`SELECT 1 AS x FROM chat_members WHERE chat_id = $1 AND user_id = $2 AND role IN ('owner', 'admin')`, [chat.id, q.author_id]);
-    const message = await sendMessage(author ? q.author_id : userId, chat.id, q.body, { skipQueue: true, skipRateLimit: true });
-    await chatService.logEvent(chat.id, userId, 'post_approved', q.author_id, { message_id: message.id });
-    await chatService.emitUpdated(chat.id);
-    return message;
-  } catch (err) {
-    await db.query('INSERT INTO post_queue (id, chat_id, author_id, body, created_at) VALUES ($1, $2, $3, $4, $5)', [q.id, q.chat_id, q.author_id, JSON.stringify(q.body), q.created_at]);
-    throw err;
+async function requireChannelQueue(userId, chatId) {
+  const chat = await chatService.requireMember(chatId, userId);
+  chatService.requireGroupAdmin(chat);
+  if (chat.type !== 'channel') throw badRequest('not_a_channel', 'Drafts are only available in channels');
+  return chat;
+}
+
+async function queuedPost(chat, userId, idRaw) {
+  const id = v.id(idRaw, 'queue_id');
+  const q = await db.one('SELECT * FROM post_queue WHERE chat_id = $1 AND id = $2', [chat.id, id]);
+  if (!q || (q.author_id !== userId && !chatService.hasRight(chat, 'post_messages'))) {
+    throw notFound('post_not_found', 'This draft is unavailable');
+  }
+  return q;
+}
+
+function assertRevision(row, raw) {
+  if (raw !== undefined && v.id(raw, 'revision') !== row.revision) {
+    throw conflict('queue_changed', 'This item changed. Refresh and review it again.');
   }
 }
 
+function queueSummary(q, userId, author) {
+  return {
+    id: q.id, revision: q.revision, author: author || null,
+    type: q.body.type || 'text', text: q.preview?.text ?? q.body.poll?.question ?? q.body.text ?? '',
+    has_media: !!(q.preview?.media_id || q.body.media_id), mine: q.author_id === userId,
+    status: q.status, review_reason: q.review_reason, reviewed_at: iso(q.reviewed_at),
+    created_at: iso(q.created_at),
+  };
+}
+
+async function listQueue(userId, chatIdRaw) {
+  const chat = await requireChannelQueue(userId, chatIdRaw);
+  const canPublish = chatService.hasRight(chat, 'post_messages');
+  const rows = await db.many('SELECT * FROM post_queue WHERE chat_id = $1 AND ($2 OR author_id = $3) ORDER BY id',
+    [chat.id, canPublish, userId]);
+  const users = await userService.getUsersMap(userId, [...new Set(rows.map((r) => r.author_id))]);
+  return { can_publish: canPublish, posts: rows.map((q) => queueSummary(q, userId, users.get(q.author_id))) };
+}
+
+async function draftMedia(q) {
+  if (q.preview) {
+    return q.preview.media_id ? db.one('SELECT * FROM media WHERE id = $1', [q.preview.media_id]) : null;
+  }
+  const kinds = MEDIA_KINDS_FOR_TYPE[q.body.type];
+  if (!kinds || !q.body.media_id) return null;
+  return db.one('SELECT * FROM media WHERE id = $1 AND uploader_id = $2 AND kind = ANY($3::text[])',
+    [q.body.media_id, q.author_id, kinds]);
+}
+
+async function previewQueued(userId, chatIdRaw, queueIdRaw) {
+  const chat = await requireChannelQueue(userId, chatIdRaw);
+  const q = await queuedPost(chat, userId, queueIdRaw);
+  const m = await draftMedia(q);
+  const users = await userService.getUsersMap(userId, [q.author_id]);
+  const preview = q.preview || {
+    text: q.body.poll?.question ?? q.body.text ?? '',
+    poll: q.body.poll || null,
+    meta: { location: q.body.location, contact: q.body.contact, gif: q.body.gif,
+      sticker: q.body.anim || q.body.tavi ? { anim: q.body.anim, tavi: q.body.tavi, emoji: q.body.emoji } : null },
+    reply_to_id: q.body.reply_to_id || null,
+  };
+  return {
+    ...queueSummary(q, userId, users.get(q.author_id)),
+    can_publish: chatService.hasRight(chat, 'post_messages'),
+    text: preview.text, poll: preview.poll, meta: preview.meta, reply_to_id: preview.reply_to_id,
+    silent: q.body.silent === true,
+    media: m ? { ...mediaService.serialize(m, { noThumb: true }),
+      url: `/api/chats/${chat.id}/queue/${q.id}/media?revision=${q.revision}`,
+      inline: mediaService.isInlineSafe(m) } : null,
+    buttons: (q.reply_markup?.inline_keyboard || q.reply_markup?.keyboard || []).map((row) => row.map((button) => ({
+      text: typeof button === 'string' ? button : button.text,
+      url: button.url || button.web_app?.url || null,
+      copy_text: button.copy_text?.text ?? button.copy_text ?? null,
+      action: button.callback_data ? 'Bot callback'
+        : button.switch_inline_query !== undefined ? 'Inline bot query' : null,
+    }))),
+  };
+}
+
+async function queuedMedia(userId, chatIdRaw, queueIdRaw, revision) {
+  const chat = await requireChannelQueue(userId, chatIdRaw);
+  const q = await queuedPost(chat, userId, queueIdRaw);
+  assertRevision(q, revision);
+  const media = await draftMedia(q);
+  if (!media) throw notFound('media_not_found', 'File not found');
+  return media;
+}
+
+async function publishQueued(userId, chatIdRaw, queueIdRaw, body = {}) {
+  const chat = await requireChannelQueue(userId, chatIdRaw);
+  chatService.requireRight(chat, 'post_messages');
+  const q = await queuedPost(chat, userId, queueIdRaw);
+  assertRevision(q, body.revision);
+  if (q.status !== 'pending') throw conflict('draft_not_pending', 'The author must resubmit this draft first');
+  // Keep the draft author's signature while they are still a channel admin.
+  const author = await db.one("SELECT 1 FROM chat_members WHERE chat_id = $1 AND user_id = $2 AND role IN ('owner', 'admin')",
+    [chat.id, q.author_id]);
+  const senderId = author ? q.author_id : userId;
+  const media = senderId !== q.author_id ? await draftMedia(q) : null;
+  const message = await sendMessage(senderId, chat.id, q.body, {
+    skipQueue: true, skipRateLimit: true, replyMarkup: q.reply_markup, anyMedia: q.any_media || !!media,
+    delivery: {
+      async lock(c) {
+        const locked = (await c.query('SELECT * FROM post_queue WHERE id = $1 FOR UPDATE', [q.id])).rows[0];
+        if (!locked || locked.status !== 'pending' || locked.revision !== q.revision) {
+          throw conflict('queue_changed', 'This draft changed. Refresh and review it again.');
+        }
+        chatService.requireRight(await chatService.requireMember(chat.id, userId, c), 'post_messages');
+        if (senderId !== userId) {
+          const currentAuthor = await chatService.requireMember(chat.id, senderId, c);
+          await assertCanSend(senderId, currentAuthor);
+        }
+      },
+      async finish(c) { await c.query('DELETE FROM post_queue WHERE id = $1', [q.id]); },
+    },
+  });
+  await chatService.logEvent(chat.id, userId, 'post_approved', q.author_id, { message_id: message.id });
+  await chatService.emitUpdated(chat.id);
+  return message;
+}
+
+async function reviewQueued(userId, chatIdRaw, queueIdRaw, body) {
+  const chat = await requireChannelQueue(userId, chatIdRaw);
+  chatService.requireRight(chat, 'post_messages');
+  const q = await queuedPost(chat, userId, queueIdRaw);
+  assertRevision(q, body.revision);
+  const status = v.oneOf(body.status, ['returned', 'declined'], 'status');
+  const reason = v.str(body.reason, { field: 'reason', min: 1, max: 500, required: true });
+  const updated = await db.one(
+    `UPDATE post_queue SET status = $2, review_reason = $3, reviewed_by = $4,
+       reviewed_at = now(), revision = revision + 1 WHERE id = $1 AND status = 'pending' AND revision = $5 RETURNING id`,
+    [q.id, status, reason, userId, q.revision],
+  );
+  if (!updated) throw conflict('queue_changed', 'This draft changed. Refresh and review it again.');
+  await chatService.logEvent(chat.id, userId, status === 'returned' ? 'post_returned' : 'post_declined', q.author_id);
+  await chatService.emitUpdated(chat.id);
+  return { ok: true };
+}
+
+function withPostText(payload, rawText) {
+  const text = v.str(rawText, { field: 'text', required: true, max: MAX_TEXT });
+  const type = payload.type || 'text';
+  if (type === 'poll') return { ...payload, poll: { ...payload.poll, question: text } };
+  if (!['text', 'image', 'video', 'file', 'voice', 'gif'].includes(type)) {
+    throw badRequest('invalid_input', 'This post type does not support editing text');
+  }
+  return { ...payload, text };
+}
+
+async function reviseQueued(userId, chatIdRaw, queueIdRaw, body) {
+  const chat = await requireChannelQueue(userId, chatIdRaw);
+  const q = await queuedPost(chat, userId, queueIdRaw);
+  assertRevision(q, body.revision);
+  if (q.author_id !== userId) throw forbidden('not_allowed', 'Only the author can revise this draft');
+  if (q.status === 'pending') throw conflict('draft_pending', 'This draft is already waiting for review');
+  await assertCanSend(userId, chat);
+  const payload = body.text === undefined ? q.body : withPostText(q.body, body.text);
+  const preview = draftPreview(await prepareMessage(userId, chat, payload, { anyMedia: q.any_media }));
+  const updated = await db.one(
+    `UPDATE post_queue SET body = $2, preview = $3, status = 'pending', revision = revision + 1
+     WHERE id = $1 AND revision = $4 RETURNING id`, [q.id, payload, preview, q.revision],
+  );
+  if (!updated) throw conflict('queue_changed', 'This draft changed. Refresh and review it again.');
+  await chatService.emitUpdated(chat.id);
+  return { ok: true };
+}
+
 async function deleteQueued(userId, chatIdRaw, queueIdRaw) {
-  const chat = await chatService.requireMember(chatIdRaw, userId);
-  chatService.requireGroupAdmin(chat);
-  const id = v.id(queueIdRaw, 'queue_id');
-  const q = await db.one('SELECT author_id FROM post_queue WHERE id = $1 AND chat_id = $2', [id, chat.id]);
-  if (!q) throw notFound('post_not_found', 'This post is no longer waiting');
-  if (q.author_id !== userId && !chatService.hasRight(chat, 'post_messages')) throw forbidden('not_allowed', 'You can only delete your own drafts');
-  await db.query('DELETE FROM post_queue WHERE id = $1', [id]);
-  if (q.author_id !== userId) await chatService.logEvent(chat.id, userId, 'post_declined', q.author_id);
+  const chat = await requireChannelQueue(userId, chatIdRaw);
+  const q = await queuedPost(chat, userId, queueIdRaw);
+  if (q.author_id !== userId) {
+    return reviewQueued(userId, chat.id, q.id, { status: 'declined', reason: 'Declined by a reviewer.', revision: q.revision });
+  }
+  const removed = await db.one('DELETE FROM post_queue WHERE id = $1 AND revision = $2 RETURNING id', [q.id, q.revision]);
+  if (!removed) throw conflict('queue_changed', 'This draft changed. Refresh and review it again.');
   await chatService.emitUpdated(chat.id);
   return { ok: true };
 }
@@ -1515,93 +1660,176 @@ async function pollVoters(userId, messageIdRaw, optionRaw) {
 }
 
 // ------------------------------------------------------------------ scheduled messages
-function serializeScheduled(s) {
+function serializeScheduled(s, canManage = false, author = null) {
   const p = s.payload || {};
   return {
-    id: s.id,
-    chat_id: s.chat_id,
-    send_at: iso(s.send_at),
-    status: s.status,
-    error: s.error || null,
-    type: p.type || 'text',
+    id: s.id, chat_id: s.chat_id, revision: s.revision, send_at: iso(s.send_at),
+    status: s.status, error: s.error || null, type: p.type || 'text',
     text: p.type === 'poll' && p.poll ? p.poll.question : p.text || '',
+    author, can_manage: canManage,
+    can_edit_text: canManage && ['text', 'poll', 'image', 'video', 'file', 'voice', 'gif'].includes(p.type || 'text'),
     created_at: iso(s.created_at),
   };
 }
 
-async function schedule(userId, chat, body, internal = {}) {
-  const at = new Date(body.schedule_at);
-  if (Number.isNaN(at.getTime())) throw badRequest('invalid_input', 'schedule_at must be a date');
+function scheduledTime(value) {
+  const at = new Date(value);
+  if (typeof value !== 'string' || Number.isNaN(at.getTime())) throw badRequest('invalid_input', 'schedule_at must be a date');
   if (at.getTime() < Date.now() + 30 * 1000) throw badRequest('invalid_input', 'Pick a time at least 1 minute from now');
   if (at.getTime() > Date.now() + 365 * 24 * 3600 * 1000) throw badRequest('invalid_input', 'You can schedule up to a year ahead');
+  return at.toISOString();
+}
+
+async function schedule(userId, chat, body, internal = {}) {
+  const at = scheduledTime(body.schedule_at);
   const pending = await db.one(`SELECT count(*) AS n FROM scheduled_messages WHERE sender_id = $1 AND status = 'pending'`, [userId]);
-  // Hushavia Plus: bigger schedules
-  const maxScheduled = (await require('./payment.service').isPremium(userId)) ? 500 : 100; // eslint-disable-line global-require
+  const maxScheduled = (await require('./payment.service').isPremium(userId)) ? 500 : 100;
   if (pending.n >= maxScheduled) throw badRequest('too_many_scheduled', `You can have at most ${maxScheduled} scheduled messages${maxScheduled === 100 ? ' — Hushavia Plus allows 500' : ''}`);
-  const payload = {
-    type: body.type || 'text',
-    text: typeof body.text === 'string' ? body.text : '',
-    media_id: body.media_id || null,
-    reply_to_id: body.reply_to_id || null,
-    poll: body.type === 'poll' ? body.poll : null,
-    location: body.type === 'location' ? body.location : null,
-    silent: body.silent === true,
-    // posts made by the Button Maker keep their link buttons (and may use a picture someone gave the bot)
-    reply_markup: internal.replyMarkup || null,
-    any_media: internal.anyMedia === true,
-  };
+  // Keep the complete send payload while reserving delivery metadata for the server.
+  const fields = ['type', 'text', 'media_id', 'reply_to_id', 'poll', 'location', 'silent',
+    'view_once', 'waveform', 'sticker_id', 'anim', 'tavi', 'emoji', 'gif', 'contact', 'effect',
+    'thread_id', 'topic_id', 'album_id', 'quote_message_id', 'crypto'];
+  const payload = Object.fromEntries(fields.filter((key) => body[key] !== undefined).map((key) => [key, body[key]]));
+  if (!payload.thread_id) delete payload.thread_id;
+  payload.reply_markup = internal.replyMarkup || null;
+  payload.any_media = internal.anyMedia === true;
   const row = await db.one(
     'INSERT INTO scheduled_messages (chat_id, sender_id, payload, send_at) VALUES ($1, $2, $3, $4) RETURNING *',
-    [chat.id, userId, JSON.stringify(payload), at.toISOString()],
+    [chat.id, userId, payload, at],
   );
-  return serializeScheduled(row);
+  return serializeScheduled(row, true);
+}
+
+function sharesSchedule(chat) {
+  return chat.type === 'channel' && chatService.hasRight(chat, 'post_messages');
 }
 
 async function listScheduled(userId, chatIdRaw) {
   const chat = await chatService.requireMember(chatIdRaw, userId);
+  const shared = sharesSchedule(chat);
   const rows = await db.many(
-    `SELECT * FROM scheduled_messages WHERE chat_id = $1 AND sender_id = $2 AND status <> 'sent' ORDER BY send_at`,
-    [chat.id, userId],
+    `SELECT * FROM scheduled_messages WHERE chat_id = $1 AND status <> 'sent'
+       AND (sender_id = $2 OR ($3 AND payload->>'thread_id' IS NULL))
+     ORDER BY send_at, id`,
+    [chat.id, userId, shared],
   );
-  return rows.map(serializeScheduled);
+  const users = shared ? await userService.getUsersMap(userId, [...new Set(rows.map((s) => s.sender_id))]) : null;
+  return rows.map((s) => serializeScheduled(s, true, users?.get(s.sender_id) || null));
 }
 
-async function cancelScheduled(userId, idRaw) {
-  const r = await db.one(
-    `DELETE FROM scheduled_messages WHERE id = $1 AND sender_id = $2 AND status <> 'sent' RETURNING id`,
-    [v.id(idRaw, 'id'), userId],
+async function scheduledItem(chat, userId, idRaw) {
+  const s = await db.one(`SELECT * FROM scheduled_messages WHERE id = $1 AND chat_id = $2 AND status <> 'sent'`,
+    [v.id(idRaw, 'id'), chat.id]);
+  if (!s || (s.sender_id !== userId && !(sharesSchedule(chat) && !s.payload.thread_id))) {
+    throw notFound('scheduled_not_found', 'Scheduled message not found');
+  }
+  return s;
+}
+
+async function updateScheduled(userId, chatIdRaw, idRaw, body) {
+  const chat = await chatService.requireMember(chatIdRaw, userId);
+  const s = await scheduledItem(chat, userId, idRaw);
+  assertRevision(s, body.revision);
+  const retry = body.retry === true;
+  if (retry && s.status !== 'failed') throw conflict('not_failed', 'Only failed posts can be retried');
+  if (!retry && s.status === 'failed' && body.schedule_at !== undefined) {
+    throw conflict('retry_required', 'Choose a retry time for this failed post');
+  }
+  if (!retry && body.text === undefined && body.schedule_at === undefined) throw badRequest('invalid_input', 'Choose a change');
+  const payload = body.text === undefined ? s.payload : withPostText(s.payload, body.text);
+  const at = body.schedule_at === undefined ? (retry ? new Date() : s.send_at) : scheduledTime(body.schedule_at);
+  const authorChat = s.sender_id === userId ? chat : await chatService.requireMember(chat.id, s.sender_id);
+  await assertCanSend(s.sender_id, authorChat, { comment: !!payload.thread_id });
+  if (authorChat.type === 'channel' && !payload.thread_id) chatService.requireRight(authorChat, 'post_messages');
+  await prepareMessage(s.sender_id, authorChat, payload, { anyMedia: payload.any_media === true });
+  // Editing a failed post leaves it failed until an explicit retry.
+  const updated = await db.one(
+    `UPDATE scheduled_messages SET payload = $2, send_at = $3, revision = revision + 1,
+       status = CASE WHEN $4 THEN 'pending' ELSE status END,
+       error = CASE WHEN status = 'pending' OR $4 THEN NULL ELSE error END, retry_after = NULL
+       WHERE id = $1 AND revision = $5 AND status = $6 RETURNING *`,
+    [s.id, payload, at, retry, s.revision, s.status],
   );
-  if (!r) throw notFound('scheduled_not_found', 'Scheduled message not found');
+  if (!updated) throw conflict('queue_changed', 'This item changed. Refresh and review it again.');
+  return serializeScheduled(updated, true);
+}
+
+async function cancelScheduled(userId, idRaw, chatIdRaw) {
+  const id = v.id(idRaw, 'id');
+  let removed;
+  if (chatIdRaw !== undefined) {
+    const chat = await chatService.requireMember(chatIdRaw, userId);
+    const s = await scheduledItem(chat, userId, id);
+    removed = await db.one("DELETE FROM scheduled_messages WHERE id = $1 AND revision = $2 AND status <> 'sent' RETURNING id",
+      [id, s.revision]);
+  } else {
+    removed = await db.one("DELETE FROM scheduled_messages WHERE id = $1 AND sender_id = $2 AND status <> 'sent' RETURNING id",
+      [id, userId]);
+  }
+  if (!removed) throw notFound('scheduled_not_found', 'Scheduled message not found');
   return { ok: true };
 }
 
-/** Publishes due scheduled messages. Called every few seconds by the server. */
-async function runDueScheduled(limit = 50) {
+let scheduledRun = null;
+function runDueScheduled(limit = 50) {
+  scheduledRun ??= deliverDueScheduled(limit).finally(() => { scheduledRun = null; });
+  return scheduledRun;
+}
+
+/** Message insertion and queue completion commit together. A stopped worker leaves the row pending. */
+async function deliverDueScheduled(limit) {
   const due = await db.many(
-    `UPDATE scheduled_messages SET status = 'sent'
-     WHERE id IN (SELECT id FROM scheduled_messages WHERE status = 'pending' AND send_at <= now()
-                  ORDER BY send_at LIMIT $1 FOR UPDATE SKIP LOCKED)
-     RETURNING *`,
-    [limit],
+    "SELECT * FROM scheduled_messages WHERE status = 'pending' AND send_at <= now() AND (retry_after IS NULL OR retry_after <= now()) ORDER BY send_at, id LIMIT $1", [limit],
   );
   let sent = 0;
   for (const s of due) {
     try {
-      const { reply_markup: rm, any_media: anyMedia, ...p } = s.payload || {};
-      const msg = await sendMessage(s.sender_id, s.chat_id, { ...p, client_id: `sched-${s.id}` }, { skipRateLimit: true, replyMarkup: rm || null, anyMedia: anyMedia === true });
-      await db.query('UPDATE scheduled_messages SET message_id = $2 WHERE id = $1', [s.id, msg.id]);
+      const { reply_markup: replyMarkup, any_media: anyMedia, ...payload } = s.payload;
+      await sendMessage(s.sender_id, s.chat_id, payload, {
+        scheduled: true, skipQueue: true, skipRateLimit: true, replyMarkup, anyMedia: anyMedia === true,
+        delivery: {
+          async lock(c) {
+            const current = (await c.query('SELECT revision, status, (retry_after > now()) AS retry_delayed FROM scheduled_messages WHERE id = $1 FOR UPDATE', [s.id])).rows[0];
+            if (!current || current.revision !== s.revision || current.status !== 'pending' || current.retry_delayed) {
+              throw conflict('queue_changed', 'Scheduled message changed');
+            }
+            const chat = await chatService.requireMember(s.chat_id, s.sender_id, c);
+            await assertCanSend(s.sender_id, chat, { comment: !!payload.thread_id });
+            if (chat.type === 'channel' && !payload.thread_id) chatService.requireRight(chat, 'post_messages');
+            const sender = (await c.query('SELECT * FROM users WHERE id = $1 FOR SHARE', [s.sender_id])).rows[0];
+            if (sender?.status !== 'active') throw forbidden('sender_inactive', 'The scheduled sender is no longer active');
+            moderation.assertNotRestricted(sender);
+          },
+          async finish(c, messageId) {
+            await c.query("UPDATE scheduled_messages SET status = 'sent', message_id = $2, error = NULL, retry_after = NULL WHERE id = $1", [s.id, messageId]);
+          },
+        },
+      });
       sent += 1;
     } catch (err) {
-      await db.query(`UPDATE scheduled_messages SET status = 'failed', error = $2 WHERE id = $1`, [s.id, String(err.message).slice(0, 300)]);
-      // say so — otherwise the person believes it went out
+      if (err.code === 'queue_changed') continue;
+      if (!(err instanceof AppError) || err.status >= 500) {
+        console.error('Scheduled delivery will retry:', s.id, err.code || err.message);
+        await db.query(
+          `UPDATE scheduled_messages SET retry_after = now() + interval '1 minute',
+             error = 'Delivery interrupted. Trying again automatically.'
+           WHERE id = $1 AND status = 'pending' AND revision = $2`, [s.id, s.revision],
+        );
+        continue;
+      }
+      const error = String(err.message).slice(0, 300);
+      const failed = await db.one(
+        "UPDATE scheduled_messages SET status = 'failed', error = $2, retry_after = NULL WHERE id = $1 AND status = 'pending' AND revision = $3 RETURNING id",
+        [s.id, error, s.revision],
+      );
+      if (!failed) continue;
       const where = await db.one('SELECT title, type FROM chats WHERE id = $1', [s.chat_id]).catch(() => null);
-      await require('./notice.service').notify(s.sender_id, 'message', 'A scheduled message was not sent', // eslint-disable-line global-require
-        `${where && where.type !== 'private' && where.title ? `In “${where.title}”: ` : ''}${String(err.message).slice(0, 200)}`, { chat_id: s.chat_id }).catch(() => {});
+      await require('./notice.service').notify(s.sender_id, 'message', 'A scheduled message was not sent',
+        `${where && where.type !== 'private' && where.title ? `In “${where.title}”: ` : ''}${error.slice(0, 200)}`, { chat_id: s.chat_id }).catch(() => {});
     }
   }
   return sent;
 }
-
 
 // ------------------------------------------------------------------ pinned messages
 const MAX_PINS = 50;
@@ -1833,6 +2061,10 @@ module.exports = {
   messageInfo,
   listQueue,
   publishQueued,
+  previewQueued,
+  queuedMedia,
+  reviewQueued,
+  reviseQueued,
   deleteQueued,
   editHistory,
   mediaCounts,
@@ -1865,6 +2097,7 @@ module.exports = {
   pollVoters,
   listScheduled,
   cancelScheduled,
+  updateScheduled,
   runDueScheduled,
   markRead,
   markDelivered,
