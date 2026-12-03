@@ -431,6 +431,21 @@ enabled = true
 maxretry = 6
 findtime = 10m
 bantime = 1h
+
+# guessing the admin password: 8 failed logins in an hour -> that address is blocked for a day
+[hushavia-admin]
+enabled = true
+port = http,https
+filter = hushavia-admin
+logpath = /var/log/nginx/access.log
+maxretry = 8
+findtime = 1h
+bantime = 1d
+EOF
+cat > /etc/fail2ban/filter.d/hushavia-admin.conf <<'EOF'
+[Definition]
+failregex = ^<HOST> \S+ \S+ \[[^]]+\] "POST /api/admin/login[^"]*" (?:401|429)
+ignoreregex =
 EOF
 systemctl enable fail2ban >/dev/null 2>&1 || true
 systemctl restart fail2ban >/dev/null 2>&1 || echo "fail2ban: could not start"

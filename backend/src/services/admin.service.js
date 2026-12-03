@@ -82,6 +82,36 @@ function pageParams(query) {
 }
 
 // ------------------------------------------------------------------ auth
+// failed admin logins: the admins get one email when they pile up (at most one per hour)
+const failed = { n: 0, ips: new Set(), codes: 0, since: 0, mailedAt: 0 };
+function noteFailedLogin(ip, wrongCode = false) {
+  const now = Date.now();
+  if (now - failed.since > 60 * 60 * 1000) Object.assign(failed, { n: 0, ips: new Set(), codes: 0, since: now });
+  failed.n += 1;
+  if (wrongCode) failed.codes += 1;
+  if (failed.ips.size < 20) failed.ips.add(String(ip || '?'));
+  if ((failed.n < 5 && !wrongCode) || now - failed.mailedAt < 60 * 60 * 1000) return;
+  failed.mailedAt = now;
+  const snap = { n: failed.n, codes: failed.codes, ips: [...failed.ips].map((x) => x.replace(/[^0-9a-fA-F:.]/g, '')) };
+  (async () => {
+    const mail = require('./mail.service'); // eslint-disable-line global-require
+    const admins = await db.many('SELECT email FROM admins WHERE is_active');
+    const subject = 'Failed sign-in attempts on your Hushavia admin panel';
+    const lines = snap.codes
+      ? `${snap.codes} attempt(s) had the right password but a wrong 2FA code - change your admin password now.`
+      : 'None of them got past the password check.';
+    const text = `${snap.n} failed admin sign-in attempt(s) in the last hour from: ${snap.ips.join(', ')}.\n${lines}\nIf this wasn't you, nothing else is needed: repeated attempts are blocked automatically. Keep two-factor authentication on.`;
+    const body = `
+      <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:700;color:#1A1830">Failed admin sign-ins</h1>
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#6B6880"><b>${snap.n}</b> failed sign-in attempt(s) on the admin panel in the last hour, from: ${snap.ips.join(', ')}.</p>
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:${snap.codes ? '#C0392B' : '#6B6880'}">${lines}</p>
+      <p style="margin:0;font-size:13.5px;line-height:1.6;color:#6B6880">If this wasn't you, nothing else is needed: repeated attempts are blocked automatically. Keep two-factor authentication on.</p>`;
+    for (const a of admins) {
+      await mail.send(a.email, subject, text, mail.layout({ preheader: `${snap.n} failed sign-in attempts`, title: subject, body })).catch(() => {});
+    }
+  })().catch(() => {});
+}
+
 async function login(emailRaw, password, ip, code) {
   const email = v.str(emailRaw, { field: 'email', min: 3, max: 255, required: true }).toLowerCase();
   if (typeof password !== 'string' || !password) throw badRequest('invalid_input', 'Password is required');
@@ -90,12 +120,16 @@ async function login(emailRaw, password, ip, code) {
 
   const admin = await db.one('SELECT * FROM admins WHERE lower(email) = $1', [email]);
   const ok = verifyPassword(password, admin ? admin.password_hash : DUMMY_HASH);
-  if (!admin || !ok) throw unauthorized('invalid_credentials', 'Wrong email or password');
+  if (!admin || !ok) {
+    noteFailedLogin(ip);
+    throw unauthorized('invalid_credentials', 'Wrong email or password');
+  }
   if (!admin.is_active) throw forbidden('admin_disabled', 'This admin account is disabled');
 
   if (admin.totp_enabled) {
     if (!code) throw unauthorized('two_factor_required', 'Enter the 6-digit code from your authenticator app');
     if (!verifyTotp(admin.totp_secret, code) && !(await useBackupCode(admin, code))) {
+      noteFailedLogin(ip, true);
       throw unauthorized('two_factor_invalid', 'Wrong authentication code');
     }
   }
@@ -833,6 +867,7 @@ async function listLogs(query = {}) {
 }
 
 module.exports = {
+  noteFailedLogin,
   groupMessages,
   deleteMessage,
   removeGroupMember,

@@ -125,7 +125,8 @@
   async function api(method, path, body) {
     const res = await fetch(`/api/admin${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}) },
+      // the panel's own (private) address: the live server only takes admin logins that come from it
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Panel': location.pathname.replace(/\/[^/]*$/, ''), ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     let data = null;
