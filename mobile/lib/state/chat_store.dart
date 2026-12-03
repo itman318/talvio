@@ -123,8 +123,11 @@ class ChatStore extends ChangeNotifier {
   final lastNotice = ValueNotifier<Map<String, dynamic>?>(null);
 
   Future<void> refreshNoticeCount() async {
+    if (myId == null) return;
+    final gen = _session;
     try {
       final r = await api.get('/notices/unread') as Map;
+      if (gen != _session) return;
       noticeUnread.value = ((r['unread'] as num?) ?? 0).toInt();
     } catch (_) {}
   }
@@ -173,6 +176,22 @@ class ChatStore extends ChangeNotifier {
 
   void stop() {
     _session++;
+    for (final timer in _draftTimers.values) {
+      timer.cancel();
+    }
+    _draftTimers.clear();
+    _soon?.cancel();
+    _scope.clear();
+    _typingSent.clear();
+    _typingSentAction.clear();
+    _hidingChats.clear();
+    _hidingHistory.clear();
+    _hidingMsgs.clear();
+    _clearedBy.clear();
+    removedChats.clear();
+    _sentHere.clear();
+    _prefetched = false;
+    _lastCatchUp = DateTime.fromMillisecondsSinceEpoch(0);
     _pending.clear();
     _pendingTimer?.cancel();
     _pendingConn?.cancel();
@@ -200,6 +219,8 @@ class ChatStore extends ChangeNotifier {
     announcements = [];
     _viewsSent.clear();
     myId = null;
+    noticeUnread.value = 0;
+    lastNotice.value = null;
   }
 
   void setForeground(bool fg) {
@@ -347,14 +368,14 @@ class ChatStore extends ChangeNotifier {
   }
 
   Future<Chat?> refreshChat(int id) async {
+    final gen = _session;
     try {
-      final gen = _session;
       final c = Chat.fromJson(Map<String, dynamic>.from(await api.get('/chats/$id') as Map));
       if (gen != _session) return null;
       _upsertChat(c);
       return c;
     } on ApiException catch (e) {
-      if (e.status == 404) _removeChat(id);
+      if (gen == _session && e.status == 404) _removeChat(id);
       return null;
     }
   }
@@ -1013,14 +1034,21 @@ class ChatStore extends ChangeNotifier {
         _ => 'uploading_file',
       };
       sendTyping(local.chatId, action: action);
-      final pulse = Timer.periodic(const Duration(seconds: 3), (_) => sendTyping(local.chatId, action: action));
+      final pulse = Timer.periodic(const Duration(seconds: 3), (timer) {
+        if (generation != _session) {
+          timer.cancel();
+          return;
+        }
+        sendTyping(local.chatId, action: action);
+      });
       try {
         final m = local.media!;
-        if (!await File(local.localFilePath!).exists()) {
+        final attachmentExists = await File(local.localFilePath!).exists();
+        if (generation != _session) return;
+        if (!attachmentExists) {
           _fail(local, 'Attachment missing from this phone');
           return;
         }
-        if (generation != _session) return;
         final media = await api.upload(local.localFilePath!, kind: local.uploadKind!, mime: m.mime, filename: m.name.isEmpty ? null : m.name, fields: {
           if (m.duration != null) 'duration': '${m.duration}',
           if (m.width != null) 'width': '${m.width}',
@@ -1029,6 +1057,7 @@ class ChatStore extends ChangeNotifier {
         if (generation != _session) return;
         final info = MediaInfo.fromJson(media);
         await services.media.putLocal(info, local.localFilePath!);
+        if (generation != _session) return;
         local.outbox!['media_id'] = info.id;
         local.uploadKind = null;
       } on ApiException catch (e) {
@@ -1040,7 +1069,7 @@ class ChatStore extends ChangeNotifier {
         }
         return;
       } catch (e) {
-        _waitForNetwork(local, 'Upload failed');
+        if (generation == _session) _waitForNetwork(local, 'Upload failed');
         return;
       } finally {
         pulse.cancel();
@@ -1521,10 +1550,12 @@ class ChatStore extends ChangeNotifier {
   void Function(int chatId, String text, bool live)? onDraftSynced;
 
   void syncDraft(int chatId, String text) {
+    if (myId == null) return;
+    final gen = _session;
     _draftTimers[chatId]?.cancel();
     _draftTimers[chatId] = Timer(const Duration(milliseconds: 800), () {
       _draftTimers.remove(chatId);
-      if (myId == null) return;
+      if (gen != _session) return;
       api.put('/chats/$chatId/draft', {'text': text}).catchError((_) => null);
     });
   }

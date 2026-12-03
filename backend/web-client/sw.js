@@ -1,26 +1,44 @@
 /* Service worker: caches the app shell so the desktop app opens instantly (API calls always go to the network). */
-const CACHE = 'hushavia-web-v12';
+const CACHE = 'hushavia-web-v13';
 const SHELL = ['./', 'index.html', 'web.css', 'app.js', 'qr.js', 'icon.svg', 'manifest.webmanifest'];
+const BASE = self.registration.scope;
+const SHELL_URLS = new Set(SHELL.map((file) => new URL(file, BASE).href));
+const ENTRY = new URL('index.html', BASE).href;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => /^hushavia-web-v\d+$/.test(k) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith('/web/')) return;
-  // network first, fall back to the cached shell when offline
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-        return res;
-      })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('index.html'))),
-  );
+  const request = e.request;
+  if (request.method !== 'GET' || !SHELL_URLS.has(request.url)) return;
+  // Keep a failed response from replacing the last working shell. Do not
+  // return HTML for a missing script, stylesheet or other asset.
+  e.respondWith((async () => {
+    try {
+      const response = await fetch(request);
+      if (response.ok && !response.redirected) {
+        try {
+          const cache = await caches.open(CACHE);
+          await cache.put(request, response.clone());
+        } catch (_) {} // A cache failure should not hide a valid network response.
+      }
+      return response;
+    } catch (_) {
+      try {
+        const cache = await caches.open(CACHE);
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        if (request.mode === 'navigate') {
+          const page = await cache.match(ENTRY);
+          if (page) return page;
+        }
+      } catch (_) {}
+      return Response.error();
+    }
+  })());
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
