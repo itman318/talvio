@@ -193,6 +193,11 @@ async function serializeRows(viewerId, rows) {
     const replyUser = r && r.sender_id ? users.get(r.sender_id) : null;
     const sender = m.sender_id ? users.get(m.sender_id) : null;
     const react = reactions.get(m.id);
+    const official = require('../config').playBotProfile && sender?.is_bot ? sender.username?.toLowerCase() : null;
+    const wallet = official === 'hushaviawalletbot';
+    const plus = official === 'hushaviaplusbot';
+    const retiredOffer = wallet && /\/deposit —|address for adding coins|Adding coins with USDT|couldn’t get your address/i.test(m.text)
+      || plus && /choose a plan|choose how long to extend|extend it any time|costs .* coins|pay .* coins for|pay by card|can’t be bought/i.test(m.text);
     return {
       id: m.id,
       chat_id: m.chat_id,
@@ -203,7 +208,7 @@ async function serializeRows(viewerId, rows) {
       sender_badge: chat.type === 'group' ? badgeOf(m) : null,
       via_bot: m.via_bot_id && users.get(m.via_bot_id) ? { id: m.via_bot_id, username: users.get(m.via_bot_id).username } : null,
       type: m.type,
-      text: m.text,
+      text: retiredOffer ? 'Open the bot to view your current status and activity.' : m.text,
       // view-once photos never carry the inline preview
       media: m.media_id ? mediaService.serialize(mediaMap.get(m.media_id), { noThumb: !!(m.meta && m.meta.view_once) }) : null,
       poll: m.type === 'poll' ? polls.get(m.id) || null : null,
@@ -213,7 +218,7 @@ async function serializeRows(viewerId, rows) {
             sender_id: isChannel ? null : r.sender_id,
             sender_name: isChannel ? '' : nameOf(replyUser),
             type: r.type,
-            text: r.deleted_at ? '' : cut(r.text, 120),
+            text: r.deleted_at ? '' : r.meta?.security_notice || replyUser?.username?.toLowerCase() === 'hushaviacodes' ? 'Security alert' : cut(r.text, 120),
             deleted: !!r.deleted_at,
             media: replyMedia(r) ? mediaService.serialize(mediaMap.get(r.media_id)) : null,
           }
@@ -235,7 +240,7 @@ async function serializeRows(viewerId, rows) {
       album_id: m.album_id || null,
       topic_id: m.topic_id || null,
       comments_count: commentMap.get(m.id) || 0,
-      reply_markup: m.reply_markup || null,
+      reply_markup: retiredOffer || wallet || plus ? null : m.reply_markup || null,
       link_preview: m.link_preview || null,
       expires_at: iso(m.expires_at),
       client_id: m.client_id || null,
@@ -1006,6 +1011,9 @@ async function forwardMessages(userId, body = {}) {
     `SELECT m.* FROM messages m
      WHERE m.chat_id = $1 AND m.id = ANY($2::bigint[]) AND m.id > $3 AND m.type NOT IN ('system', 'poll', 'call', 'gift', 'giveaway')
        AND NOT COALESCE((m.meta->>'view_once')::boolean, FALSE)
+       AND NOT EXISTS (SELECT 1 FROM media proof WHERE proof.id = m.media_id AND proof.verification_proof)
+       AND NOT COALESCE((m.meta->>'security_notice')::boolean, FALSE)
+       AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = m.sender_id AND u.is_bot AND lower(u.username) = 'hushaviacodes')
        AND ${VISIBLE_SQL.replace(/\$USER/g, '$4')}
      ORDER BY m.id`,
     [from.id, ids, from.cleared_before_id, userId],

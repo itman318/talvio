@@ -5,6 +5,7 @@
  * and buy or extend it with coins (two taps: choose, confirm). Card / USDT stay in the app.
  */
 const db = require('../db');
+const play = () => require('../config').playBotProfile;
 
 const sys = () => require('./sysbots.service'); // eslint-disable-line global-require
 const coins = () => require('./coin.service'); // eslint-disable-line global-require
@@ -21,6 +22,7 @@ async function status(userId) {
 }
 
 async function plans() {
+  if (play()) return [];
   const s = await settings().getAll();
   if (!s.feature_premium || !s.plus_sales_open) return [];
   const rows = await db.many('SELECT * FROM premium_plans WHERE is_active ORDER BY sort, months');
@@ -33,12 +35,12 @@ async function home(userId, chatId) {
   const lines = [
     st.active ? `⭐ You have Hushavia Plus until ${day(st.until)}.` : '⭐ Hushavia Plus',
     '',
-    st.active ? 'Extend it any time — the new months are added after the current ones.' : 'Bigger uploads, more folders and pins, no ads, exclusive themes and stickers, animated photo, Business tools and more.',
+    st.active && !play() ? 'Extend it any time — the new months are added after the current ones.' : 'Bigger uploads, more folders and pins, no ads, exclusive themes and stickers, animated photo, Business tools and more.',
     '',
     `🪙 Your coins: ${fmt(st.coins)}`,
   ];
   if (!list.length) {
-    lines.push('', 'Plus can’t be bought right now — it’s coming soon.');
+    if (!play()) lines.push('', 'Plus can’t be bought right now — it’s coming soon.');
     return sys().say('plus', chatId, lines.join('\n'), [[btn('✨ What Plus gives', 'perks')]]);
   }
   lines.push('', st.active ? 'Choose how long to extend:' : 'Choose a plan:');
@@ -49,8 +51,8 @@ async function home(userId, chatId) {
 
 async function perks(chatId) {
   const list = await payments().perks();
-  const text = ['✨ Hushavia Plus gives you:', '', ...list.map((p) => `• ${p.title} — ${p.text}`), '', 'You can also pay by card or USDT in the app: Settings → Hushavia Plus.'].join('\n');
-  return sys().say('plus', chatId, text, [[btn('⬅️ Plans', 'home')]]);
+  const text = ['✨ Hushavia Plus gives you:', '', ...list.map((p) => `• ${p.title} — ${p.text}`), ...(play() ? [] : ['', 'You can also pay by card or USDT in the app: Settings → Hushavia Plus.'])].join('\n');
+  return sys().say('plus', chatId, text, [[btn(play() ? '⬅️ Status' : '⬅️ Plans', 'home')]]);
 }
 
 async function pick(userId, chatId, planId) {
@@ -82,6 +84,7 @@ async function onMessage(userId, chatId, row) {
 
 async function onCallback(userId, chatId, data) {
   const d = String(data || '');
+  if (play() && /^(pick|buy):/.test(d)) return home(userId, chatId);
   if (d === 'home') return home(userId, chatId);
   if (d === 'perks') return perks(chatId);
   if (d.startsWith('pick:')) return pick(userId, chatId, parseInt(d.slice(5), 10));

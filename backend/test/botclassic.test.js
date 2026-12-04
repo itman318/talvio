@@ -280,10 +280,10 @@ test('helper bots: support requests in a chat, team replies come back; account s
   assert.equal(st.reply_markup.inline_keyboard[0][0].callback_data, 'appeal');
   await messages.sendMessage(U.id, a.id, { text: '/appeal I only messaged my friends' });
   await flush(400);
-  assert.match((await last(a.id, ids.spam)).text, /Sent to the team/);
+  assert.match((await last(a.id, ids.spam)).text, /sent.*answer here/i);
   const r = await db.one('SELECT * FROM support_tickets WHERE user_id = $1 ORDER BY id DESC LIMIT 1', [U.id]);
   assert.equal(r.category, 'account');
-  assert.equal(r.device, sysbots.TAG);
+  assert.equal(r.device, 'spam-bot');
   await db.query('UPDATE users SET restricted_until = NULL, restrict_reason = NULL WHERE id = $1', [U.id]);
 });
 

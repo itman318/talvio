@@ -537,7 +537,7 @@ class _PublicTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: info['is_member'] == true ? const Icon(Icons.check_circle_rounded, color: Brand.green, size: 20) : _Pill(isChannel ? 'Join' : 'Join'),
+      trailing: info['is_member'] == true ? const Icon(Icons.check_circle_rounded, color: Brand.green, size: 20) : _Pill('${info['username']}'.toLowerCase() == 'hushavianews' ? 'Follow' : 'Join'),
     );
   }
 }

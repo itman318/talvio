@@ -41,6 +41,7 @@ const BOTS = {
     commands: [
       { command: 'start', description: 'Check my account' },
       { command: 'appeal', description: 'Ask the team to review a limit' },
+      { command: 'status', description: 'Check my appeals' },
     ],
   },
   login: {
@@ -160,7 +161,10 @@ async function sendLoginCode(userId, code, ip, device = null) {
     '',
     'Wasn’t you? Don’t share the code — and turn on two-step verification in Settings → Privacy & security.',
   ].filter((x) => x !== null).join('\n');
-  await say('login', chat.id, text, [[{ text: '📋 Copy code', copy_text: { text: String(code) } }]]);
+  await lazy.messages().sendMessage(me, chat.id, { type: 'text', text }, {
+    meta: { security_notice: true }, skipRateLimit: true,
+    replyMarkup: { inline_keyboard: [[{ text: '📋 Copy code', copy_text: { text: String(code) } }]] },
+  });
   return true;
 }
 
@@ -174,13 +178,23 @@ const btn = (text, data) => ({ text, callback_data: data });
 const when = (d) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
 const STATUS = { open: '🟡 Waiting for the team', pending: '💬 The team replied', resolved: '✅ Solved', closed: '⚪ Closed' };
 
-// in-memory: the user pressed "New request", so their next message starts a fresh ticket
-const wantsNew = new Set();
+const SPAM_TAG = 'spam-bot';
+
+async function input(userId, bot) {
+  return db.one('SELECT ticket_id FROM official_bot_input WHERE user_id = $1 AND bot = $2', [userId, bot]);
+}
+async function selectInput(userId, bot, ticketId = null) {
+  await db.query(`INSERT INTO official_bot_input (user_id, bot, ticket_id) VALUES ($1, $2, $3)
+    ON CONFLICT (user_id, bot) DO UPDATE SET ticket_id = EXCLUDED.ticket_id`, [userId, bot, ticketId]);
+}
+async function clearInput(userId, bot) {
+  await db.query('DELETE FROM official_bot_input WHERE user_id = $1 AND bot = $2', [userId, bot]);
+}
 
 // ------------------------------------------------------------------ @HushaviaSupportBot
 async function openTicket(userId) {
   return db.one(
-    `SELECT * FROM support_tickets WHERE user_id = $1 AND device = $2 AND status <> 'closed' ORDER BY id DESC LIMIT 1`,
+    `SELECT * FROM support_tickets WHERE user_id = $1 AND device = $2 AND status IN ('open', 'pending') ORDER BY id DESC LIMIT 1`,
     [userId, TAG],
   );
 }
@@ -193,13 +207,15 @@ const SUPPORT_HELP = [
   '/new — start a new request',
   '/status — your requests',
   '/close — close your open request',
+  '/cancel — clear the current reply selection',
 ].join('\n');
 
 async function supportStatus(userId, chatId) {
   const rows = await db.many('SELECT * FROM support_tickets WHERE user_id = $1 ORDER BY id DESC LIMIT 5', [userId]);
   if (!rows.length) return say('support', chatId, 'You have no requests yet. Write your question here to start one.');
   const lines = rows.map((t) => `#${t.number || t.id} · ${t.subject}\n${STATUS[t.status] || t.status} · ${when(t.updated_at)}`);
-  return say('support', chatId, `📋 Your requests\n\n${lines.join('\n\n')}`);
+  return say('support', chatId, `📋 Your requests\n\n${lines.join('\n\n')}`,
+    rows.filter((t) => t.device !== SPAM_TAG && t.status !== 'closed').map((t) => [btn(`Reply to #${t.number || t.id}`, `reply:${t.id}`)]));
 }
 
 async function supportMessage(userId, chatId, row) {
@@ -209,8 +225,12 @@ async function supportMessage(userId, chatId, row) {
   if (c === 'start' || c === 'help') return say('support', chatId, SUPPORT_HELP, [[btn('📝 New request', 'new'), btn('📋 My requests', 'status')]]);
   if (c === 'status') return supportStatus(userId, chatId);
   if (c === 'new') {
-    wantsNew.add(userId);
+    await selectInput(userId, 'support');
     return say('support', chatId, '📝 OK — write your new question or problem in one message.');
+  }
+  if (c === 'cancel') {
+    await clearInput(userId, 'support');
+    return say('support', chatId, 'Reply selection cleared.');
   }
   if (c === 'close') {
     const t = await openTicket(userId);
@@ -228,12 +248,13 @@ async function supportMessage(userId, chatId, row) {
   }
   if (!text && !mediaId) return say('support', chatId, 'Please write your question as text (a photo can go with it).');
 
-  const current = wantsNew.has(userId) ? null : await openTicket(userId);
-  wantsNew.delete(userId);
+  const selection = await input(userId, 'support');
+  const current = selection ? selection.ticket_id && { id: selection.ticket_id } : await openTicket(userId);
   try {
     if (current) {
-      await lazy.support().userReply(userId, current.id, { text, media_id: mediaId || undefined });
-      return say('support', chatId, `✉️ Added to request #${current.number || current.id}. The team will reply here.`);
+      const result = await lazy.support().userReply(userId, current.id, { text, media_id: mediaId || undefined });
+      await clearInput(userId, 'support');
+      return say('support', chatId, `✉️ Added to request #${result.ticket.number}. The team will reply here.`);
     }
     const subject = require('../utils/text').cut((text || 'Photo').replace(/\s+/g, ' '), 80).padEnd(3, '.'); // eslint-disable-line global-require
     const r = await lazy.support().createTicket(userId, {
@@ -243,6 +264,7 @@ async function supportMessage(userId, chatId, row) {
       media_id: mediaId || undefined,
       device: TAG,
     });
+    await clearInput(userId, 'support');
     return say('support', chatId, `✅ Request #${r.ticket.number} received.\n\nOur team will reply in this chat — usually within a day. Write more here to add details.`);
   } catch (err) {
     return say('support', chatId, `⚠️ ${err.message || 'Something went wrong. Please try again.'}`);
@@ -252,18 +274,12 @@ async function supportMessage(userId, chatId, row) {
 /** The team answered in the admin panel → deliver it in the bot chat (for requests opened from the bot). */
 async function deliverReply({ userId, ticketId, text }) {
   const t = await db.one('SELECT id, number, device, status FROM support_tickets WHERE id = $1', [ticketId]);
-  if (!t || t.device !== TAG) return;
-  const me = await ensureOne('support');
-  const chat = await db.one(
-    `SELECT c.id FROM chats c
-       JOIN chat_members a ON a.chat_id = c.id AND a.user_id = $1
-       JOIN chat_members b ON b.chat_id = c.id AND b.user_id = $2
-     WHERE c.type = 'private' LIMIT 1`,
-    [me, userId],
-  );
-  if (!chat) return;
-  const tail = t.status === 'resolved' ? '\n\n✅ The team marked this as solved. Write here if you still need help.' : '';
-  await say('support', chat.id, `💬 Hushavia team · request #${t.number || t.id}\n\n${text}${tail}`);
+  if (!t || ![TAG, SPAM_TAG].includes(t.device)) return;
+  const key = t.device === SPAM_TAG ? 'spam' : 'support';
+  const me = await ensureOne(key);
+  const chat = await require('./chat.service').getOrCreatePrivate(userId, me);
+  await say(key, chat.id, `💬 Hushavia team · request #${t.number || t.id}\n${STATUS[t.status] || t.status}${text ? `\n\n${text}` : ''}`,
+    key === 'support' && t.status !== 'closed' ? [[btn('Reply to this request', `reply:${t.id}`)]] : null);
 }
 
 bus.on('support:reply', (e) => {
@@ -305,8 +321,17 @@ async function spamMessage(userId, chatId, row) {
   const text = String(row.text || '').trim();
   const appeal = /^\/appeal\b\s*([\s\S]*)$/i.exec(text);
   if (appeal) return spamAppeal(user, chatId, appeal[1].trim());
-  if (wantsNew.has(-userId) && text && !text.startsWith('/')) {
-    wantsNew.delete(-userId);
+  if (text === '/status') {
+    const rows = await db.many(`SELECT t.number, t.status,
+      (SELECT left(m.text, 300) FROM support_messages m WHERE m.ticket_id = t.id AND NOT m.from_user AND NOT m.is_note ORDER BY m.id DESC LIMIT 1) AS reply
+      FROM support_tickets t WHERE t.user_id = $1 AND t.device = $2 ORDER BY t.id DESC LIMIT 5`, [userId, SPAM_TAG]);
+    return say('spam', chatId, rows.length ? rows.map((t) => `Appeal #${t.number} · ${STATUS[t.status]}${t.reply ? ` — ${t.reply}` : ''}`).join('\n') : 'You have no appeals.');
+  }
+  if (text === '/cancel') {
+    await clearInput(userId, 'spam');
+    return say('spam', chatId, 'Appeal input cancelled.');
+  }
+  if (text && !text.startsWith('/') && await input(userId, 'spam')) {
     return spamAppeal(user, chatId, text);
   }
   const s = await statusText(user);
@@ -317,7 +342,7 @@ async function spamAppeal(user, chatId, why) {
   const limited = user.restricted_until && new Date(user.restricted_until) > new Date();
   if (!limited) return say('spam', chatId, '✅ Your account has no limits, so there’s nothing to review.');
   if (!why) {
-    wantsNew.add(-user.id);
+    await selectInput(user.id, 'spam');
     return say('spam', chatId, '📝 In one message, tell the team what you were doing and why the limit is a mistake.');
   }
   try {
@@ -325,9 +350,12 @@ async function spamAppeal(user, chatId, why) {
       subject: 'Review my account limit',
       category: 'account',
       message: `Limit until ${new Date(user.restricted_until).toISOString()} (${user.restrict_reason || 'no reason given'}).\n\n${why}`,
-      device: TAG, // the answer comes back through @HushaviaSupportBot
-    });
-    return say('spam', chatId, `✅ Sent to the team (request #${r.ticket.number}). They’ll answer in @${BOTS.support.username}.`);
+      device: SPAM_TAG,
+    }, { appealRestriction: JSON.stringify([new Date(user.restricted_until).toISOString(), user.restrict_reason]) });
+    await clearInput(user.id, 'spam');
+    return say('spam', chatId, r.duplicate
+      ? `Appeal #${r.ticket.number} is already in review. Send /status to check it.`
+      : `✅ Appeal #${r.ticket.number} sent. The team will answer here. Send /status to check progress.`);
   } catch (err) {
     return say('spam', chatId, `⚠️ ${err.message || 'Something went wrong. Please try again.'}`);
   }
@@ -351,10 +379,18 @@ async function onMessage(botId, senderId, chat, row) {
 
 async function onCallback(botId, userId, chatId, data, messageId = null) {
   const key = which(botId);
+  if (!(await db.one('SELECT 1 FROM chats WHERE id = $1 AND type = $2', [chatId, 'private']))) return null;
   if (key === 'support') {
     if (data === 'status') return supportStatus(userId, chatId);
+    const reply = /^reply:(\d+)$/.exec(data);
+    if (reply) {
+      const t = await db.one("SELECT id, number FROM support_tickets WHERE id = $1 AND user_id = $2 AND status <> 'closed' AND device IS DISTINCT FROM $3", [reply[1], userId, SPAM_TAG]);
+      if (!t) return say('support', chatId, 'That request is unavailable.');
+      await selectInput(userId, 'support', t.id);
+      return say('support', chatId, `Type your reply to request #${t.number}. Send /cancel to stop.`);
+    }
     if (data === 'new') {
-      wantsNew.add(userId);
+      await selectInput(userId, 'support');
       return say('support', chatId, '📝 OK — write your new question or problem in one message.');
     }
   }

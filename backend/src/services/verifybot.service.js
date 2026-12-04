@@ -8,7 +8,7 @@
  */
 const db = require('../db');
 const v = require('../utils/validate');
-const { badRequest, notFound, conflict } = require('../utils/errors');
+const { badRequest, forbidden, notFound, conflict } = require('../utils/errors');
 
 const sys = () => require('./sysbots.service'); // eslint-disable-line global-require
 const btn = (text, data) => ({ text, callback_data: data });
@@ -135,7 +135,7 @@ async function help(chatId, messageId) {
     '4️⃣  Our team reviews it — usually within 3 working days',
     '5️⃣  You get the answer here; approved accounts get the badge at once',
     '',
-    '🔒 **Your documents** are seen only by Hushavia’s verification team and are never shown on your profile.',
+    '🔒 Send a fresh photo only in this chat. Cover document numbers, barcodes and other details the reviewer doesn’t need. Only you and authorized reviewers can open new proof. Reviewer access ends 90 days after a decision; the original is retained.',
     '⚠️ Hushavia never asks for passwords, login codes or payment for verification.',
   ].join('\n');
   return show(chatId, messageId, text, [[btn('⬅️ Back', 'home')]]);
@@ -155,11 +155,12 @@ async function myRequests(userId, chatId, messageId) {
  * isn't brand new, a complete profile (photo, full name, @username), two-step verification on, no warning
  * tags, and no "not approved" answer in the last few weeks. Channels and groups are checked at their step.
  */
-async function eligibility(userId) {
+async function eligibility(userId, client = null) {
   const settings = require('./settings.service'); // eslint-disable-line global-require
   const [months, days, retry] = await Promise.all([settings.get('verify_plus_months'), settings.get('verify_min_account_days'), settings.get('verify_retry_days')]);
-  const u = await db.one(
-    `SELECT u.created_at, u.first_name, u.last_name, u.username, u.avatar_media_id, u.tags, (u.password_hash IS NOT NULL) AS two_step,
+  const queryOne = client ? async (sql, values) => (await client.query(sql, values)).rows[0] : db.one;
+  const u = await queryOne(
+    `SELECT u.status, u.restricted_until, u.created_at, u.first_name, u.last_name, u.username, u.avatar_media_id, u.tags, (u.password_hash IS NOT NULL) AS two_step,
             (u.premium_until IS NOT NULL AND u.premium_until > now()) AS plus,
             EXISTS (SELECT 1 FROM payment_orders o WHERE o.user_id = u.id AND o.status = 'paid' AND o.months >= $2
                     AND COALESCE(o.paid_at, o.created_at) > now() - make_interval(months => GREATEST($2, 1))) AS yearly,
@@ -167,11 +168,12 @@ async function eligibility(userId) {
      FROM users u WHERE u.id = $1`,
     [userId, Number(months)],
   );
+  if (!u || u.status !== 'active' || (u.restricted_until && new Date(u.restricted_until) > new Date())) return { ok: false, checks: [{ ok: false, label: 'Active account', fix: 'Check your account status in SpamBot' }] };
   const ageDays = Math.floor((Date.now() - new Date(u.created_at).getTime()) / 86400000);
   const warn = (u.tags || []).filter((t) => ['scam', 'fake', 'spam', 'harassment'].includes(t));
   const waitUntil = u.declined_at ? new Date(new Date(u.declined_at).getTime() + Number(retry) * 86400000) : null;
   const checks = [
-    { ok: Number(months) === 0 || (u.plus && u.yearly), label: `Hushavia Plus — ${months}-month package`, fix: `Get the ${months}-month plan in @HushaviaPlusBot` },
+    { ok: Number(months) === 0 || (u.plus && u.yearly), label: `Hushavia Plus — ${months}-month package`, fix: `An active qualifying plan is required` },
     { ok: ageDays >= Number(days), label: `Account at least ${days} days old`, fix: `Yours is ${ageDays} day${ageDays === 1 ? '' : 's'} old — come back on ${when(new Date(new Date(u.created_at).getTime() + Number(days) * 86400000))}` },
     { ok: !!u.avatar_media_id, label: 'Profile photo', fix: 'Add a clear photo in Edit profile' },
     { ok: u.first_name.trim().length >= 2 && u.last_name.trim().length >= 2, label: 'Full name (first and last)', fix: 'Add your last name in Edit profile' },
@@ -197,7 +199,7 @@ async function requirements(userId, chatId, kind, messageId) {
     'Fix the ❌ items, then press **Check again**.',
   ];
   const buttons = [[btn('🔄 Check again', `k:${kind}`)]];
-  if (!e.checks[0].ok) buttons.push([btn('⭐ Get Hushavia Plus', 'plus')]);
+  if (!require('../config').playBotProfile && e.checks.length > 1 && !e.checks[0].ok) buttons.push([btn('⭐ Get Hushavia Plus', 'plus')]);
   buttons.push([btn('⬅️ Back', 'home')]);
   return show(chatId, messageId, lines.join('\n'), buttons);
 }
@@ -273,8 +275,14 @@ async function answer(userId, chatId, row, d) {
   const nope = (t) => sys().say('verify', chatId, `⚠️ ${t}`);
   if (st.type === 'photo') {
     const own = row && row.media_id && row.type === 'image'
-      && await db.one('SELECT id FROM media WHERE id = $1 AND uploader_id = $2', [row.media_id, userId]);
-    if (!own) return nope('This step needs a photo — not a file or text.');
+      && await db.one(`UPDATE media m SET verification_proof = TRUE
+        WHERE m.id = $1 AND m.uploader_id = $2 AND m.kind = 'image' AND NOT m.is_public
+          AND NOT EXISTS (SELECT 1 FROM messages msg WHERE msg.media_id = m.id AND msg.id IS DISTINCT FROM $3::bigint)
+          AND NOT EXISTS (SELECT 1 FROM users u WHERE u.avatar_media_id = m.id)
+          AND NOT EXISTS (SELECT 1 FROM stories s WHERE s.media_id = m.id OR s.music_media_id = m.id)
+          AND NOT EXISTS (SELECT 1 FROM support_messages sm WHERE sm.media_id = m.id)
+        RETURNING m.id`, [row.media_id, userId, row.id || null]);
+    if (!own) return nope('Upload a new photo for this step. Previously shared photos and other file types aren’t accepted.');
     d.answers[st.key] = Number(own.id);
   } else {
     const t = String((row && row.text) || '').trim();
@@ -320,6 +328,7 @@ async function next(userId, chatId, d, messageId = null) {
 }
 
 async function submit(userId, chatId, d, messageId) {
+  if (!(await eligibility(userId)).ok) return requirements(userId, chatId, d.kind, messageId);
   const steps = STEPS[d.kind];
   const missing = steps.find((st) => !st.optional && (d.answers[st.key] === undefined || d.answers[st.key] === ''));
   if (missing) {
@@ -373,7 +382,7 @@ async function onCallback(userId, chatId, data, messageId = null) {
   if (s === 'help') return help(chatId, messageId);
   if (s === 'status') return myRequests(userId, chatId, messageId);
   if (s.startsWith('k:') && KINDS[s.slice(2)]) return start(userId, chatId, s.slice(2), messageId);
-  if (s === 'plus') {
+  if (s === 'plus' && !require('../config').playBotProfile) {
     return show(chatId, messageId, '⭐ **Hushavia Plus**\n' + DIV + '\nOpen @HushaviaPlusBot and pick the **12-month** plan. When it’s active, come back here and press Check again.', [[btn('🔄 Check again', 'home')]]);
   }
   if (s === 'cancel') {
@@ -412,14 +421,14 @@ async function onCallback(userId, chatId, data, messageId = null) {
 }
 
 // ------------------------------------------------------------------ admin panel
-async function adminList(query = {}) {
+async function adminList(query = {}, admin = null) {
   const status = ['open', 'approved', 'declined'].includes(query.status) ? query.status : 'open';
   const rows = await db.many(
     `SELECT r.*, u.first_name, u.last_name, u.username, u.phone, u.created_at AS user_created, u.is_verified, u.tags,
             c.title AS chat_title, c.username AS chat_username, c.member_count, a.name AS admin_name
      FROM verify_requests r JOIN users u ON u.id = r.user_id LEFT JOIN chats c ON c.id = r.chat_id LEFT JOIN admins a ON a.id = r.decided_by
-     WHERE r.status = $1 ORDER BY r.id ${status === 'open' ? 'ASC' : 'DESC'} LIMIT 200`,
-    [status],
+     WHERE r.status = $1 AND ($2 OR r.kind <> 'chat') ORDER BY r.id ${status === 'open' ? 'ASC' : 'DESC'} LIMIT 200`,
+    [status, !admin || require('./admin.service').can(admin, 'groups.verify')],
   );
   return {
     items: rows.map((r) => ({
@@ -429,8 +438,8 @@ async function adminList(query = {}) {
       ref: ref(r),
       details: r.details,
       fields: (r.fields && r.fields.fields) || null,
-      photos: (r.fields && r.fields.photos) || (r.media_ids || []).map((m) => ({ label: 'Document', media_id: m })),
-      media_ids: r.media_ids || [],
+      photos: proofExpired(r) ? [] : (r.fields && r.fields.photos) || (r.media_ids || []).map((m) => ({ label: 'Document', media_id: m })),
+      media_ids: proofExpired(r) ? [] : r.media_ids || [],
       user: { id: Number(r.user_id), name: `${r.first_name || ''} ${r.last_name || ''}`.trim(), username: r.username, phone: r.phone, since: r.user_created, verified: r.is_verified, tags: r.tags || [] },
       chat: r.chat_id ? { id: Number(r.chat_id), title: r.chat_title, username: r.chat_username, members: Number(r.member_count || 0) } : null,
       status: r.status,
@@ -446,20 +455,45 @@ async function adminDecide(admin, idRaw, body = {}, ip) {
   const approve = body.approve === true;
   const note = v.str(body.note, { field: 'note', max: 500 }) || '';
   if (!approve && note.length < 3) throw badRequest('invalid_input', 'Write why it is declined — the person will see it');
-  const r = await db.one(`UPDATE verify_requests SET status = $2, admin_note = $3, decided_by = $4, decided_at = now() WHERE id = $1 AND status = 'open' RETURNING *`,
-    [id, approve ? 'approved' : 'declined', note, admin.id]);
-  if (!r) throw (await db.one('SELECT 1 AS x FROM verify_requests WHERE id = $1', [id])) ? conflict('already_decided', 'Already decided') : notFound('request_not_found', 'Request not found');
-  const adminService = require('./admin.service'); // eslint-disable-line global-require
-  if (approve) {
-    if (r.kind === 'person') await adminService.setVerified(admin, r.user_id, true, ip);
-    if (r.kind === 'chat' && r.chat_id) await adminService.setChatVerified(admin, r.chat_id, true, ip);
-    if (r.kind === 'business') await require('./tags.service').add(admin.id, r.user_id, { tag: 'verified_business', reason: note || 'Business documents checked' }); // eslint-disable-line global-require
-  }
-  const { chat } = await sysChat(r.user_id);
-  await sys().say('verify', chat,
+  const adminService = require('./admin.service');
+  const settings = require('./settings.service');
+  const [minMembers, minDays] = await Promise.all([settings.get('verify_min_members'), settings.get('verify_min_chat_days')]);
+  const r = await db.tx(async (c) => {
+    const reviewer = (await c.query('SELECT id, role FROM admins WHERE id = $1 AND is_active FOR SHARE', [admin.id])).rows[0];
+    if (!reviewer) throw forbidden('no_permission', 'Reviewer access is unavailable');
+    adminService.requirePerm(reviewer, 'users.verify');
+    const req = (await c.query('SELECT * FROM verify_requests WHERE id = $1 FOR UPDATE', [id])).rows[0];
+    if (!req) throw notFound('request_not_found', 'Request not found');
+    if (req.status !== 'open') throw conflict('already_decided', 'Already decided');
+    if (req.kind === 'chat') adminService.requirePerm(reviewer, 'groups.verify');
+    if (approve) {
+      const owner = (await c.query("SELECT id FROM users WHERE id = $1 AND status = 'active' FOR UPDATE", [req.user_id])).rows[0];
+      if (!owner || !(await eligibility(req.user_id, c)).ok) throw conflict('eligibility_changed', 'The applicant no longer meets verification requirements');
+      if (req.kind === 'chat') {
+        const target = (await c.query(`SELECT c.id FROM chats c JOIN chat_members m ON m.chat_id = c.id
+          WHERE c.id = $1 AND c.type IN ('group','channel') AND c.is_public AND c.username IS NOT NULL AND NOT c.is_suspended
+            AND c.created_at <= now() - make_interval(days => $3::int) AND c.member_count >= $4
+            AND m.user_id = $2 AND m.role = 'owner' FOR UPDATE OF c, m`, [req.chat_id, req.user_id, minDays, minMembers])).rows[0];
+        if (!target) throw conflict('eligibility_changed', 'The group or channel no longer meets verification requirements');
+        await c.query('UPDATE chats SET is_verified = TRUE WHERE id = $1', [req.chat_id]);
+      } else if (req.kind === 'person') {
+        await c.query('UPDATE users SET is_verified = TRUE WHERE id = $1', [req.user_id]);
+      } else {
+        await require('./tags.service').add(admin.id, req.user_id, { tag: 'verified_business', reason: note || 'Business documents checked' }, c);
+      }
+    }
+    await c.query('UPDATE verify_requests SET status = $2, admin_note = $3, decided_by = $4, decided_at = now() WHERE id = $1',
+      [id, approve ? 'approved' : 'declined', note, admin.id]);
+    await c.query(`INSERT INTO admin_logs (admin_id, action, target_type, target_id, ip)
+      VALUES ($1, $2, 'verification', $3, $4)`, [admin.id, approve ? 'verification.approve' : 'verification.decline', id, ip || null]);
+    return req;
+  });
+  if (approve && r.kind === 'chat') await require('./chat.service').emitUpdated(r.chat_id).catch(() => null);
+  if (approve && r.kind !== 'chat') require('../bus').emit('user:updated', { userId: r.user_id });
+  await sysChat(r.user_id).then(({ chat }) => sys().say('verify', chat,
     approve
       ? ['🎉 **Verification approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${KINDS[r.kind].label}`, '', 'Your badge is on now — people will see it on your profile.', ...(note ? ['', `💬 ${note}`] : [])].join('\n')
-      : ['**Verification not approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${KINDS[r.kind].label}`, '', `💬 **Reason:** ${note}`, '', 'You can send a new request with more proof at any time.'].join('\n')).catch(() => null);
+      : ['**Verification not approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${KINDS[r.kind].label}`, '', `💬 **Reason:** ${note}`, '', 'Check the current eligibility requirements before applying again.'].join('\n'))).catch(() => null);
   return { ok: true };
 }
 
@@ -469,4 +503,20 @@ async function sysChat(userId) {
   return { chat: c.id };
 }
 
-module.exports = { eligibility, onMessage, onCallback, adminList, adminDecide, KINDS };
+function proofExpired(r) {
+  return !!r.decided_at && Date.now() - new Date(r.decided_at).getTime() >= 90 * 86400000;
+}
+
+async function reviewerProof(admin, requestId, mediaId) {
+  const authority = require('./admin.service');
+  authority.requirePerm(admin, 'users.verify');
+  const req = await db.one('SELECT * FROM verify_requests WHERE id = $1', [v.id(requestId, 'request_id')]);
+  if (req?.kind === 'chat') authority.requirePerm(admin, 'groups.verify');
+  const id = v.id(mediaId, 'media_id');
+  const proof = req && !proofExpired(req) && req.media_ids.map(Number).includes(id)
+    && await db.one("SELECT * FROM media WHERE id = $1 AND uploader_id = $2 AND kind = 'image'", [id, req.user_id]);
+  if (!proof) throw notFound('media_not_found', 'File not found');
+  return proof;
+}
+
+module.exports = { reviewerProof, eligibility, onMessage, onCallback, adminList, adminDecide, KINDS };

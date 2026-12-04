@@ -25,17 +25,17 @@ const ADMIN_TAGS = {
 };
 const BLOCKING = ['scam', 'fake'];
 
-async function refresh(userId) {
-  await db.query(
+async function refresh(userId, client = null) {
+  await (client || db).query(
     `UPDATE users SET tags = COALESCE((SELECT array_agg(DISTINCT tag ORDER BY tag) FROM user_tags
        WHERE user_id = $1 AND removed_at IS NULL AND (expires_at IS NULL OR expires_at > now())), '{}') WHERE id = $1`,
     [userId],
   );
-  bus.emit('user:updated', { userId });
+  if (!client) bus.emit('user:updated', { userId });
 }
 
 /** Admin: set a tag (again = renew it with the new reason). */
-async function add(adminId, userIdRaw, body = {}) {
+async function add(adminId, userIdRaw, body = {}, client = null) {
   const userId = v.id(userIdRaw, 'user_id');
   const tag = String(body.tag || '');
   const def = ADMIN_TAGS[tag];
@@ -45,15 +45,15 @@ async function add(adminId, userIdRaw, body = {}) {
   if (def.warning && !evidence) throw badRequest('invalid_input', 'Add the evidence (report numbers, screenshots, message links) for a warning tag');
   const days = body.days === undefined || body.days === null || body.days === '' ? def.days : parseInt(body.days, 10);
   if (days !== null && (!Number.isInteger(days) || days < 1 || days > 3650)) throw badRequest('invalid_input', 'Days must be 1–3650');
-  const u = await db.one(`SELECT id FROM users WHERE id = $1 AND status <> 'deleted'`, [userId]);
+  const u = (await (client || db).query(`SELECT id FROM users WHERE id = $1 AND status <> 'deleted'`, [userId])).rows[0];
   if (!u) throw notFound('user_not_found', 'User not found');
-  await db.query('UPDATE user_tags SET removed_at = now(), removed_by = $3 WHERE user_id = $1 AND tag = $2 AND removed_at IS NULL', [userId, tag, adminId]);
-  await db.query(
+  await (client || db).query('UPDATE user_tags SET removed_at = now(), removed_by = $3 WHERE user_id = $1 AND tag = $2 AND removed_at IS NULL', [userId, tag, adminId]);
+  await (client || db).query(
     `INSERT INTO user_tags (user_id, tag, reason, evidence, admin_id, expires_at)
      VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::int IS NULL THEN NULL ELSE now() + make_interval(days => $6::int) END)`,
     [userId, tag, reason, evidence, adminId, days],
   );
-  await refresh(userId);
+  await refresh(userId, client);
   if (def.warning) {
     await require('./notice.service').notify(userId, 'account', `Your profile now shows: ${def.label}`, // eslint-disable-line global-require
       `Reason: ${reason.slice(0, 240)}${days ? ` · for ${days} days` : ''}. If you think this is a mistake, open Settings → Help & support and appeal — tell us what happened.`).catch(() => null);

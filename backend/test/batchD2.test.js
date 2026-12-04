@@ -996,12 +996,12 @@ test('profile tags: admin sets warning tags with evidence, the card shows them, 
 });
 
 
-test('official @HushaviaNews channel: new people follow it, admins publish, people can leave', async () => {
+test('official @HushaviaNews channel: optional follow, admins publish, people can leave', async () => {
   const news = require('../src/services/news.service');
   const fan = await signup('+923260000096', 'Fan');
-  news.setAutoFollow(true);
   const { chatId } = await news.ensure();
-  await news.subscribe(fan.id);
+  assert.equal((await chats.publicPreview(fan.id, news.USERNAME)).is_member, false);
+  await chats.joinPublic(fan.id, chatId);
   const chat = await chats.getChat(fan.id, chatId);
   assert.equal(chat.type, 'channel');
   assert.equal(chat.is_verified, true);
@@ -1017,10 +1017,9 @@ test('official @HushaviaNews channel: new people follow it, admins publish, peop
   await chats.leaveChat(fan.id, chatId);
   await news.ensure(); // a restart never adds them back
   assert.ok(!(await db.one('SELECT 1 AS x FROM chat_members WHERE chat_id = $1 AND user_id = $2', [chatId, fan.id])));
-  news.setAutoFollow(false);
 });
 
-test('@HushaviaVerifyBot: step-by-step form with review → admin approves → badge; decline needs a reason', async () => {
+test('@HushaviaVerifyBot: step-by-step form with review → admin approves → badge; decline needs a reason', async (t) => {
   const vb = require('../src/services/verifybot.service');
   const sysbots = require('../src/services/sysbots.service');
   const star = await signup('+923260000097', 'Star');
@@ -1061,7 +1060,33 @@ test('@HushaviaVerifyBot: step-by-step form with review → admin approves → b
   assert.deepEqual(req.fields.map((f) => [f.label, f.value]), [['Full name', 'Star Khan'], ['Known for', 'Singer and songwriter'], ['City & country', 'Lahore, Pakistan'], ['Links', 'https://star.example.com']]);
   assert.deepEqual(req.photos, [{ label: 'ID document', media_id: doc.id }]);
   await rejects(vb.adminDecide(boss, req.id, { approve: false }), 'invalid_input');
+  const mediaService = require('../src/services/media.service');
+  assert.equal((await mediaService.getAccessible(star.id, doc.id)).id, doc.id);
+  await rejects(mediaService.getAccessible(A.id, doc.id), 'media_not_found');
+  await rejects(vb.reviewerProof({ role: 'support' }, req.id, doc.id), 'no_permission');
+  assert.equal((await vb.reviewerProof(boss, req.id, doc.id)).id, doc.id);
+  const server = require('../src/app').createApp().listen(0, '127.0.0.1');
+  await require('node:events').once(server, 'listening');
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const base = `http://127.0.0.1:${server.address().port}/api/admin`;
+  const token = cryptoUtil.signJwt({ sub: boss.id, typ: 'admin', tv: boss.token_version }, config.adminJwtSecret, 60);
+  await settings.update({ require_admin_2fa: false });
+  const headers = { Authorization: `Bearer ${token}` };
+  const protectedPath = `${base}/verify-requests/${req.id}/media/${doc.id}`;
+  assert.equal((await fetch(protectedPath)).status, 401);
+  const response = await fetch(protectedPath, { headers });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal((await response.arrayBuffer()).byteLength, 10);
+  assert.equal((await fetch(`${base}/media/${doc.id}`, { headers })).status, 404);
+  await db.query('UPDATE users SET premium_until = NULL WHERE id = $1', [star.id]);
+  await rejects(vb.adminDecide(boss, req.id, { approve: true }), 'eligibility_changed');
+  assert.equal((await db.one('SELECT status FROM verify_requests WHERE id = $1', [req.id])).status, 'open');
+  await db.query("UPDATE users SET premium_until = now() + interval '12 months' WHERE id = $1", [star.id]);
   await vb.adminDecide(boss, req.id, { approve: true, note: 'Checked' });
+  await db.query("UPDATE verify_requests SET decided_at = now() - interval '91 days' WHERE id = $1", [req.id]);
+  await rejects(vb.reviewerProof(boss, req.id, doc.id), 'media_not_found');
+  assert.equal((await mediaService.getAccessible(star.id, doc.id)).id, doc.id);
   assert.equal((await users.getUser(A.id, star.id)).is_verified, true);
   await rejects(vb.adminDecide(boss, req.id, { approve: true }), 'already_decided');
   const said = await db.one(`SELECT text FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1`, [chat.id, botId]);

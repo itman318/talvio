@@ -3,7 +3,7 @@
 /**
  * @HushaviaNews — the official channel: app updates, new features and announcements.
  * Created once on start (owned by the official support account, verified, public).
- * Everyone who signs up is subscribed (they can leave); existing users are added once.
+ * Readers follow through the normal public channel entry point.
  * Admins post to it from the admin panel (Broadcast → Hushavia News).
  */
 const fs = require('fs');
@@ -14,12 +14,6 @@ const config = require('../config');
 
 const USERNAME = 'HushaviaNews';
 let cached = null; // { chatId, ownerId }
-// the automated tests make and count chats all the time: there, nobody is added unless a test asks
-let autoFollow = !process.env.NODE_TEST_CONTEXT;
-function setAutoFollow(on) {
-  autoFollow = !!on;
-}
-
 async function ensureAvatar(chatId, ownerId) {
   const src = path.join(__dirname, '..', '..', 'assets', 'bots', `${USERNAME}.png`);
   if (!fs.existsSync(src)) return;
@@ -62,25 +56,7 @@ async function ensure() {
     await db.query(`INSERT INTO sys_flags (key) VALUES ('news_hide_count') ON CONFLICT DO NOTHING`);
   }
   cached = { chatId: Number(chat.id), ownerId };
-  // existing users: added once (someone who leaves later is never added again)
-  const done = await db.one(`SELECT 1 AS x FROM sys_flags WHERE key = 'news_backfill'`);
-  if (!done && autoFollow) {
-    await db.query(
-      `INSERT INTO chat_members (chat_id, user_id, role)
-       SELECT $1, u.id, 'member' FROM users u WHERE u.status = 'active' AND NOT u.is_bot
-       ON CONFLICT DO NOTHING`,
-      [cached.chatId],
-    );
-    await db.query(`INSERT INTO sys_flags (key) VALUES ('news_backfill') ON CONFLICT DO NOTHING`);
-  }
   return cached;
-}
-
-/** A new account follows the news channel (it can leave like any channel). */
-async function subscribe(userId) {
-  if (!autoFollow) return;
-  const { chatId } = await ensure();
-  await db.query(`INSERT INTO chat_members (chat_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING`, [chatId, userId]);
 }
 
 /** Admin panel: publish a post. */
@@ -111,4 +87,4 @@ async function setHideCount(on) {
   return { ok: true, hide_count: !!on };
 }
 
-module.exports = { ensure, subscribe, post, info, setHideCount, setAutoFollow, USERNAME };
+module.exports = { ensure, post, info, setHideCount, USERNAME };

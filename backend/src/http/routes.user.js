@@ -353,7 +353,7 @@ router.post('/ads/:id/click', h(async (req, res) => res.json(await adsService.re
 router.get('/bots', h(async (req, res) => res.json(await botService.listMyBots(req.userId))));
 router.post('/bots', h(async (req, res) => res.json(await botService.createBot(req.userId, req.body))));
 router.patch('/bots/:id', h(async (req, res) => res.json(await botService.updateBot(req.userId, req.params.id, req.body))));
-router.post('/bots/:id/token', h(async (req, res) => res.json(await botService.regenerateToken(req.userId, req.params.id))));
+router.post('/bots/:id/token', h(async (req, res) => res.json(await botService.regenerateToken(req.userId, req.params.id, { disconnect: req.body?.disconnect_webhook === true }))));
 router.delete('/bots/:id', h(async (req, res) => res.json(await botService.deleteBot(req.userId, req.params.id))));
 router.post('/bots/:id/web-app', h(async (req, res) => res.json(await botService.webAppInit(req.userId, req.params.id, req.body))));
 router.post('/bots/:id/web-app-data', h(async (req, res) => res.json(await botService.webAppData(req.userId, req.params.id, req.body))));

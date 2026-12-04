@@ -53,25 +53,33 @@ function serializeMessage(m, { forAdmin = false } = {}) {
 }
 
 // ------------------------------------------------------------------ user side
-async function createTicket(userId, body = {}) {
-  rateLimit.enforce(`ticket:${userId}`, 5, 24 * 3600 * 1000, 'You can open up to 5 tickets a day');
+async function createTicket(userId, body = {}, { appealRestriction = null } = {}) {
   const subject = v.str(body.subject, { field: 'subject', min: 3, max: 150, required: true });
   const category = v.oneOf(body.category || 'other', CATEGORIES, 'category');
   const text = v.str(body.message, { field: 'message', min: 1, max: 4000, required: true });
   const device = v.str(body.device, { field: 'device', max: 120 }) || null;
   const mediaId = await ownImage(userId, body.media_id);
+  const priority = await require('./payment.service').isPremium(userId);
   const t = await db.tx(async (c) => {
+    if (appealRestriction) {
+      await c.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const existing = (await c.query(`SELECT id FROM support_tickets WHERE user_id = $1 AND appeal_restriction = $2
+        AND status IN ('open', 'pending') ORDER BY id DESC LIMIT 1`, [userId, appealRestriction])).rows[0];
+      if (existing) return { ...existing, duplicate: true };
+    }
+    rateLimit.enforce(`ticket:${userId}`, 5, 24 * 3600 * 1000, 'You can open up to 5 tickets a day');
     const r = await c.query(
       // Hushavia Plus: priority support — the ticket starts as "high", so it is answered first
-      `INSERT INTO support_tickets (user_id, subject, category, device, priority)
-       VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN 'high' ELSE 'normal' END) RETURNING *`,
-      [userId, subject, category, device, await require('./payment.service').isPremium(userId)], // eslint-disable-line global-require
+      `INSERT INTO support_tickets (user_id, subject, category, device, priority, appeal_restriction)
+       VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN 'high' ELSE 'normal' END, $6) RETURNING *`,
+      [userId, subject, category, device, priority, appealRestriction], // eslint-disable-line global-require
     );
     await c.query('INSERT INTO support_messages (ticket_id, from_user, text, media_id) VALUES ($1, TRUE, $2, $3)', [r.rows[0].id, text, mediaId]);
     return r.rows[0];
   });
-  bus.emit('support:new', { ticketId: t.id });
-  return getMine(userId, t.id);
+  if (!t.duplicate) bus.emit('support:new', { ticketId: t.id });
+  const result = await getMine(userId, t.id);
+  return t.duplicate ? { ...result, duplicate: true } : result;
 }
 
 async function listMine(userId) {
@@ -289,8 +297,9 @@ async function adminUpdate(ticketIdRaw, body = {}) {
     sets.push(`assigned_to = $${params.length}`);
   }
   if (sets.length) {
-    const r = await db.one(`UPDATE support_tickets SET ${sets.join(', ')}, updated_at = now() WHERE id = $1 RETURNING user_id`, params);
+    const r = await db.one(`UPDATE support_tickets SET ${sets.join(', ')}, updated_at = now() WHERE id = $1 RETURNING user_id, device, status`, params);
     if (!r) throw notFound('ticket_not_found', 'Ticket not found');
+    if (r.device === 'spam-bot' && body.status !== undefined) bus.emit('support:reply', { userId: r.user_id, ticketId: id });
   }
   return adminGet(id);
 }

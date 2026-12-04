@@ -74,6 +74,7 @@ class MessageNotifications {
         onDidReceiveNotificationResponse: _onResponse,
         onDidReceiveBackgroundNotificationResponse: notificationActionInBackground,
       );
+      await _removeLegacyCodePreviews();
     } catch (e) {
       debugPrint('Local notifications unavailable: $e'); // e.g. Windows desktop
     }
@@ -131,6 +132,36 @@ class MessageNotifications {
   /// Removes a chat's notification (the chat was opened).
   static String _histKey(int chatId) => 'notif_hist_$chatId';
 
+  static final _legacyCode = RegExp(r'Login code:\s*\*{0,2}[0-9]{6}\b', caseSensitive: false);
+
+  /// Keep Codes alerts generic before building or storing any notification preview.
+  static Map<String, dynamic> safeMessageData(Map<String, dynamic> data) {
+    if ('${data['security_notice']}' != '1' && data['security_notice'] != true &&
+        !_legacyCode.hasMatch('${data['body'] ?? ''}')) {
+      return data;
+    }
+    return {
+      'type': 'message',
+      'chat_id': data['chat_id'],
+      'message_id': data['message_id'],
+      'title': 'Hushavia',
+      'body': 'New security alert',
+    };
+  }
+
+  static Future<void> _removeLegacyCodePreviews() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    for (final key in prefs.getKeys().where((key) => key.startsWith('notif_hist_'))) {
+      final saved = prefs.getString(key);
+      if (saved == null || !_legacyCode.hasMatch(saved)) continue;
+      await prefs.remove(key);
+      final chatId = int.tryParse(key.substring('notif_hist_'.length));
+      if (chatId != null) await plugin.cancel(idFor(chatId));
+    }
+  }
+
   /// Adds a message to this chat's notification history (last 8, same message only once).
   static Future<List<Map<String, dynamic>>> _remember(int chatId, Map<String, dynamic> m) async {
     try {
@@ -140,7 +171,8 @@ class MessageNotifications {
       final raw = p.getString(_histKey(chatId));
       if (raw != null) {
         for (final x in jsonDecode(raw) as List) {
-          list.add(Map<String, dynamic>.from(x as Map));
+          final entry = Map<String, dynamic>.from(x as Map);
+          if (!_legacyCode.hasMatch('${entry['t'] ?? ''}')) list.add(entry);
         }
       }
       // older than a day: start fresh
@@ -180,6 +212,7 @@ class MessageNotifications {
       return;
     }
     if (data['type'] != 'message' || data['title'] == null) return;
+    data = safeMessageData(data);
     await init();
     final chatId = int.tryParse('${data['chat_id']}') ?? 0;
     // chats with a passcode: no message text on the lock screen

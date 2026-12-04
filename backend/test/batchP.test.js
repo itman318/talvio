@@ -143,17 +143,19 @@ test('BotForge creates and manages bots from a chat', async () => {
   const bfId = await botfather.ensure();
   assert.equal(await botfather.ensure(), bfId);
   const chat = await chats.getOrCreatePrivate(B.id, bfId);
-  const last = async () => db.one('SELECT * FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1', [chat.id, bfId]);
-  // wait for the bot's answer to THIS message (an answer to the previous one can arrive late)
+  const last = () => db.one('SELECT * FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1', [chat.id, bfId]);
+  const after = async (id) => {
+    for (let i = 0; i < 40; i += 1) {
+      const reply = await db.one('SELECT * FROM messages WHERE chat_id = $1 AND sender_id = $2 AND id > $3 ORDER BY id LIMIT 1', [chat.id, bfId, id]);
+      if (reply) return reply;
+      await flush(100);
+    }
+    assert.fail('BotForge did not answer');
+  };
   const send = async (text) => {
     rateLimit.reset();
     const mine = await messages.sendMessage(B.id, chat.id, { text });
-    for (let i = 0; i < 40; i += 1) {
-      await flush(100);
-      const m = await last();
-      if (m && Number(m.id) > Number(mine.id)) return m;
-    }
-    return last();
+    return after(mine.id);
   };
   assert.match((await send('/start')).text, /build and manage/);
   assert.match((await send('/newbot')).text, /choose a name/);
@@ -168,13 +170,11 @@ test('BotForge creates and manages bots from a chat', async () => {
   const me = await bots.callMethod(token, 'me');
   assert.equal(me.username, 'price_alert_bot');
 
-  await send('/setcommands');
-  const pick = await last();
+  const pick = await send('/setcommands');
   const choice = pick.reply_markup.inline_keyboard[0][0];
   assert.equal(choice.callback_data, `ecmd:${me.id}`);
   await bots.pressButton(B.id, pick.id, { data: choice.callback_data });
-  await flush();
-  assert.match((await last()).text, /one per line/);
+  assert.match((await after(pick.id)).text, /one per line/);
   assert.match((await send('start - Begin\n/gold - Gold price')).text, /2 commands saved/);
   assert.deepEqual((await bots.callMethod(token, 'commands.get')).map((c) => c.command), ['start', 'gold']);
 
@@ -192,9 +192,9 @@ test('BotForge creates and manages bots from a chat', async () => {
   // the button runs in the background: wait for it (up to 3 s) instead of a fixed pause
   for (let i = 0; i < 30 && (await db.one('SELECT group_privacy FROM bots WHERE user_id = $1', [me.id])).group_privacy; i += 1) await flush(100);
   assert.equal((await db.one('SELECT group_privacy FROM bots WHERE user_id = $1', [me.id])).group_privacy, false);
+  const beforeRevoke = await last();
   await bots.pressButton(B.id, list.id, { data: `rev:${me.id}` });
-  await flush();
-  assert.match((await last()).text, /New key/);
+  assert.match((await after(beforeRevoke.id)).text, /New key/);
   assert.equal((await bots.callMethod(token, 'me')).id, me.id);
   await bots.regenerateToken(B.id, me.id);
   await rejects(bots.callMethod(token, 'me'), 'invalid_token');
@@ -443,4 +443,143 @@ test('admin panel: server status, message search (groups only), a user’s group
   assert.equal((await ctl.botDetail(botId)).deleted, true);
   const forge = await db.one("SELECT id FROM users WHERE lower(username) = 'botforge'");
   if (forge) await rejects(ctl.deleteBotAdmin(root, forge.id), 'system_bot');
+});
+
+async function waitForBotReply(chatId, botId, predicate) {
+  for (let i = 0; i < 40; i += 1) {
+    const row = await db.one('SELECT * FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1', [chatId, botId]);
+    if (row && predicate(row)) return row;
+    await flush(75);
+  }
+  assert.fail('The expected official bot reply did not arrive');
+}
+
+test('BotForge transfer callback revokes the key and detaches the webhook; owner can emergency reset', async () => {
+  const created = await bots.createBot(B.id, { name: 'Handoff fixture', username: 'handoff_fixture_bot' });
+  const bot = created.bot.id;
+  await bots.callMethod(created.token, 'webhook.set', { url: 'https://provider.invalid/hook', secret_token: 'fixture' });
+  const forge = await botfather.ensure();
+  const chat = await chats.getOrCreatePrivate(B.id, forge);
+  await messages.sendMessage(B.id, chat.id, { text: '/transfer' });
+  const pick = await waitForBotReply(chat.id, forge, (r) => r.reply_markup?.inline_keyboard[0][0].callback_data === `xfer:${bot}`);
+  await bots.pressButton(B.id, pick.id, { data: `xfer:${bot}` });
+  await waitForBotReply(chat.id, forge, (r) => /Who should own/.test(r.text));
+  await messages.sendMessage(B.id, chat.id, { text: '@chand_p' });
+  const confirm = await waitForBotReply(chat.id, forge, (r) => r.reply_markup?.inline_keyboard[0][0].callback_data === `xferyes:${bot}`);
+  await bots.pressButton(B.id, confirm.id, { data: `xferyes:${bot}` });
+  await waitForBotReply(chat.id, forge, (r) => /belongs to its new owner/.test(r.text));
+  const recipientChat = await chats.getOrCreatePrivate(C.id, forge);
+  await waitForBotReply(recipientChat.id, forge, (r) => /Settings → My bots.*New key/.test(r.text));
+  assert.deepEqual(await db.one('SELECT owner_id, webhook_url, webhook_secret FROM bots WHERE user_id = $1', [bot]),
+    { owner_id: C.id, webhook_url: null, webhook_secret: null });
+  await rejects(bots.callMethod(created.token, 'me'), 'invalid_token');
+  await rejects(bots.regenerateToken(B.id, bot), 'bot_not_found');
+  const first = await bots.regenerateToken(C.id, bot);
+  await bots.callMethod(first.token, 'webhook.set', { url: 'https://provider.invalid/hook' });
+  const emergency = await bots.regenerateToken(C.id, bot, { disconnect: true });
+  assert.equal((await bots.callMethod(emergency.token, 'webhook.info')).url, '');
+  await rejects(bots.callMethod(first.token, 'me'), 'invalid_token');
+});
+
+test('HushaviaCodes sends generic offline notification while authorized chat keeps the code', async (t) => {
+  require('../src/realtime/socket');
+  const push = require('../src/services/push.service');
+  const calls = [];
+  t.mock.method(push, 'sendToUsers', async (_ids, notice, data) => { calls.push({ notice, data }); });
+  const sys = require('../src/services/sysbots.service');
+  const id = await sys.ensureOne('login');
+  const code = '314159'; // synthetic fixture; never printed or sent to a provider
+  await sys.sendLoginCode(B.id, code, '127.0.0.1');
+  for (let i = 0; i < 40 && !calls.some((c) => c.data.security_notice); i += 1) await flush(50);
+  const safe = calls.find((c) => c.data.security_notice);
+  assert.ok(safe);
+  assert.equal(safe.notice.body, 'New security alert');
+  assert.equal(JSON.stringify(calls).includes(code), false);
+  const chat = await chats.getOrCreatePrivate(B.id, id);
+  const { messages: rows } = await messages.listMessages(B.id, chat.id, {});
+  assert.equal(rows.some((r) => r.meta?.security_notice && r.text.includes(code)), true);
+});
+
+test('Play bot profile preserves balances and rejects stale Plus purchase callbacks', async (t) => {
+  const config = require('../src/config');
+  const original = config.playBotProfile;
+  t.after(() => { config.playBotProfile = original; });
+  config.playBotProfile = true;
+  const sys = require('../src/services/sysbots.service');
+  const wallet = await sys.ensureOne('wallet');
+  const plus = await sys.ensureOne('plus');
+  const wc = await chats.getOrCreatePrivate(B.id, wallet);
+  const pc = await chats.getOrCreatePrivate(B.id, plus);
+  const before = await db.one('SELECT coins, premium_until FROM users WHERE id = $1', [B.id]);
+  const stale = await sys.say('plus', pc.id, 'Pay coins for a plan?', [[{ text: 'Pay now', callback_data: 'buy:1' }]]);
+  const { messages: history } = await messages.listMessages(B.id, pc.id, {});
+  assert.equal(history.find((m) => m.id === stale.id).reply_markup, null);
+  await bots.pressButton(B.id, stale.id, { data: 'buy:1' });
+  await waitForBotReply(pc.id, plus, (r) => /Your coins/.test(r.text));
+  await messages.sendMessage(B.id, wc.id, { text: '/deposit' });
+  await waitForBotReply(wc.id, wallet, (r) => /show your balance/.test(r.text));
+  assert.deepEqual(await db.one('SELECT coins, premium_until FROM users WHERE id = $1', [B.id]), before);
+});
+
+test('ButtonsBot calendar rejects rollover and invalid meridiem', () => {
+  const { parseTime } = require('../src/services/buttonbot.service');
+  const now = new Date('2026-12-01T18:00:00Z');
+  for (const input of ['31.02 09:00', '00.12 09:00', '12.13 09:00', 'today 12.12 09:00', '13:00 pm', '00:00 am', '24:00', '12:60']) {
+    assert.equal(parseTime(input, now), null, input);
+  }
+  assert.equal(parseTime('29.02.2028 9:00 am', now).toISOString(), '2028-02-29T04:00:00.000Z');
+  assert.equal(parseTime('tomorrow 12:00 am', now).toISOString(), '2026-12-01T19:00:00.000Z');
+});
+
+
+test('SupportBot input survives a fresh worker, and SpamBot deduplicates appeals and receives replies', async () => {
+  const sys = require('../src/services/sysbots.service');
+  const support = require('../src/services/support.service');
+  const { execFile } = require('node:child_process');
+  const run = require('node:util').promisify(execFile);
+  const bot = await sys.ensureOne('support');
+  const chat = await chats.getOrCreatePrivate(A.id, bot);
+  const prior = await support.createTicket(A.id, { subject: 'Existing request', message: 'First ticket', device: sys.TAG });
+  await messages.sendMessage(A.id, chat.id, { text: '/new' });
+  await waitForBotReply(chat.id, bot, (r) => /write your new question/.test(r.text));
+  await run(process.execPath, ['-e', `
+    const sys = require('./src/services/sysbots.service');
+    const messages = require('./src/services/message.service');
+    require('./src/services/bot.service');
+    const db = require('./src/db');
+    (async () => {
+      const bot = await sys.ensureOne('support');
+      const chat = await require('./src/services/chat.service').getOrCreatePrivate(${A.id}, bot);
+      await messages.sendMessage(${A.id}, chat.id, { text: 'New request after restart' });
+      for (let i = 0; i < 50; i += 1) {
+        const done = await db.one('SELECT id FROM support_tickets WHERE subject = $1', ['New request after restart']);
+        if (done) { await db.close(); return; }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      process.exitCode = 1;
+      await db.close();
+    })().catch(() => { process.exitCode = 1; });
+  `], { cwd: path.join(__dirname, '..'), timeout: 10000 });
+  await messages.sendMessage(A.id, chat.id, { text: '/status' });
+  const status = await waitForBotReply(chat.id, bot, (r) => r.reply_markup?.inline_keyboard.flat().some((b) => b.callback_data === `reply:${prior.ticket.id}`));
+  await bots.pressButton(A.id, status.id, { data: `reply:${prior.ticket.id}` });
+  await waitForBotReply(chat.id, bot, (r) => /Type your reply/.test(r.text));
+  await messages.sendMessage(A.id, chat.id, { text: 'Reply to the older request' });
+  await waitForBotReply(chat.id, bot, (r) => r.text.includes(`Added to request #${prior.ticket.number}`));
+  await rejects(support.userReply(C.id, prior.ticket.id, { text: 'Not mine' }), 'ticket_not_found');
+
+  const spam = await sys.ensureOne('spam');
+  const appealChat = await chats.getOrCreatePrivate(C.id, spam);
+  await db.query("UPDATE users SET restricted_until = now() + interval '1 hour', restrict_reason = 'fixture' WHERE id = $1", [C.id]);
+  await messages.sendMessage(C.id, appealChat.id, { text: '/appeal Please check the restriction' });
+  await waitForBotReply(appealChat.id, spam, (r) => /answer here/.test(r.text));
+  await messages.sendMessage(C.id, appealChat.id, { text: '/appeal Please review this again' });
+  await waitForBotReply(appealChat.id, spam, (r) => /already in review/.test(r.text));
+  const tickets = await db.many("SELECT id FROM support_tickets WHERE user_id = $1 AND device = 'spam-bot'", [C.id]);
+  assert.equal(tickets.length, 1);
+  const admin = await db.one("INSERT INTO admins (email, name, role, password_hash) VALUES ('fixture@example.invalid','Fixture','super_admin','fixture') RETURNING id");
+  await support.adminReply(admin, tickets[0].id, { text: 'Reviewed the fixture', status: 'resolved' });
+  await waitForBotReply(appealChat.id, spam, (r) => /Reviewed the fixture/.test(r.text));
+  await messages.sendMessage(C.id, appealChat.id, { text: '/status' });
+  await waitForBotReply(appealChat.id, spam, (r) => /Appeal #/.test(r.text));
 });

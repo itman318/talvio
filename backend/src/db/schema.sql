@@ -1607,3 +1607,13 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS saved_tag VARCHAR(40);
 -- It never blocks anyone else; when SMS / WhatsApp verification starts, whoever proves the number gets it.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_phone VARCHAR(32);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_phone_at TIMESTAMPTZ;
+
+-- Durable input selection for official support bots; historical tickets remain unchanged.
+CREATE TABLE IF NOT EXISTS official_bot_input (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bot TEXT NOT NULL CHECK (bot IN ('support', 'spam')),
+  ticket_id BIGINT,
+  PRIMARY KEY (user_id, bot)
+);
+ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS appeal_restriction TEXT;
+ALTER TABLE media ADD COLUMN IF NOT EXISTS verification_proof BOOLEAN NOT NULL DEFAULT FALSE;

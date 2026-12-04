@@ -66,8 +66,8 @@ async function ensure() {
 const COMMANDS = [
   { command: 'newbot', description: 'Create a new bot' },
   { command: 'mybots', description: 'Edit your bots' },
-  { command: 'token', description: 'Get a bot’s API token' },
-  { command: 'revoke', description: 'Make a new token (the old one stops working)' },
+  { command: 'token', description: 'Find New key in Settings → My bots' },
+  { command: 'revoke', description: 'Find key reset in Settings → My bots' },
   { command: 'setname', description: 'Change a bot’s name' },
   { command: 'setdescription', description: 'Change the text people see before they start the bot' },
   { command: 'setcommands', description: 'Change the list of commands' },
@@ -255,7 +255,7 @@ async function runAction(userId, chatId, action, botId, messageId = null) {
     case 'tok':
     case 'rev':
     case 'revyes':
-      return say(chatId, `Open Settings → My bots → @${b.username} → New key. Your current key stays active until you confirm there.`);
+      return say(chatId, `Open Settings → My bots → @${b.username} → New key. Your current key stays active until you confirm there. For a compromised key, choose Emergency reset in the same screen to disconnect the webhook too.`);
     case 'priv': {
       await bots.updateBot(userId, b.id, { group_privacy: !b.group_privacy });
       return show(botCard(await ownedBot(userId, b.id)));
@@ -335,19 +335,19 @@ async function runAction(userId, chatId, action, botId, messageId = null) {
         });
       }
       return show({
-        text: `🔌 Webhook for @${b.username}:\n${b.webhook_url}\n\nRemove it to switch the bot back to polling (getUpdates).`,
+        text: `🔌 @${b.username} has a webhook connected. Remove it to switch back to polling (getUpdates).`,
         markup: kb([[btn('🧹 Remove webhook', `hookoff:${b.id}`)], [btn('« Back to bot', `bot:${b.id}`)]]),
       });
     }
     case 'hookoff':
-      await db.query('UPDATE bots SET webhook_url = NULL WHERE user_id = $1 AND owner_id = $2', [b.id, userId]);
+      await db.query('UPDATE bots SET webhook_url = NULL, webhook_secret = NULL, webhook_error = NULL, webhook_error_at = NULL WHERE user_id = $1 AND owner_id = $2', [b.id, userId]);
       return show(botCard(await ownedBot(userId, b.id)));
     case 'ebio':
       await setState(userId, 'set_bio', { bot: b.id });
       return say(chatId, `OK. Send the new about text for @${b.username} — the short line on its profile (up to 120 characters). /empty clears it.`);
     case 'xfer':
       await setState(userId, 'transfer', { bot: b.id });
-      return say(chatId, `🤝 Who should own @${b.username} from now on? Send their @username.\n\nThey get full control (keys, settings, delete) and you lose it. /cancel to stop.`);
+      return say(chatId, `🤝 Who should own @${b.username} from now on? Send their @username.\n\nTransfer revokes the current API key and disconnects the webhook. The new owner creates their own key. /cancel to stop.`);
     case 'del':
       return show({
         text: `Delete @${b.username}? This can’t be undone and the username becomes free.`,
@@ -432,7 +432,7 @@ async function onMessage(userId, chatId, row) {
             '',
             'You can now add a description, commands and a profile photo — see /mybots.',
             '',
-            'Open Settings → My bots → this bot → New key to obtain your API key securely.',
+            `In the app, open Settings → My bots → @${r.bot.username} → New key. BotForge never sends keys in chat.`,
           ].join('\n'),
           kb([[btn('⚙️ Manage bot', `bot:${r.bot.id}`), { text: '💬 Open bot', url: link(r.bot.username) }], [btn('📖 For developers', 'api')]]),
         );
@@ -510,18 +510,12 @@ async function onCallback(userId, chatId, messageId, data) {
       const st = await getState(userId);
       const b = await ownedBot(userId, id);
       if (!st || st.step !== 'transfer_confirm' || !b || Number(st.data.bot) !== b.id) return say(chatId, 'That transfer expired. Start again with /transfer.');
-      const max = await require('./settings.service').get('max_bots_per_user'); // eslint-disable-line global-require
-      const n = await db.one('SELECT count(*)::int AS n FROM bots WHERE owner_id = $1', [st.data.to]);
-      if (n.n >= max) return say(chatId, `They already have ${max} bots — the most anyone can have.`);
-      await db.query('UPDATE bots SET owner_id = $2 WHERE user_id = $1 AND owner_id = $3', [b.id, st.data.to, userId]);
+      await lazy.bots().transferBot(userId, b.id, st.data.to);
       await clearState(userId);
-      // tell the new owner (in their BotForge chat, if they have one)
-      const me = await ensure();
-      const theirs = await db.one(
-        `SELECT c.id FROM chats c JOIN chat_members a ON a.chat_id = c.id AND a.user_id = $1 JOIN chat_members t ON t.chat_id = c.id AND t.user_id = $2 WHERE c.type = 'private' LIMIT 1`,
-        [me, st.data.to],
-      );
-      if (theirs) await say(theirs.id, `🤝 You now own @${b.username}. Send /mybots to manage it — make a new key with /token.`).catch(() => {});
+      // The recipient may never have opened BotForge.
+      await ensure().then((me) => require('./chat.service').getOrCreatePrivate(st.data.to, me))
+        .then((chat) => say(chat.id, `🤝 You now own @${b.username}. Open Settings → My bots → @${b.username} → New key. The previous key and webhook no longer work.`))
+        .catch(() => {});
       return say(chatId, `✅ @${b.username} now belongs to its new owner.`, kb([[btn('« Back to bot list', 'list')]]));
     }
     if (action === 'new') {

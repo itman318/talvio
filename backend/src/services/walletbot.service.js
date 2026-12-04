@@ -51,6 +51,8 @@ function line(sym, p) {
   return `**${name}** (${sym.toUpperCase()}): ${money(Number(x.usd), 'usd')} · ${money(Number(x.pkr), 'pkr')}${arrow}`;
 }
 
+const play = () => require('../config').playBotProfile;
+
 const HELP = [
   '👛 Hi! I’m your Hushavia Wallet assistant.',
   '',
@@ -77,10 +79,11 @@ async function onMessage(userId, chatId, row) {
   const m = /^\/?(\w+)(?:@\w+)?\s*(.*)$/s.exec(text);
   const cmd = m ? m[1].toLowerCase() : '';
   const arg = m ? m[2].trim().toLowerCase().replace(/^\$/, '') : '';
-  if (!text || cmd === 'start' || cmd === 'help') return say(HELP, [[{ text: '🪙 Balance', callback_data: 'balance' }, { text: '📈 Prices', callback_data: 'prices' }]]);
+  if (!text || cmd === 'start' || cmd === 'help') return say(play() ? HELP.split('\n').filter((line) => !line.startsWith('/deposit')).join('\n') : HELP, [[{ text: '🪙 Balance', callback_data: 'balance' }, { text: '📈 Prices', callback_data: 'prices' }]]);
   if (cmd === 'balance') return balance(userId, chatId);
   if (cmd === 'history') return history(userId, chatId);
   if (cmd === 'deposit') {
+    if (play()) return say('This bot can show your balance and activity.');
     try {
       const d = await require('./deposit.service').myAddress(userId); // eslint-disable-line global-require
       return say([

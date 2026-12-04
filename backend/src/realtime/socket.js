@@ -142,6 +142,7 @@ function previewText(message) {
 }
 
 function previewRaw(message) {
+  if (message.meta?.security_notice || message.sender?.username?.toLowerCase() === 'hushaviacodes') return 'New security alert';
   if (message.view_once) return message.type === 'voice' ? '🎤 View once voice message' : message.type === 'video' ? '🎬 View once video' : '📷 View once photo';
   switch (message.type) {
     case 'image':
@@ -231,6 +232,12 @@ async function pushNewMessage({ chatId, message, memberIds, senderId, only }) {
   }
   const targets = rows.filter((r) => !r.is_locked).map((r) => r.user_id);
   if (targets.length === 0) return;
+  if (message.meta?.security_notice || message.sender?.username?.toLowerCase() === 'hushaviacodes') {
+    await push.sendToUsers(targets, { title: 'Hushavia', body: 'New security alert' },
+      { type: 'message', chat_id: chatId, message_id: message.id, security_notice: 1 },
+      { dataOnlyAndroid: true });
+    return;
+  }
   const chat = await db.one('SELECT type, title, avatar_media_id FROM chats WHERE id = $1', [chatId]);
   const plain = targets.filter((id) => noPreview.has(Number(id)));
   // the picture next to the notification: the group's photo, or the sender's when anyone may see it

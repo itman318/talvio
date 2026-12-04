@@ -176,7 +176,7 @@ async function getAccessible(userId, mediaIdRaw) {
   const highlightVisible = require('./story.service').highlightVisibleSql('$2');
   const m = await db.one(
     `SELECT m.* FROM media m
-     WHERE m.id = $1 AND (
+     WHERE m.id = $1 AND (NOT m.verification_proof OR m.uploader_id = $2) AND (
        m.is_public
        OR m.uploader_id = $2
        OR EXISTS (
@@ -221,7 +221,7 @@ async function isViewOnce(mediaId) {
 }
 
 async function getPublic(mediaIdRaw) {
-  const m = await db.one('SELECT * FROM media WHERE id = $1 AND is_public', [v.id(mediaIdRaw, 'media_id')]);
+  const m = await db.one('SELECT * FROM media WHERE id = $1 AND is_public AND NOT verification_proof', [v.id(mediaIdRaw, 'media_id')]);
   if (!m) throw notFound('media_not_found', 'File not found');
   return m;
 }

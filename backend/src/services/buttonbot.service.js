@@ -131,9 +131,10 @@ function parseButtons(raw) {
 function parseTime(raw, now = new Date()) {
   const t = String(raw || '').trim().toLowerCase();
   const m = /^(?:(today|tomorrow)\s+)?(?:(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?\s+)?(\d{1,2})[:.](\d{2})\s*(am|pm)?$/.exec(t);
-  if (!m) return null;
+  if (!m || (m[1] && m[2])) return null;
   let h = Number(m[5]);
   const min = Number(m[6]);
+  if (m[7] && (h < 1 || h > 12)) return null;
   if (m[7] === 'pm' && h < 12) h += 12;
   if (m[7] === 'am' && h === 12) h = 0;
   if (h > 23 || min > 59) return null;
@@ -149,12 +150,14 @@ function parseTime(raw, now = new Date()) {
   } else if (m[1] === 'tomorrow') {
     d += 1;
   }
-  let at = new Date(Date.UTC(y, mo, d, h, min) - TZ_OFFSET_MIN * 60000);
+  const calendar = new Date(Date.UTC(y, mo, d, h, min));
+  if (m[2] && (calendar.getUTCFullYear() !== y || calendar.getUTCMonth() !== mo || calendar.getUTCDate() !== d)) return null;
+  let at = new Date(calendar.getTime() - TZ_OFFSET_MIN * 60000);
   if (!m[1] && !m[2] && at <= now) at = new Date(at.getTime() + 24 * 3600 * 1000); // "18:30" already passed today → tomorrow
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
-const pkTime = (d) => new Date(d).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const pkTime = (d) => new Date(d).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZoneName: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** What the person sent as the post: text, or a photo / video / GIF with its caption. */
 function postFrom(row) {
@@ -215,7 +218,7 @@ async function askPlace(userId, chatId, s, when) {
   const places = await placesFor(userId);
   if (!places.length) return say(chatId, 'You don’t run a channel or group yet. Forward the post instead — the buttons go with it.');
   await patchState(userId, { when: when ? when.toISOString() : null, step: 'ready' });
-  return say(chatId, when ? `🕓 ${pkTime(when)} — where should it go?` : '📣 Where should I publish it?', [
+  return say(chatId, when ? `🕓 ${pkTime(when)} (Pakistan time). Choose where to schedule it:` : '📣 Where should I publish it?', [
     ...places.map((p) => [btn(`${p.type === 'channel' ? '📣' : '👥'} ${p.title}`.slice(0, 60), `bb:to:${p.id}`)]),
     [btn('✖️ Cancel', 'bb:back')],
   ]);

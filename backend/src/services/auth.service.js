@@ -271,7 +271,6 @@ async function loginWithTarget(target, kind, device, ip) {
       : await db.one('INSERT INTO users (phone) VALUES ($1) ON CONFLICT (phone) DO NOTHING RETURNING *', [target]);
     if (user) {
       isNew = true;
-      require('./news.service').subscribe(user.id).catch(() => null); // eslint-disable-line global-require
     }
     else user = await findUserByTarget(target, kind);
   }

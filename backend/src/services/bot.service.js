@@ -184,11 +184,40 @@ async function updateBot(ownerId, botIdRaw, body = {}) {
   return serializeBot(r, r);
 }
 
-async function regenerateToken(ownerId, botIdRaw) {
+async function regenerateToken(ownerId, botIdRaw, { disconnect = false } = {}) {
   const bot = await ownedBot(ownerId, botIdRaw);
   const token = newToken(bot.user_id);
-  await db.query('UPDATE bots SET token_hash = $2 WHERE user_id = $1', [bot.user_id, sha256(token)]);
+  const changed = await db.one(`UPDATE bots SET token_hash = $2,
+    webhook_url = CASE WHEN $4 THEN NULL ELSE webhook_url END,
+    webhook_secret = CASE WHEN $4 THEN NULL ELSE webhook_secret END,
+    webhook_error = CASE WHEN $4 THEN NULL ELSE webhook_error END,
+    webhook_error_at = CASE WHEN $4 THEN NULL ELSE webhook_error_at END
+    WHERE user_id = $1 AND owner_id = $3 RETURNING user_id`, [bot.user_id, sha256(token), ownerId, disconnect]);
+  if (!changed) throw notFound('bot_not_found', 'Bot not found');
+  waiters.emit(`bot:${bot.user_id}`);
   return { token, classic_token: classicToken(token) };
+}
+
+async function transferBot(ownerId, botId, targetId) {
+  const max = await settings.get('max_bots_per_user');
+  await db.tx(async (c) => {
+    const target = (await c.query("SELECT id FROM users WHERE id = $1 AND status = 'active' AND NOT is_bot FOR UPDATE", [targetId])).rows[0];
+    if (!target || targetId === ownerId) throw badRequest('invalid_owner', 'Choose another active user');
+    const { n } = (await c.query('SELECT count(*) AS n FROM bots WHERE owner_id = $1', [targetId])).rows[0];
+    if (n >= max) throw badRequest('bot_limit', `The new owner already has ${max} bots`);
+    const changed = (await c.query(`UPDATE bots SET owner_id = $2, token_hash = $4,
+      webhook_url = NULL, webhook_secret = NULL, webhook_error = NULL, webhook_error_at = NULL
+      WHERE user_id = $1 AND owner_id = $3 AND user_id <> owner_id RETURNING user_id`,
+    [botId, targetId, ownerId, sha256(randomToken(32))])).rows[0];
+    if (!changed) throw notFound('bot_not_found', 'Bot not found');
+  });
+  waiters.emit(`bot:${botId}`);
+}
+
+async function requireCurrentKey(bot) {
+  if (!(await db.one('SELECT 1 FROM bots WHERE user_id = $1 AND token_hash = $2', [bot.user_id, bot.token_hash]))) {
+    throw unauthorized('invalid_token', 'Invalid bot token');
+  }
 }
 
 async function deleteBot(ownerId, botIdRaw) {
@@ -249,7 +278,7 @@ async function deliverWebhook(botId) {
   delivering.add(botId);
   try {
     for (;;) {
-      const b = await db.one('SELECT webhook_url, webhook_secret, api_version FROM bots WHERE user_id = $1 AND status = $2', [botId, 'active']);
+      const b = await db.one('SELECT webhook_url, webhook_secret, api_version, token_hash FROM bots WHERE user_id = $1 AND status = $2', [botId, 'active']);
       if (!b || !b.webhook_url) return;
       const u = await db.one('SELECT * FROM bot_updates WHERE bot_id = $1 ORDER BY id LIMIT 1', [botId]);
       if (!u || new Date(u.next_attempt_at).getTime() > Date.now()) return;
@@ -263,6 +292,7 @@ async function deliverWebhook(botId) {
           ? { 'X-Hushavia-Webhook-Secret': b.webhook_secret, ...(cls ? { 'X-Telegram-Bot-Api-Secret-Token': b.webhook_secret } : {}) }
           : {};
         // the hook address is chosen by the bot's owner: never the server itself or its private network
+        if (!(await db.one('SELECT 1 FROM bots WHERE user_id = $1 AND token_hash = $2 AND webhook_url = $3', [botId, b.token_hash, b.webhook_url]))) return;
         const res = await require('../utils/safeFetch').safeFetch(b.webhook_url, { // eslint-disable-line global-require
           method: 'POST',
           headers: {
@@ -276,10 +306,10 @@ async function deliverWebhook(botId) {
         });
         if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
         await db.query('DELETE FROM bot_updates WHERE id = $1', [u.id]);
-        await db.query('UPDATE bots SET webhook_error = NULL WHERE user_id = $1 AND webhook_error IS NOT NULL', [botId]);
+        await db.query('UPDATE bots SET webhook_error = NULL WHERE user_id = $1 AND token_hash = $2 AND webhook_error IS NOT NULL', [botId, b.token_hash]);
       } catch (err) {
         await db.query('UPDATE bot_updates SET attempts = attempts + 1, next_attempt_at = now() + make_interval(secs => LEAST(3600, 5 * power(2, LEAST(attempts, 10)))::int) WHERE id = $1', [u.id]);
-        await db.query('UPDATE bots SET webhook_error = $2, webhook_error_at = now() WHERE user_id = $1', [botId, String(err.message).slice(0, 300)]);
+        await db.query('UPDATE bots SET webhook_error = $2, webhook_error_at = now() WHERE user_id = $1 AND token_hash = $3', [botId, String(err.message).slice(0, 300), b.token_hash]);
         if (u.attempts + 1 >= 20) await archiveUpdates('id = $1', [u.id], 'delivery_failed'); // give up on this one
         return;
       }
@@ -445,6 +475,7 @@ async function getUpdates(bot, q = {}) {
     });
     rows = await read();
   }
+  await requireCurrentKey(bot);
   return rows.map((r) => ({ update_id: Number(r.id), ...r.payload }));
 }
 
@@ -708,9 +739,10 @@ async function setWebhook(bot, p) {
   const secret = p.secret_token ? String(p.secret_token) : null;
   if (secret && !/^[A-Za-z0-9_-]{1,256}$/.test(secret)) throw badRequest('invalid_secret', 'secret_token: 1–256 characters A-Z a-z 0-9 _ -');
   // which event format the hook gets: v1 updates, or (set through API v2) signed Hushavia events
-  await db.query(`UPDATE bots SET webhook_url = $2, webhook_secret = $3, webhook_error = NULL, api_version = $4 WHERE user_id = $1`, [
-    bot.user_id, url, secret, ['v2', 'cls'].includes(p.api_version) ? p.api_version : 'v1',
+  const changed = await db.one(`UPDATE bots SET webhook_url = $2, webhook_secret = $3, webhook_error = NULL, api_version = $4 WHERE user_id = $1 AND token_hash = $5 RETURNING user_id`, [
+    bot.user_id, url, secret, ['v2', 'cls'].includes(p.api_version) ? p.api_version : 'v1', bot.token_hash,
   ]);
+  if (!changed) throw unauthorized('invalid_token', 'Invalid bot token');
   if (url) deliverWebhook(bot.user_id).catch(() => {});
   return true;
 }
@@ -740,12 +772,14 @@ async function callMethod(token, method, params = {}, file = null) {
       return getUpdates(bot, params);
     case 'webhook.set':
       return setWebhook(bot, params);
-    case 'webhook.delete':
-      await db.query('UPDATE bots SET webhook_url = NULL, webhook_secret = NULL WHERE user_id = $1', [bot.user_id]);
+    case 'webhook.delete': {
+      const changed = await db.one('UPDATE bots SET webhook_url = NULL, webhook_secret = NULL WHERE user_id = $1 AND token_hash = $2 RETURNING user_id', [bot.user_id, bot.token_hash]);
+      if (!changed) throw unauthorized('invalid_token', 'Invalid bot token');
       if (params.drop_pending_updates === true || params.drop_pending_updates === 'true') {
         await db.query('DELETE FROM bot_updates WHERE bot_id = $1', [bot.user_id]);
       }
       return true;
+    }
     case 'webhook.info':
       return getWebhookInfo(bot);
     case 'webhook.failed':
@@ -1120,6 +1154,7 @@ module.exports = {
   listMyBots,
   updateBot,
   regenerateToken,
+  transferBot,
   deleteBot,
   authenticate,
   callMethod,

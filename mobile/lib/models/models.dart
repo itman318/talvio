@@ -493,7 +493,9 @@ class Message {
       meta != null && meta!['call'] is Map ? Map<String, dynamic>.from(meta!['call'] as Map) : null;
 
   /// Short text used in the chat list and notifications.
-  String get preview => _plainMarks(_preview);
+  String get preview => meta?['security_notice'] == true || sender?.username?.toLowerCase() == 'hushaviacodes'
+      ? 'New security alert'
+      : _plainMarks(_preview);
 
   /// Without **bold** / _italic_ / ~strike~ / `code` / ||spoiler|| marks.
   static String _plainMarks(String t) => t

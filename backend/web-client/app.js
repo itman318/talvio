@@ -129,6 +129,7 @@
   }
 
   function preview(m) {
+    if (m?.meta?.security_notice || m?.sender?.username?.toLowerCase() === 'hushaviacodes') return 'New security alert';
     if (!m) return '';
     if (m.view_once) return m.type === 'voice' ? '🎤 View once voice message' : m.type === 'video' ? '🎬 View once video' : '📷 View once photo';
     switch (m.type) {

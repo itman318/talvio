@@ -310,11 +310,15 @@ class _BotEditScreenState extends State<BotEditScreen> {
     }
   }
 
-  Future<void> _newKey() async {
-    if (!await confirm(context, 'Create a new key?', 'The old key stops working right away. Put the new key in your bot’s code.', ok: 'Create')) return;
+  Future<void> _newKey({bool emergency = false}) async {
+    if (!await confirm(context, emergency ? 'Reset key and webhook?' : 'Create a new key?',
+        emergency ? 'The old key stops working immediately and webhook delivery is disconnected.'
+            : 'The old key stops working right away. Put the new key in your bot’s code.', ok: emergency ? 'Reset' : 'Create')) {
+      return;
+    }
     if (!mounted) return;
     try {
-      final r = await context.read<AppServices>().api.post('/bots/${_bot.id}/token') as Map;
+      final r = await context.read<AppServices>().api.post('/bots/${_bot.id}/token', {'disconnect_webhook': emergency}) as Map;
       if (mounted) await showTokenDialog(context, '${r['token']}', classic: r['classic_token'] as String?);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -398,6 +402,7 @@ class _BotEditScreenState extends State<BotEditScreen> {
                 if (mounted) showInfo(this.context, 'Link copied');
               }),
               (Icons.key_rounded, 'New key', _newKey),
+              (Icons.security_rounded, 'Emergency reset', () => _newKey(emergency: true)),
             ])
               Expanded(
                 child: Padding(

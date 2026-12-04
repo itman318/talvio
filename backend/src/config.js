@@ -26,6 +26,7 @@ function int(name, def) {
 
 const config = {
   isProd,
+  playBotProfile: env.HUSHAVIA_BOT_DISTRIBUTION === 'play',
   port: int('PORT', 4000),
   trustProxy: env.TRUST_PROXY === 'true',
   corsOrigins: (env.CORS_ORIGINS || '*')

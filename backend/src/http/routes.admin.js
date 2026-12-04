@@ -186,7 +186,11 @@ router.post('/admins', requireAdmin('admins'), h(async (req, res) => res.json(aw
 router.patch('/admins/:id', requireAdmin('admins'), h(async (req, res) => res.json(await admin.updateAdmin(req.admin, req.params.id, req.body, req.ip))));
 
 // verification requests from @HushaviaVerifyBot
-router.get('/verify-requests', requireAdmin('users.verify'), h(async (req, res) => res.json(await require('../services/verifybot.service').adminList(req.query))));
+router.get('/verify-requests', requireAdmin('users.verify'), h(async (req, res) => res.json(await require('../services/verifybot.service').adminList(req.query, req.admin))));
+router.get('/verify-requests/:id/media/:mid', requireAdmin('users.verify'), h(async (req, res) => {
+  const proof = await require('../services/verifybot.service').reviewerProof(req.admin, req.params.id, req.params.mid);
+  require('./routes.user').sendMedia(res, proof, false, null, true);
+}));
 router.post('/verify-requests/:id', requireAdmin('users.verify'), h(async (req, res) => res.json(await require('../services/verifybot.service').adminDecide(req.admin, req.params.id, req.body, req.ip))));
 
 // the official @HushaviaNews channel
@@ -281,7 +285,7 @@ router.get('/logs', requireAdmin('logs.view'), h(async (req, res) => res.json(aw
 
 // media (for reviewing reported content)
 router.get('/media/:id', requireAdmin('media'), h(async (req, res) => {
-  const m = await db.one('SELECT * FROM media WHERE id = $1', [v.id(req.params.id, 'media_id')]);
+  const m = await db.one('SELECT m.* FROM media m WHERE m.id = $1 AND NOT m.verification_proof AND NOT EXISTS (SELECT 1 FROM verify_requests r WHERE r.media_ids @> jsonb_build_array(m.id))', [v.id(req.params.id, 'media_id')]);
   if (!m) throw notFound('media_not_found', 'File not found');
   let preview = null; // ?v=p → the small version (photo preview / video poster) for the panel's grids
   if (req.query.v === 'p') preview = await require('../services/media.service').previewPath(m, 'p').catch(() => null); // eslint-disable-line global-require

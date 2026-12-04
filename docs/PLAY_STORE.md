@@ -51,3 +51,17 @@ phone screenshots from the `ci-app` branch (the emulator test saves them on ever
 ## 5. Content rating & permissions
 - Content rating questionnaire: messaging app with user-generated content and user interaction.
 - Permissions are explained in-app when first needed: camera, microphone, contacts, location, notifications.
+
+## Official bot profile
+
+A dedicated Play backend instance can set `HUSHAVIA_BOT_DISTRIBUTION=play` at startup.
+The server applies it to every request it serves. WalletBot keeps balance and
+history, and PlusBot keeps status and benefits. The Play bot profile suppresses
+deposit guidance and paid Plus prompts and treats old purchase callbacks as
+status requests. Leave the variable unset for the existing web and direct
+distribution. The profile does not use device headers, accounts, or reviewer
+identities to decide which experience to show.
+
+A separate, fixed Play app endpoint and a review of the app and backend purchase
+surfaces outside these two bots are still required before Play distribution.
+The current release workflow does not create that separate deployment profile.

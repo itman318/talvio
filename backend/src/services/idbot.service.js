@@ -84,7 +84,7 @@ const HELP = [
   '• Send @username → the ID of that person, bot, group or channel',
   '• Add me to a group and send /id → the group’s ID',
   '',
-  'Group and channel IDs start with −100 — that’s how bots use them.',
+  `User and bot IDs are positive (example: 12345). Group and channel IDs use the Classic Bot API format (example: ${gid(12345)}).`,
 ].join('\n');
 
 async function onMessage(userId, chatId, row) {
@@ -108,11 +108,11 @@ async function onMessage(userId, chatId, row) {
   // a forwarded message: who wrote it originally?
   if (row.forwarded_from_name || row.forward_source_id) {
     if (row.forwarded_from_user_id) {
-      const u = await db.one('SELECT * FROM users WHERE id = $1', [row.forwarded_from_user_id]);
+      const u = await db.one('SELECT * FROM users WHERE id = $1 AND status = \'active\'', [row.forwarded_from_user_id]);
       if (u) return say(chatId, await describeUser(u, '↪️ Forwarded from'), [copyBtn('Copy ID', u.id)]);
     }
     if (row.forward_source_id) {
-      const src = await db.one('SELECT c.id, c.type, c.title FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = $1', [row.forward_source_id]);
+      const src = await db.one('SELECT c.id, c.type, c.title FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = $1 AND (c.is_public OR EXISTS (SELECT 1 FROM chat_members cm WHERE cm.chat_id = c.id AND cm.user_id = $2)) AND NOT c.is_suspended', [row.forward_source_id, userId]);
       if (src && src.type !== 'private') {
         return say(chatId, [`↪️ Forwarded from a ${kindOf(src).toLowerCase()}`, '', `📣 ${src.title}`, `🆔 ${kindOf(src)} ID: \`${gid(src.id)}\``].join('\n'), [copyBtn(`Copy ${kindOf(src).toLowerCase()} ID`, gid(src.id))]);
       }
@@ -123,9 +123,9 @@ async function onMessage(userId, chatId, row) {
   // "@username" → look it up
   const at = /^@?([A-Za-z][A-Za-z0-9_]{2,31})$/.exec(text);
   if (at && !text.startsWith('/') && text.startsWith('@')) {
-    const u = await db.one(`SELECT * FROM users WHERE lower(username) = lower($1) AND status <> 'deleted'`, [at[1]]);
+    const u = await db.one(`SELECT * FROM users WHERE lower(username) = lower($1) AND status = 'active'`, [at[1]]);
     if (u) return say(chatId, await describeUser(u, `🔎 @${u.username}`), [copyBtn('Copy ID', u.id)]);
-    const c = await db.one(`SELECT id, type, title FROM chats WHERE lower(username) = lower($1)`, [at[1]]).catch(() => null);
+    const c = await db.one(`SELECT id, type, title FROM chats WHERE lower(username) = lower($1) AND is_public AND NOT is_suspended`, [at[1]]).catch(() => null);
     if (c) return say(chatId, [`🔎 @${at[1]}`, '', `📣 ${c.title}`, `🆔 ${kindOf(c)} ID: \`${gid(c.id)}\``].join('\n'), [copyBtn('Copy ID', gid(c.id))]);
     return say(chatId, `I couldn’t find @${at[1]} on Hushavia.`);
   }

@@ -1707,7 +1707,7 @@
       el('h3', { style: 'font-size:15px' }, 'History'), history,
       newsCard());
 
-    // the official @HushaviaNews channel: every user is subscribed, posts arrive like any channel post
+    // the official @HushaviaNews channel: readers choose to follow, posts arrive like any channel post
     function newsCard() {
       const text = el('textarea', { rows: 5, maxlength: 4000, placeholder: 'e.g. 🎉 New in Hushavia: business catalogs! Open a shop from Settings → Hushavia Business.' });
       const silent = el('input', { type: 'checkbox', id: 'n-silent' });
@@ -1738,6 +1738,11 @@
         el('h3', { style: 'font-size:15px;margin-top:0' }, '📣 Hushavia News channel'), stats,
         el('label', { class: 'check', for: 'n-hide', style: 'margin-top:8px' }, hide, 'Hide the subscriber count in the app (people see “Official channel”)'),
         el('div', { class: 'field', style: 'margin-top:10px' }, el('label', {}, 'Post'), text),
+        el('button', { class: 'btn small', onclick: () => {
+          if (text.value.trim()) return toast('Clear the composer before inserting a template', true);
+          text.value = '**What’s new in Hushavia**\n\n• [Change and who it helps]\n• [How to find it in the app]\n\nAvailability: [version or rollout details]';
+          text.focus();
+        } }, 'Insert release-note template'),
         el('label', { class: 'check', for: 'n-silent' }, silent, 'Send without sound'),
         post,
         el('h4', { style: 'margin:16px 0 6px' }, 'Latest posts'), posts);
@@ -2201,7 +2206,7 @@
       for (const p of r.photos) {
         const slot = el('div', {}, el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:4px' }, p.label));
         pics.append(slot);
-        mediaPreview({ admin_url: `/api/admin/media/${p.media_id}`, mime: 'image/jpeg', name: p.label }).then((n) => slot.append(n));
+        mediaPreview({ admin_url: `/api/admin/verify-requests/${r.id}/media/${p.media_id}`, mime: 'image/jpeg', name: p.label }).then((n) => slot.append(n));
       }
       const info = r.fields
         ? el('div', { class: 'kv', style: 'margin-top:10px' }, r.fields.map((f) => [el('div', {}, f.label), el('div', { style: 'white-space:pre-wrap' }, f.value)]))
