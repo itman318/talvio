@@ -4,149 +4,122 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hushavia Bot API</title>
-<meta name="description" content="Build bots for Hushavia with the Hushavia Bot API v2: methods, events, webhooks and ready-to-run examples.">
+<meta name="description" content="Build bots for Hushavia: methods, events, signed webhooks and ready-to-run examples in Python, Node.js and PHP.">
+<meta name="theme-color" content="#6d4aff">
+<meta property="og:title" content="Hushavia Bot API">
+<meta property="og:description" content="Build bots for Hushavia with simple HTTPS calls — methods, events, hooks and examples.">
 <link rel="icon" href="/web/icon.svg">
-<link rel="stylesheet" href="/developers/docs.css?v=1">
+<link rel="preload" href="/web/fonts/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/developers/docs.css?v=2">
 </head>
 <body>
 <header class="top">
-  <div class="wrap row">
-    <a class="brand" href="#top"><span class="logo">H</span> Hushavia <b>Bot API</b></a>
-    <nav>
-      <a href="#start">Start</a><a href="#methods">Methods</a><a href="#events">Events</a><a href="#examples">Examples</a>
-    </nav>
+  <div class="in">
+    <button class="iconbtn menu" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="#overview"><img src="/web/icon.svg" alt=""> Hushavia <span class="tag">Bot API v2</span></a>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search the API" autocomplete="off" aria-label="Search methods and events"><kbd>/</kbd></label>
+    <button class="iconbtn" id="theme" type="button" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
   </div>
 </header>
 
-<main class="wrap" id="top">
-<section class="hero">
-  <h1>Build a bot for Hushavia</h1>
-  <p class="lead">Bots are accounts that a program runs. People chat with them, press their buttons, add them to groups and open their mini apps. You write the program in any language — it talks to Hushavia over simple HTTPS requests.</p>
-  <div class="cards">
-    <div class="card"><b>1 · Create the bot</b><span>In the Hushavia app open <code>@BotForge</code> → <i>New bot</i> (or Settings → My bots). You get its key.</span></div>
-    <div class="card"><b>2 · Call the API</b><span><code>POST <span class="base"></span>/api/bots/v2/&lt;method&gt;</code> with the header <code>X-Bot-Key</code>.</span></div>
-    <div class="card"><b>3 · Answer events</b><span>Read new messages and button presses with <code>events.poll</code>, or get them on your server with a hook.</span></div>
-  </div>
+<div class="layout">
+<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
+<main>
+<section class="hero" id="overview">
+  <span class="eyebrow"><i></i> Bot API v2</span>
+  <h1>Build bots people love to use</h1>
+  <p>Bots are accounts run by your program. People chat with them, press their buttons, add them to groups and open their mini apps. Use any language — everything is a simple HTTPS call.</p>
+  <div class="cta"><a class="btn light" href="#quick-start">Get started →</a><a class="btn ghost" href="#g-messages">Browse methods</a></div>
+  <div class="endpoint"><b>POST</b><span><span class="base"></span>/api/bots/v2/&lt;method&gt;</span></div>
 </section>
 
-<section id="start">
-  <h2>Quick start</h2>
-  <p>Every call is a <code>POST</code> (or <code>GET</code>) to <code><span class="base"></span>/api/bots/v2/&lt;method&gt;</code>. Send parameters as JSON, a form, or multipart (for files). Put the key in the <code>X-Bot-Key</code> header (<code>Authorization: Bearer &lt;key&gt;</code> works too).</p>
-<pre><code>curl -X POST <span class="base"></span>/api/bots/v2/profile.get -H "X-Bot-Key: hsv_123_yourSecretKey"</code></pre>
-  <p>Every answer looks like one of these:</p>
-<pre><code>{ "ok": true,  "data": { … } }
-{ "ok": false, "error": { "code": "chat_not_found", "message": "…", "retry_after": 3 } }</code></pre>
-  <div class="note"><b>Keep the key secret.</b> Anyone with it controls your bot. Never put it in an app, a web page or a public repository. If it leaks, open @BotForge → your bot → <i>New key</i>: the old one stops working at once.</div>
-  <h3>Limits</h3>
+<section>
+  <h2 id="quick-start">Quick start<a class="anchor" href="#quick-start" aria-label="Link to this section">#</a></h2>
+  <div class="steps">
+    <div class="step"><b>Create the bot</b><span>In the Hushavia app open <code>@BotForge</code> → <i>New bot</i> (or Settings → My bots). You get its key.</span></div>
+    <div class="step"><b>Make your first call</b><span>Call any method with the key in the <code>X-Bot-Key</code> header.</span></div>
+    <div class="step"><b>Answer events</b><span>Read messages and button presses with <code>events.poll</code>, or have them sent to your server with a hook.</span></div>
+  </div>
+  <div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="bash">curl -X POST <span class="base"></span>/api/bots/v2/profile.get -H "X-Bot-Key: $HUSHAVIA_KEY"</code></pre></div>
+  <p>Every method is a <code>POST</code> (or <code>GET</code>) to <code><span class="base"></span>/api/bots/v2/&lt;method&gt;</code>. Send parameters as JSON, as a form, or as multipart when you upload a file.</p>
+</section>
+
+<section>
+  <h2 id="auth">Your key<a class="anchor" href="#auth" aria-label="Link to this section">#</a></h2>
+  <p>Send the key in the <code>X-Bot-Key</code> header. <code>Authorization: Bearer &lt;key&gt;</code> works too.</p>
+  <div class="warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><p><b>Keep the key secret.</b> Anyone who has it controls your bot. Never put it in an app, a web page or a public repository — read it from an environment variable. If it leaks, open @BotForge → your bot → <i>New key</i>: the old one stops working at once.</p></div>
+</section>
+
+<section>
+  <h2 id="responses">Answers and errors<a class="anchor" href="#responses" aria-label="Link to this section">#</a></h2>
+  <p>Every answer is JSON in one of two shapes:</p>
+  <div class="code"><div class="bar"><span>Response</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="json">{ "ok": true,  "data": { … } }
+{ "ok": false, "error": { "code": "chat_not_found", "message": "Chat not found" } }</code></pre></div>
+  <p>Check <code>ok</code> first. <code>error.code</code> stays the same over time — use it in your code; <code>error.message</code> is for people. Codes you will meet most:</p>
+  <div class="tbl"><div class="scroll"><table><tr><th>Status</th><th>code</th><th>What it means</th></tr><tr><td><span class="status">400</span></td><td><code>invalid_input</code></td><td>A parameter is missing or wrong — the message says which.</td></tr><tr><td><span class="status">401</span></td><td><code>invalid_token</code></td><td>The key is wrong, or a new key replaced it.</td></tr><tr><td><span class="status">403</span></td><td><code>no_rights</code></td><td>The bot isn’t allowed to do that here — for example, it isn’t an admin with that right. Other 403 codes explain the reason in <code>message</code>.</td></tr><tr><td><span class="status">404</span></td><td><code>unknown_method</code></td><td>There is no method with that name.</td></tr><tr><td><span class="status">404</span></td><td><code>chat_not_found</code></td><td>The bot isn’t in that conversation, or it doesn’t exist.</td></tr><tr><td><span class="status">429</span></td><td><code>rate_limited</code></td><td>Too many calls — wait <code>retry_after</code> seconds and try again.</td></tr><tr><td><span class="status">500</span></td><td><code>internal_error</code></td><td>Something broke on our side. Try again shortly.</td></tr></table></div></div>
+</section>
+
+<section>
+  <h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
   <ul>
-    <li>120 calls per 10 seconds per bot. Above that you get <code>429</code> with <code>retry_after</code> (seconds).</li>
-    <li>Text: up to 4,096 characters; captions up to 1,024. Button <code>data</code>: up to 64 bytes.</li>
-    <li>Events not read within 24 hours are dropped (at most 1,000 waiting per bot).</li>
+    <li><b>120 calls per 10 seconds</b> per bot. Above that you get <code>429</code> with <code>retry_after</code> (seconds).</li>
+    <li>Text up to <b>4,096</b> characters; captions up to <b>1,024</b>. Button <code>data</code> up to <b>64 bytes</b>.</li>
+    <li>Events not read within <b>24 hours</b> are dropped (at most 1,000 waiting per bot).</li>
     <li>A bot only sees a person after they open it (press Start) or meet it in a group.</li>
   </ul>
-  <h3>Words used</h3>
-  <table>
-    <tr><td><code>to</code></td><td>the conversation: a person's direct chat with the bot, a group or a channel (its <code>id</code>)</td></tr>
-    <tr><td><code>message</code></td><td>a message id in that conversation</td></tr>
-    <tr><td><code>person</code></td><td>a user id</td></tr>
-    <tr><td><code>buttons</code></td><td>buttons under a message: rows of <code>{label, data | link | app | copy}</code></td></tr>
-    <tr><td><code>keyboard</code></td><td>big buttons that replace the phone keyboard: rows of labels</td></tr>
-  </table>
 </section>
 
-<section id="methods">
-  <h2>Methods</h2>
-  <h3>The bot</h3>
-  <table class="m">
-    <tr><th>Method</th><th>Parameters</th><th>Returns</th></tr>
-    <tr><td>profile.get</td><td>—</td><td><code>{id, name, username, groups, sees_all_group_messages, inline}</code></td></tr>
-    <tr><td>profile.update</td><td><code>name</code>, <code>description</code>, <code>app_url</code> (mini app opened from the menu button)</td><td>true</td></tr>
-    <tr><td>commands.set</td><td><code>commands</code>: <code>[{name, about}]</code> — shown when people type “/”</td><td>true</td></tr>
-    <tr><td>commands.get · commands.clear</td><td>—</td><td>list · true</td></tr>
-  </table>
-  <h3>Events and hooks</h3>
-  <table class="m">
-    <tr><th>Method</th><th>Parameters</th><th>Returns</th></tr>
-    <tr><td>events.poll</td><td><code>after</code> (last <code>event_id</code> you handled), <code>wait</code> (seconds to wait for new ones, up to 50), <code>max</code> (up to 100)</td><td><code>{events: […]}</code></td></tr>
-    <tr><td>hook.set</td><td><code>url</code> (https), <code>secret</code> (optional — made for you if left out)</td><td><code>{url, secret}</code></td></tr>
-    <tr><td>hook.status</td><td>—</td><td><code>{url, pending, last_error, last_error_at}</code></td></tr>
-    <tr><td>hook.remove</td><td><code>drop_pending</code></td><td>true</td></tr>
-  </table>
-  <h3>Messages</h3>
-  <table class="m">
-    <tr><th>Method</th><th>Parameters</th><th>Returns</th></tr>
-    <tr><td>message.send</td><td><code>to</code>, <code>text</code>, <code>reply_to</code>, <code>topic</code>, <code>silent</code>, <code>buttons</code> — or <code>keyboard</code>, <code>keyboard_once</code>, <code>keyboard_hint</code>, <code>hide_keyboard</code></td><td>message</td></tr>
-    <tr><td>message.photo · message.file</td><td>multipart: the file in the field <code>file</code>; <code>to</code>, <code>text</code> (caption), <code>buttons</code></td><td>message</td></tr>
-    <tr><td>message.edit</td><td><code>to</code>, <code>message</code>, <code>text</code>, <code>buttons</code> (only the bot's own messages)</td><td>message</td></tr>
-    <tr><td>message.buttons</td><td><code>to</code>, <code>message</code>, <code>buttons</code> (empty removes them)</td><td>message</td></tr>
-    <tr><td>message.delete · message.pin · message.unpin</td><td><code>to</code>, <code>message</code></td><td>true</td></tr>
-    <tr><td>message.forward</td><td><code>to</code>, <code>from</code>, <code>message</code></td><td>message</td></tr>
-    <tr><td>message.react</td><td><code>to</code>, <code>message</code>, <code>emoji</code> (empty removes it)</td><td>true</td></tr>
-    <tr><td>poll.send</td><td><code>to</code>, <code>question</code>, <code>options</code> (list), <code>anonymous</code>, <code>multiple</code>, <code>quiz</code> <code>{correct, explanation}</code>, <code>closes_in</code> (seconds)</td><td>message</td></tr>
-    <tr><td>place.send</td><td><code>to</code>, <code>lat</code>, <code>lng</code>, <code>title</code></td><td>message</td></tr>
-    <tr><td>contact.send</td><td><code>to</code>, <code>name</code>, <code>phone</code>, <code>email</code></td><td>message</td></tr>
-    <tr><td>activity.show</td><td><code>to</code>, <code>activity</code>: typing · photo · video · file · voice · sticker</td><td>true</td></tr>
-    <tr><td>button.reply</td><td><code>press</code> (the press id), <code>notice</code> (short text), <code>alert</code> (show as a box), <code>link</code></td><td>true</td></tr>
-    <tr><td>file.get</td><td><code>file</code> (an <code>attachment.file_id</code>)</td><td><code>{file, name, size, mime, url}</code> — download <code>url</code> with the same <code>X-Bot-Key</code></td></tr>
-  </table>
-  <h3>Groups and channels</h3>
-  <p>For these the bot has to be an admin of the group with the right to do it — just like a person.</p>
-  <table class="m">
-    <tr><th>Method</th><th>Parameters</th><th>Returns</th></tr>
-    <tr><td>conversation.get</td><td><code>to</code></td><td><code>{id, kind, title, description}</code></td></tr>
-    <tr><td>conversation.member</td><td><code>to</code>, <code>person</code></td><td><code>{role: owner | admin | member | not_member, person}</code></td></tr>
-    <tr><td>conversation.size · conversation.admins</td><td><code>to</code></td><td><code>{members}</code> · <code>{admins}</code></td></tr>
-    <tr><td>conversation.leave</td><td><code>to</code></td><td>true</td></tr>
-    <tr><td>member.remove · member.allow-back</td><td><code>to</code>, <code>person</code></td><td>true</td></tr>
-    <tr><td>member.mute</td><td><code>to</code>, <code>person</code>, <code>minutes</code> (rounded up to 1 hour, 1 day, 1 week or 1 year; 0 lifts it)</td><td>true</td></tr>
-    <tr><td>join.answer</td><td><code>to</code>, <code>person</code>, <code>approve</code> (true / false)</td><td>true</td></tr>
-  </table>
-  <h3>Inline mode</h3>
-  <p>Turn it on in @BotForge → your bot → <i>Inline mode</i>. People then type <code>@yourbot something</code> in any chat.</p>
-  <table class="m">
-    <tr><th>Method</th><th>Parameters</th><th>Returns</th></tr>
-    <tr><td>inline.reply</td><td><code>search</code> (the search id), <code>results</code>: <code>[{id, title, subtitle, text, image, buttons}]</code></td><td>true</td></tr>
-  </table>
+<section>
+  <h2 id="words">Words used<a class="anchor" href="#words" aria-label="Link to this section">#</a></h2>
+  <div class="tbl"><div class="scroll"><table>
+    <tr><th>Word</th><th>Meaning</th></tr>
+    <tr><td><code>to</code></td><td>The conversation: a person’s direct chat with the bot, a group or a channel (its <code>id</code>).</td></tr>
+    <tr><td><code>message</code></td><td>A message id in that conversation.</td></tr>
+    <tr><td><code>person</code></td><td>A user id.</td></tr>
+    <tr><td><code>buttons</code></td><td>Buttons under a message: rows of <code>{label, data | link | app | copy}</code>.</td></tr>
+    <tr><td><code>keyboard</code></td><td>Big buttons that replace the phone keyboard: rows of labels.</td></tr>
+  </table></div></div>
 </section>
 
-<section id="events">
-  <h2>Events</h2>
+<section>
+  <h2 id="methods">Methods<a class="anchor" href="#methods" aria-label="Link to this section">#</a></h2>
+  <p class="lead">Every method below is called the same way. Tap a name to link to it.</p>
+  <div class="group" id="g-bot"><h3>The bot<a class="anchor" href="#g-bot" aria-label="Link to this section">#</a></h3><div class="methods"><article class="method" id="m-profile-get" data-search="profile.get who the bot is and how it is set up."><div class="head"><span class="verb">POST</span><a class="name" href="#m-profile-get">profile.get</a><span class="ret">returns <code>{id, name, username, groups, sees_all_group_messages, inline}</code></span></div><p>Who the bot is and how it is set up.</p></article><article class="method" id="m-profile-update" data-search="profile.update change the name, the description or the mini app opened from the menu button."><div class="head"><span class="verb">POST</span><a class="name" href="#m-profile-update">profile.update</a><span class="ret">returns true</span></div><p>Change the name, the description or the mini app opened from the menu button.</p><dl class="params"><dt>name</dt><dd>New display name</dd><dt>description</dt><dd>Shown on the bot’s profile</dd><dt>app_url</dt><dd>https address of the mini app</dd></dl></article><article class="method" id="m-commands-set" data-search="commands.set the list shown when people type “/”."><div class="head"><span class="verb">POST</span><a class="name" href="#m-commands-set">commands.set</a><span class="ret">returns true</span></div><p>The list shown when people type “/”.</p><dl class="params"><dt>commands<em>required</em></dt><dd><code>[{name, about}]</code></dd></dl></article><article class="method" id="m-commands-get" data-search="commands.get the current command list."><div class="head"><span class="verb">POST</span><a class="name" href="#m-commands-get">commands.get</a><span class="ret">returns list</span></div><p>The current command list.</p></article><article class="method" id="m-commands-clear" data-search="commands.clear remove all commands."><div class="head"><span class="verb">POST</span><a class="name" href="#m-commands-clear">commands.clear</a><span class="ret">returns true</span></div><p>Remove all commands.</p></article></div></div><div class="group" id="g-events"><h3>Polling and hooks<small>· pick one way to get events</small><a class="anchor" href="#g-events" aria-label="Link to this section">#</a></h3><div class="methods"><article class="method" id="m-events-poll" data-search="events.poll new events since the last one you handled. waits for new ones when there are none yet (long polling)."><div class="head"><span class="verb">POST</span><a class="name" href="#m-events-poll">events.poll</a><span class="ret">returns <code>{events: […]}</code></span></div><p>New events since the last one you handled. Waits for new ones when there are none yet (long polling).</p><dl class="params"><dt>after</dt><dd>the last <code>event_id</code> you handled</dd><dt>wait</dt><dd>seconds to wait for new events, up to 50</dd><dt>max</dt><dd>up to 100</dd></dl></article><article class="method" id="m-hook-set" data-search="hook.set send every event to your https address instead."><div class="head"><span class="verb">POST</span><a class="name" href="#m-hook-set">hook.set</a><span class="ret">returns <code>{url, secret}</code></span></div><p>Send every event to your https address instead.</p><dl class="params"><dt>url<em>required</em></dt><dd>https address</dd><dt>secret</dt><dd>made for you when left out</dd></dl></article><article class="method" id="m-hook-status" data-search="hook.status is the hook working?"><div class="head"><span class="verb">POST</span><a class="name" href="#m-hook-status">hook.status</a><span class="ret">returns <code>{url, pending, last_error, last_error_at}</code></span></div><p>Is the hook working?</p></article><article class="method" id="m-hook-failed" data-search="hook.failed events your server refused too many times (the newest 100)."><div class="head"><span class="verb">POST</span><a class="name" href="#m-hook-failed">hook.failed</a><span class="ret">returns <code>[{id, attempts, reason, failed_at}]</code></span></div><p>Events your server refused too many times (the newest 100).</p></article><article class="method" id="m-hook-retry" data-search="hook.retry send a failed event again."><div class="head"><span class="verb">POST</span><a class="name" href="#m-hook-retry">hook.retry</a><span class="ret">returns <code>{event_id}</code></span></div><p>Send a failed event again.</p><dl class="params"><dt>id<em>required</em></dt><dd>the <code>id</code> from <code>hook.failed</code></dd></dl></article><article class="method" id="m-hook-remove" data-search="hook.remove stop the hook and go back to polling."><div class="head"><span class="verb">POST</span><a class="name" href="#m-hook-remove">hook.remove</a><span class="ret">returns true</span></div><p>Stop the hook and go back to polling.</p><dl class="params"><dt>drop_pending</dt><dd>also forget events not sent yet</dd></dl></article></div></div><div class="group" id="g-messages"><h3>Messages<a class="anchor" href="#g-messages" aria-label="Link to this section">#</a></h3><div class="methods"><article class="method" id="m-message-send" data-search="message.send send a text message, with buttons under it or a keyboard."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-send">message.send</a><span class="ret">returns message</span></div><p>Send a text message, with buttons under it or a keyboard.</p><dl class="params"><dt>to<em>required</em></dt><dd>conversation id</dd><dt>text<em>required</em></dt><dd>up to 4,096 characters</dd><dt>reply_to</dt><dd>message id</dd><dt>topic</dt><dd>topic id in a group with topics</dd><dt>silent</dt><dd>no sound for the people who get it</dd><dt>buttons</dt><dd>rows of <code>{label, data | link | app | copy}</code></dd><dt>keyboard</dt><dd>rows of labels that replace the phone keyboard</dd><dt>keyboard_once</dt><dd>hide it after one press</dd><dt>keyboard_hint</dt><dd>placeholder in the text box</dd><dt>hide_keyboard</dt><dd>remove a keyboard</dd></dl></article><article class="method" id="m-message-photo" data-search="message.photo send a photo (multipart)."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-photo">message.photo</a><span class="ret">returns message</span></div><p>Send a photo (multipart).</p><dl class="params"><dt>file<em>required</em></dt><dd>the image</dd><dt>to<em>required</em></dt><dd>conversation id</dd><dt>text</dt><dd>caption, up to 1,024 characters</dd><dt>buttons</dt><dd>as in message.send</dd></dl></article><article class="method" id="m-message-file" data-search="message.file send any file (multipart)."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-file">message.file</a><span class="ret">returns message</span></div><p>Send any file (multipart).</p><dl class="params"><dt>file<em>required</em></dt><dd>the file</dd><dt>to<em>required</em></dt><dd>conversation id</dd><dt>text</dt><dd>caption</dd><dt>buttons</dt><dd>as in message.send</dd></dl></article><article class="method" id="m-message-edit" data-search="message.edit change the text or buttons of one of the bot’s own messages."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-edit">message.edit</a><span class="ret">returns message</span></div><p>Change the text or buttons of one of the bot’s own messages.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>message<em>required</em></dt><dd>&nbsp;</dd><dt>text</dt><dd>&nbsp;</dd><dt>buttons</dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-message-buttons" data-search="message.buttons change only the buttons (empty removes them)."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-buttons">message.buttons</a><span class="ret">returns message</span></div><p>Change only the buttons (empty removes them).</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>message<em>required</em></dt><dd>&nbsp;</dd><dt>buttons<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-message-delete" data-search="message.delete delete a message."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-delete">message.delete</a><span class="ret">returns true</span></div><p>Delete a message.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>message<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-message-pin" data-search="message.pin pin a message."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-pin">message.pin</a><span class="ret">returns true</span></div><p>Pin a message.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>message<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-message-unpin" data-search="message.unpin unpin a message."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-unpin">message.unpin</a><span class="ret">returns true</span></div><p>Unpin a message.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>message<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-message-forward" data-search="message.forward forward a message from another conversation."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-forward">message.forward</a><span class="ret">returns message</span></div><p>Forward a message from another conversation.</p><dl class="params"><dt>to<em>required</em></dt><dd>where to</dd><dt>from<em>required</em></dt><dd>where from</dd><dt>message<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-message-react" data-search="message.react react with an emoji (empty removes it)."><div class="head"><span class="verb">POST</span><a class="name" href="#m-message-react">message.react</a><span class="ret">returns true</span></div><p>React with an emoji (empty removes it).</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>message<em>required</em></dt><dd>&nbsp;</dd><dt>emoji<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-poll-send" data-search="poll.send send a poll or a quiz."><div class="head"><span class="verb">POST</span><a class="name" href="#m-poll-send">poll.send</a><span class="ret">returns message</span></div><p>Send a poll or a quiz.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>question<em>required</em></dt><dd>&nbsp;</dd><dt>options<em>required</em></dt><dd>list of answers</dd><dt>anonymous</dt><dd>&nbsp;</dd><dt>multiple</dt><dd>more than one answer</dd><dt>quiz</dt><dd><code>{correct, explanation}</code></dd><dt>closes_in</dt><dd>seconds</dd></dl></article><article class="method" id="m-place-send" data-search="place.send send a location."><div class="head"><span class="verb">POST</span><a class="name" href="#m-place-send">place.send</a><span class="ret">returns message</span></div><p>Send a location.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>lat<em>required</em></dt><dd>&nbsp;</dd><dt>lng<em>required</em></dt><dd>&nbsp;</dd><dt>title</dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-contact-send" data-search="contact.send send a contact card."><div class="head"><span class="verb">POST</span><a class="name" href="#m-contact-send">contact.send</a><span class="ret">returns message</span></div><p>Send a contact card.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>name<em>required</em></dt><dd>&nbsp;</dd><dt>phone</dt><dd>&nbsp;</dd><dt>email</dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-activity-show" data-search="activity.show show “typing…” and similar while the bot works."><div class="head"><span class="verb">POST</span><a class="name" href="#m-activity-show">activity.show</a><span class="ret">returns true</span></div><p>Show “typing…” and similar while the bot works.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>activity<em>required</em></dt><dd>typing · photo · video · file · voice · sticker</dd></dl></article><article class="method" id="m-button-reply" data-search="button.reply answer a button press (always answer it, even with nothing)."><div class="head"><span class="verb">POST</span><a class="name" href="#m-button-reply">button.reply</a><span class="ret">returns true</span></div><p>Answer a button press (always answer it, even with nothing).</p><dl class="params"><dt>press<em>required</em></dt><dd>the press id</dd><dt>notice</dt><dd>short text shown to the person</dd><dt>alert</dt><dd>show the notice as a box</dd><dt>link</dt><dd>open an address</dd></dl></article><article class="method" id="m-file-get" data-search="file.get details of a file someone sent the bot."><div class="head"><span class="verb">POST</span><a class="name" href="#m-file-get">file.get</a><span class="ret">returns <code>{file, name, size, mime, url}</code> — download the url with the same key</span></div><p>Details of a file someone sent the bot.</p><dl class="params"><dt>file<em>required</em></dt><dd>an <code>attachment.file_id</code></dd></dl></article></div></div><div class="group" id="g-groups"><h3>Groups and channels<small>· the bot must be an admin with that right</small><a class="anchor" href="#g-groups" aria-label="Link to this section">#</a></h3><div class="methods"><article class="method" id="m-conversation-get" data-search="conversation.get basic details."><div class="head"><span class="verb">POST</span><a class="name" href="#m-conversation-get">conversation.get</a><span class="ret">returns <code>{id, kind, title, description}</code></span></div><p>Basic details.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-conversation-member" data-search="conversation.member is this person in it, and what is their role?"><div class="head"><span class="verb">POST</span><a class="name" href="#m-conversation-member">conversation.member</a><span class="ret">returns <code>{role, person}</code></span></div><p>Is this person in it, and what is their role?</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>person<em>required</em></dt><dd>user id</dd></dl></article><article class="method" id="m-conversation-size" data-search="conversation.size how many members."><div class="head"><span class="verb">POST</span><a class="name" href="#m-conversation-size">conversation.size</a><span class="ret">returns <code>{members}</code></span></div><p>How many members.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-conversation-admins" data-search="conversation.admins the admins."><div class="head"><span class="verb">POST</span><a class="name" href="#m-conversation-admins">conversation.admins</a><span class="ret">returns <code>{admins}</code></span></div><p>The admins.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-conversation-leave" data-search="conversation.leave the bot leaves."><div class="head"><span class="verb">POST</span><a class="name" href="#m-conversation-leave">conversation.leave</a><span class="ret">returns true</span></div><p>The bot leaves.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-member-remove" data-search="member.remove remove someone."><div class="head"><span class="verb">POST</span><a class="name" href="#m-member-remove">member.remove</a><span class="ret">returns true</span></div><p>Remove someone.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>person<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-member-allow-back" data-search="member.allow-back let a removed person join again."><div class="head"><span class="verb">POST</span><a class="name" href="#m-member-allow-back">member.allow-back</a><span class="ret">returns true</span></div><p>Let a removed person join again.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>person<em>required</em></dt><dd>&nbsp;</dd></dl></article><article class="method" id="m-member-mute" data-search="member.mute stop someone from writing for a while."><div class="head"><span class="verb">POST</span><a class="name" href="#m-member-mute">member.mute</a><span class="ret">returns true</span></div><p>Stop someone from writing for a while.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>person<em>required</em></dt><dd>&nbsp;</dd><dt>minutes<em>required</em></dt><dd>rounded up to 1 hour, 1 day, 1 week or 1 year; 0 lifts it</dd></dl></article><article class="method" id="m-join-answer" data-search="join.answer approve or decline a join request."><div class="head"><span class="verb">POST</span><a class="name" href="#m-join-answer">join.answer</a><span class="ret">returns true</span></div><p>Approve or decline a join request.</p><dl class="params"><dt>to<em>required</em></dt><dd>&nbsp;</dd><dt>person<em>required</em></dt><dd>&nbsp;</dd><dt>approve<em>required</em></dt><dd>true or false</dd></dl></article></div></div><div class="group" id="g-inline"><h3>Inline mode<small>· turn it on in @BotForge</small><a class="anchor" href="#g-inline" aria-label="Link to this section">#</a></h3><div class="methods"><article class="method" id="m-inline-reply" data-search="inline.reply results for someone typing “@yourbot …” in any chat."><div class="head"><span class="verb">POST</span><a class="name" href="#m-inline-reply">inline.reply</a><span class="ret">returns true</span></div><p>Results for someone typing “@yourbot …” in any chat.</p><dl class="params"><dt>search<em>required</em></dt><dd>the search id</dd><dt>results<em>required</em></dt><dd><code>[{id, title, subtitle, text, image, buttons}]</code></dd></dl></article></div></div>
+  <div class="empty" id="none">Nothing matches your search.</div>
+</section>
+
+<section>
+  <h2 id="events">Events<a class="anchor" href="#events" aria-label="Link to this section">#</a></h2>
   <p>Each event has <code>event_id</code>, <code>kind</code> and <code>at</code>, plus one object named after its kind.</p>
-  <table class="m">
-    <tr><th>kind</th><th>What happened</th></tr>
-    <tr><td>message</td><td><code>message: {id, conversation, author, sent_at, text, reply_to, topic, attachment, place}</code></td></tr>
-    <tr><td>button_press</td><td><code>press: {id, data, message_id, conversation, author}</code> — answer it with <code>button.reply</code></td></tr>
-    <tr><td>member_joined</td><td><code>member_joined: {conversation, people}</code> — in groups</td></tr>
-    <tr><td>member_left</td><td><code>member_left: {conversation, person}</code></td></tr>
-    <tr><td>join_request</td><td><code>join_request: {conversation, person}</code> — for admin bots in groups that approve new members</td></tr>
-    <tr><td>inline_search</td><td><code>search: {id, query, author}</code></td></tr>
-    <tr><td>app_data</td><td><code>app_data: {data, button, conversation, author}</code> — sent by your mini app</td></tr>
-  </table>
-  <p>In groups with <i>privacy</i> on (the default) the bot only gets messages that start with “/”, mention it, or reply to it. Turn privacy off in @BotForge to get every message.</p>
+  <div class="methods events"><article class="method" id="e-message" data-search="message someone wrote to the bot (or in a group it sees)."><div class="head"><a class="name" href="#e-message">message</a></div><p>Someone wrote to the bot (or in a group it sees).</p><p><code>message: {id, conversation, author, sent_at, text, reply_to, topic, attachment, place}</code></p></article><article class="method" id="e-button-press" data-search="button_press someone pressed a button — answer with &lt;code&gt;button.reply&lt;/code&gt;."><div class="head"><a class="name" href="#e-button-press">button_press</a></div><p>Someone pressed a button — answer with <code>button.reply</code>.</p><p><code>press: {id, data, message_id, conversation, author}</code></p></article><article class="method" id="e-member-joined" data-search="member_joined people joined a group."><div class="head"><a class="name" href="#e-member-joined">member_joined</a></div><p>People joined a group.</p><p><code>member_joined: {conversation, people}</code></p></article><article class="method" id="e-member-left" data-search="member_left someone left a group."><div class="head"><a class="name" href="#e-member-left">member_left</a></div><p>Someone left a group.</p><p><code>member_left: {conversation, person}</code></p></article><article class="method" id="e-join-request" data-search="join_request someone asks to join a group the bot approves members for."><div class="head"><a class="name" href="#e-join-request">join_request</a></div><p>Someone asks to join a group the bot approves members for.</p><p><code>join_request: {conversation, person}</code></p></article><article class="method" id="e-inline-search" data-search="inline_search someone typed “@yourbot …”."><div class="head"><a class="name" href="#e-inline-search">inline_search</a></div><p>Someone typed “@yourbot …”.</p><p><code>search: {id, query, author}</code></p></article><article class="method" id="e-app-data" data-search="app_data your mini app sent data."><div class="head"><a class="name" href="#e-app-data">app_data</a></div><p>Your mini app sent data.</p><p><code>app_data: {data, button, conversation, author}</code></p></article></div>
+  <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><p>In groups with <i>privacy</i> on (the default) the bot only gets messages that start with “/”, mention it, or reply to it. Turn privacy off in @BotForge to get every message.</p></div>
+</section>
 
-  <h3>Hooks</h3>
-  <p>With a hook, Hushavia sends each event to your https address as a <code>POST</code> with a JSON body. Answer with any 2xx status. If your server is down, events wait and are sent again later.</p>
-  <p>Every hook request is signed: <code>X-Hushavia-Signature: sha256=&lt;hex&gt;</code> is the HMAC-SHA256 of the raw body with your secret. Check it before you trust a request:</p>
-<pre><code># Python
-import hmac, hashlib
+<section>
+  <h2 id="hooks">Hooks<a class="anchor" href="#hooks" aria-label="Link to this section">#</a></h2>
+  <p>With a hook, Hushavia sends each event to your https address as a <code>POST</code> with a JSON body. Answer with any 2xx status. If your server is down, events wait and are sent again later; ones that keep failing are listed by <code>hook.failed</code> and can be sent again with <code>hook.retry</code>.</p>
+  <p>Every request is signed: <code>X-Hushavia-Signature: sha256=&lt;hex&gt;</code> is the HMAC-SHA256 of the raw body with your secret. Check it before you trust a request:</p>
+  <div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="verify-0" id="verify-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="verify-1" id="verify-t1">Node.js</button><button role="tab" type="button" aria-selected="false" aria-controls="verify-2" id="verify-t2">PHP</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="verify-0" aria-labelledby="verify-t0"><div class="code"><pre><code data-lang="python">import hmac, hashlib
+
 def genuine(raw_body: bytes, header: str, secret: str) -&gt; bool:
     good = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(good, header or "")</code></pre>
-<pre><code>// Node.js
-const crypto = require('crypto');
+    return hmac.compare_digest(good, header or "")</code></pre></div></div><div role="tabpanel" id="verify-1" aria-labelledby="verify-t1" hidden><div class="code"><pre><code data-lang="js">const crypto = require('crypto');
+
 const genuine = (rawBody, header, secret) =&gt; {
   const good = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
-  return header &amp;&amp; good.length === header.length &amp;&amp; crypto.timingSafeEqual(Buffer.from(good), Buffer.from(header));
-};</code></pre>
+  return !!header &amp;&amp; good.length === header.length &amp;&amp; crypto.timingSafeEqual(Buffer.from(good), Buffer.from(header));
+};</code></pre></div></div><div role="tabpanel" id="verify-2" aria-labelledby="verify-t2" hidden><div class="code"><pre><code data-lang="php">$good = 'sha256=' . hash_hmac('sha256', $raw, $secret);
+$genuine = hash_equals($good, $_SERVER['HTTP_X_HUSHAVIA_SIGNATURE'] ?? '');</code></pre></div></div></div>
 </section>
 
-<section id="examples">
-  <h2>Examples</h2>
-  <h3>Python — an echo bot with buttons (no library needed)</h3>
-<pre><code>import requests
+<section>
+  <h2 id="examples">Examples<a class="anchor" href="#examples" aria-label="Link to this section">#</a></h2>
+  <p>A complete bot in a few lines. Python and Node.js read events with polling; the PHP example is a hook.</p>
+  <div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex-0" id="ex-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex-1" id="ex-t1">Node.js 18+</button><button role="tab" type="button" aria-selected="false" aria-controls="ex-2" id="ex-t2">PHP hook</button><button role="tab" type="button" aria-selected="false" aria-controls="ex-3" id="ex-t3">curl</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex-0" aria-labelledby="ex-t0"><div class="code"><pre><code data-lang="python">import os, requests
 
 API = "<span class="base"></span>/api/bots/v2/"
-KEY = "hsv_123_yourSecretKey"        # better: read it from an environment variable
+KEY = os.environ["HUSHAVIA_KEY"]        # never write the key in the code
 
 def call(method, **params):
     r = requests.post(API + method, json=params, headers={"X-Bot-Key": KEY}, timeout=60).json()
@@ -163,15 +136,14 @@ while True:
             call("message.send", to=m["conversation"]["id"], text="You said: " + m["text"],
                  buttons=[[{"label": "👍 Nice", "data": "like"}, {"label": "Website", "link": "https://example.com"}]])
         elif e["kind"] == "button_press":
-            call("button.reply", press=e["press"]["id"], notice="Thanks!")</code></pre>
-
-  <h3>Node.js (18+)</h3>
-<pre><code>const API = '<span class="base"></span>/api/bots/v2/';
+            call("button.reply", press=e["press"]["id"], notice="Thanks!")</code></pre></div></div><div role="tabpanel" id="ex-1" aria-labelledby="ex-t1" hidden><div class="code"><pre><code data-lang="js">const API = '<span class="base"></span>/api/bots/v2/';
 const KEY = process.env.HUSHAVIA_KEY;
 
 async function call(method, params = {}) {
   const r = await (await fetch(API + method, {
-    method: 'POST', headers: { 'X-Bot-Key': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(params),
+    method: 'POST',
+    headers: { 'X-Bot-Key': KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
   })).json();
   if (!r.ok) throw new Error(r.error.message);
   return r.data;
@@ -193,10 +165,8 @@ async function call(method, params = {}) {
       }
     }
   }
-})();</code></pre>
-
-  <h3>PHP — a hook (webhook)</h3>
-<pre><code>&lt;?php
+})();</code></pre></div></div><div role="tabpanel" id="ex-2" aria-labelledby="ex-t2" hidden><div class="code"><pre><code data-lang="php">&lt;?php
+// hook.php — turn it on once with hook.set (url = the https address of this file)
 $secret = getenv('HUSHAVIA_HOOK_SECRET');
 $raw = file_get_contents('php://input');
 $good = 'sha256=' . hash_hmac('sha256', $raw, $secret);
@@ -210,30 +180,37 @@ if ($e['kind'] === 'message') {
         CURLOPT_POSTFIELDS =&gt; json_encode(['to' =&gt; $e['message']['conversation']['id'], 'text' =&gt; 'Got it ✅'])]);
     curl_exec($ch);
 }
-http_response_code(200);</code></pre>
-  <p>Turn the hook on once: <code>hook.set</code> with <code>url</code> = the address of this file (https). Save the <code>secret</code> it returns.</p>
+http_response_code(200);</code></pre></div></div><div role="tabpanel" id="ex-3" aria-labelledby="ex-t3" hidden><div class="code"><pre><code data-lang="bash"># send a message
+curl -X POST <span class="base"></span>/api/bots/v2/message.send \
+  -H "X-Bot-Key: $HUSHAVIA_KEY" -H "Content-Type: application/json" \
+  -d '{"to": 12345, "text": "Hello from my bot 👋"}'
 
-  <h3>Sending a photo</h3>
-<pre><code>curl -X POST <span class="base"></span>/api/bots/v2/message.photo -H "X-Bot-Key: $KEY" \
-  -F to=12345 -F text="Today's chart" -F file=@chart.png</code></pre>
-</section>
-
-<section id="classic">
-  <h2>Already have a bot made with aiogram, grammY or a similar library?</h2>
-  <p>Use the <b>Classic API</b> instead: those libraries work by changing only the server address, with the key written as <code>&lt;id&gt;:&lt;secret&gt;</code> (both forms are shown in @BotForge).</p>
-<pre><code>from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.client.telegram import TelegramAPIServer
-session = AiohttpSession(api=TelegramAPIServer.from_base("<span class="base"></span>/api/classic"))
-bot = Bot("123:yourSecretKey", session=session)</code></pre>
-  <p>Use one way per bot at a time: a hook set through the Classic API sends Classic updates, one set with <code>hook.set</code> sends v2 events.</p>
+# send a photo with a caption
+curl -X POST <span class="base"></span>/api/bots/v2/message.photo -H "X-Bot-Key: $HUSHAVIA_KEY" \
+  -F to=12345 -F text="Today's chart" -F file=@chart.png</code></pre></div></div></div>
 </section>
 
 <section>
-  <h2>Rules</h2>
-  <p>Bots must follow the Terms of Service (in the app: Settings → Help → Terms of service): no spam, scams or asking people for passwords, login codes or wallet words. Tell people what your bot stores about them. Bots that break the rules are switched off.</p>
+  <h2 id="classic">Classic API<a class="anchor" href="#classic" aria-label="Link to this section">#</a></h2>
+  <p>Already have a bot made with aiogram, grammY or a similar library? Use the <b>Classic API</b>: those libraries work by changing only the server address, with the key written as <code>&lt;id&gt;:&lt;secret&gt;</code> (both forms are shown in @BotForge).</p>
+  <div class="code"><div class="bar"><span>Python · aiogram</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">from aiogram import Bot
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
+
+session = AiohttpSession(api=TelegramAPIServer.from_base("<span class="base"></span>/api/classic"))
+bot = Bot("123:yourSecretKey", session=session)</code></pre></div>
+  <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><p>Use one way per bot at a time: a hook set through the Classic API sends Classic updates, one set with <code>hook.set</code> sends v2 events.</p></div>
 </section>
+
+<section>
+  <h2 id="rules">Rules<a class="anchor" href="#rules" aria-label="Link to this section">#</a></h2>
+  <p>Bots must follow the Terms of Service (in the app: Settings → Help → Terms of service): no spam, no scams, and never ask people for passwords, login codes or wallet words. Tell people what your bot stores about them. Bots that break the rules are switched off.</p>
+</section>
+
+<footer class="foot"><span>Hushavia Bot API v2</span><span>Questions? Settings → Help &amp; support in the app · <a href="/">hushavia.com</a></span></footer>
 </main>
-<footer class="wrap foot">Hushavia Bot API v2 · questions: Settings → Help &amp; support in the app</footer>
-<script src="/developers/docs.js?v=1"></script>
+</div>
+<button class="iconbtn totop" id="totop" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<script src="/developers/docs.js?v=2"></script>
 </body>
 </html>
