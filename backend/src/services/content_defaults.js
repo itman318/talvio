@@ -68,7 +68,8 @@ When you contact support we keep your messages, any screenshots you attach and, 
 # 2. Information collected automatically
 • Devices and sessions: device name, platform, app version, IP address, and when each device was last active — so you can see and log out your devices (Settings → Devices).
 • Login activity: successful logins and blocked attempts, to protect your account and to alert you about new logins.
-• Push notification token: an identifier from Google Firebase Cloud Messaging that lets us wake your phone when a message arrives.
+• Approximate location from your IP address: we look up the country and city of an IP address on our own servers (no outside service), to show where a login came from in security alerts and to pre-fill your country's phone code.
+• Push notification token: an identifier from Google Firebase Cloud Messaging that lets us wake your phone when a message arrives. A notification passes through Firebase with the sender's name, a short preview of the message and a link to the sender's or group's profile photo (only a photo anyone may see). Turn off "Show message text" in Settings → Notifications to send only "New message" instead of the preview. Login codes and security alerts are never put in a notification.
 • Online status and "last seen": shown to others according to your privacy settings.
 • Crash reports and error logs: technical details that help us fix problems. They do not include the content of your messages.
 
@@ -94,7 +95,7 @@ Public channels with many subscribers may show clearly labelled sponsored messag
 
 # 7. Who we share information with
 We do not sell or rent your personal data. We share information only:
-• With service providers who help us run Hushavia, under obligations to protect it: our hosting provider (servers in the European Union), Google Firebase (push notifications), our email/SMS delivery provider (login codes) and payment providers. Payments in USDT are read from the public blockchain; no personal data is sent with them.
+• With service providers who help us run Hushavia, under obligations to protect it: our hosting provider (servers in the European Union), our backup storage provider (Backblaze — backups are encrypted on our servers before they are sent, so the provider cannot read them), Google Firebase (push notifications), our email/SMS delivery provider (login codes) and payment providers. Payments in USDT are read from the public blockchain; no personal data is sent with them.
 • With the people you choose to communicate with, and in public groups and channels with their members and viewers.
 • When required by law, a court order or a valid request from authorities, and only to the extent required.
 • To protect the rights, safety and property of our users, the public or Hushavia, for example to stop fraud or threats.
@@ -105,6 +106,7 @@ We do not sell or rent your personal data. We share information only:
 • If you do not use Hushavia for the period you choose (12 months by default, Settings → Privacy & security), your account and its data are deleted automatically.
 • Devices you have not used for a set time (6 months by default) are logged out automatically.
 • Login records, reports and moderation records are kept for as long as they are needed for security and legal reasons, then deleted.
+• Server backups: to recover from failures we keep encrypted copies of our database and uploaded files. Copies of deleted data disappear from them within 30 days.
 • Backups you make with Chat backup are stored in your own Google Drive or on your phone, not on our servers.
 
 # 9. Your choices and rights
@@ -225,8 +227,8 @@ To the fullest extent allowed by law, Hushavia is not responsible or liable for 
 • We may switch the wallet feature on or off in the app, or limit it in some countries. Because the wallet is non-custodial, your funds stay on the blockchain and can always be reached with your 12 words in any compatible wallet app.
 
 ## Crypto in chats
-You can send a crypto payment or a payment request as a card in a chat. The card is only a message: the payment itself happens on the blockchain between your wallet and the other person's address. Hushavia is not a party to payments between users and does not settle disputes about them. A card that shows "confirmed" means the app found that transaction on the network; it does not mean the other person will deliver what they promised.
-• Invoices: a business can send an invoice card (items and a total in USDT or another coin) that is paid straight to the seller's own wallet address. When it is paid from the chat it shows "Paid", and the app checks the transfer on the network before it says "confirmed". Hushavia does not hold the money, set prices or settle disputes about invoices.
+You can send a crypto payment or a payment request as a card in a chat. The card is only a message: the payment itself happens on the blockchain between your wallet and the other person's address. Hushavia is not a party to payments between users and does not settle disputes about them. A card that shows "confirmed" means the app found that transaction on the network; it does not mean the other person will deliver what they promised. A card for a token that isn't on Hushavia's verified list says "Unverified token", and a card from a test network says "Test network — not real money": anyone can create a token with a familiar name, so check before you rely on such a card.
+• Invoices: a business can send an invoice card (items and a total in USDT or another coin) that is paid straight to the seller's own wallet address. When it is paid from the chat it shows "Paid", and the app checks the transfer on the network before it says "confirmed". One transfer can pay only one invoice, and a transfer made before the invoice was sent doesn't count as paying it. Hushavia does not hold the money, set prices or settle disputes about invoices.
 
 # 9. Hushavia Coins
 • Hushavia Coins are a digital balance for use only inside Hushavia. They are not money, not a cryptocurrency or token, not a deposit and not an investment, and they earn no interest.
@@ -293,6 +295,9 @@ const faq = `# Getting started
 
 Q: How do I create an account?
 A: Open Hushavia and follow the sign-in options on screen. If SMS codes are unavailable in your country, use an email address you can access. Enter the one-time code, then follow the prompts to set up your profile.
+
+Q: Why does Hushavia ask for my phone number?
+A: Every account needs a phone number. Where SMS codes aren't available yet you sign in with email, and your number is kept as unverified: it isn't shown to anyone or used to find you. Please enter your real number — Hushavia may ask you to verify it by SMS later. The number can't be changed until it has been verified; if you made a mistake, write to @HushaviaSupportBot.
 
 Q: Why didn't my login code arrive?
 A: Check where the sign-in screen says your code was sent. If it went to another device, open the Hushavia chat on that device, or tap "Send the code by email instead" if available. For email, check your inbox and spam folder. If the code still hasn’t arrived, check the address and request a new code when the timer ends. Keep your code private.
@@ -436,6 +441,9 @@ A: All messages travel over encrypted connections. Vault chats are also end-to-e
 
 Q: How do I protect my account?
 A: Turn on Two-step verification and a Passkey, lock the app with a PIN or fingerprint, and check Settings → Security checkup for quick tips. You will get an alert whenever someone logs in to your account.
+
+Q: I got a "New login" alert I don't recognise. What do I do?
+A: Tap "🚫 Not me — log it out" under the alert in the @HushaviaCodes chat: that device is logged out at once. Then turn on Two-step verification (Settings → Privacy & security), check Settings → Devices, and never share a login code — Hushavia never asks for it.
 
 Q: How do I block or report someone?
 A: Open their profile and tap Block, or Report. You can also report any message from its menu. Blocked people cannot message or call you.

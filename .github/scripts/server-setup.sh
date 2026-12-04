@@ -216,9 +216,15 @@ export RCLONE_CONFIG=/etc/hushavia/rclone.conf
 R=/var/backups/hushavia/offsite.last
 latest=$(ls -1t /var/backups/hushavia/daily-*.sql.gz /var/backups/hushavia/before-deploy-*.sql.gz 2>/dev/null | head -1)
 [ -n "$latest" ] || { echo "$(date -Is) FAILED no local backup" > $R; exit 1; }
+# uploads are mirrored; a file deleted here moves to uploads-deleted/<date> and is gone for good after 30 days
+# (what the privacy policy promises)
 if rclone copy "$latest" offsite:db/ -q \
-   && rclone copy /var/lib/hushavia/uploads offsite:uploads/ --transfers 4 --bwlimit 30M -q \
+   && rclone sync /var/lib/hushavia/uploads offsite:uploads/ --backup-dir "offsite:uploads-deleted/$(date +%F)" --transfers 4 --bwlimit 30M -q \
    && rclone delete offsite:db/ --min-age 30d -q; then
+  cutoff=$(date -d '-30 days' +%F)
+  for d in $(rclone lsf --dirs-only offsite:uploads-deleted/ 2>/dev/null | tr -d /); do
+    [[ "$d" < "$cutoff" ]] && rclone purge "offsite:uploads-deleted/$d" -q
+  done
   echo "$(date -Is) ok db=$(basename "$latest")" > $R
 else
   echo "$(date -Is) FAILED" > $R; exit 1
