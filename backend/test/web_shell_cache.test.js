@@ -66,9 +66,11 @@ test('only the known app shell participates; other files and API traffic pass th
 });
 
 test('activating a new shell keeps other apps’ caches on the same origin', async () => {
-  const w = worker({ keys: ['hushavia-web-v12', 'hushavia-web-v13', 'another-app', 'hushavia-uploads'] });
+  // the current shell cache (whatever version sw.js is on) stays; older versions go
+  const current = /const CACHE = '([^']+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'web-client', 'sw.js'), 'utf8'))[1];
+  const w = worker({ keys: ['hushavia-web-v1', current, 'another-app', 'hushavia-uploads'] });
   await w.activate();
-  assert.deepEqual(w.removed, ['hushavia-web-v12']);
+  assert.deepEqual(w.removed, ['hushavia-web-v1']);
 });
 
 test('a successful shell fetch is available subsequently offline', async () => {

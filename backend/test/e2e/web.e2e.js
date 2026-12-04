@@ -111,6 +111,11 @@ async function login(phone, first) {
   await p2.waitForSelector('input[placeholder="First name"]', { timeout: 15000 });
   await p2.fill('input[placeholder="First name"]', 'Mail');
   await p2.click('button:has-text("Continue")');
+  // an email account is asked for its phone number (kept unverified while SMS isn't available)
+  await p2.waitForSelector('h1:has-text("Your phone number")', { timeout: 15000 });
+  await p2.fill('input[type=tel]', '0300 7770099');
+  p2.once('dialog', (d) => d.accept());
+  await p2.click('button:has-text("Continue")');
   await p2.waitForSelector('.chat-list', { timeout: 15000 });
   await p2.screenshot({ path: `${OUT}/web-3-email-login.png` });
 
