@@ -18,6 +18,7 @@ const DEFINITIONS = {
   min_app_version: { type: 'string', default: '1.0.0', max: 20 },
   latest_app_version: { type: 'string', default: '1.0.0', max: 20 },
   app_update_notes: { type: 'string', default: '', max: 1000 }, // "What's new" shown with an in-app update
+  app_update_approved_build: { type: 'integer', default: 0, min: 0, max: 1000000 }, // newest Android build offered to phones (0 = server default); set with Approve in the admin panel
   support_username: { type: 'string', default: '', max: 32 },
 
   // ---- moderation (Phase 2)

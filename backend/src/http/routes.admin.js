@@ -261,6 +261,13 @@ router.delete('/stories/:id', requireAdmin('media'), h(async (req, res) => res.j
 router.get('/media', requireAdmin('media'), h(async (req, res) => res.json(await ctl.listMedia(req.query))));
 router.delete('/media/:id', requireAdmin('media'), h(async (req, res) => res.json(await ctl.deleteMedia(req.admin, req.params.id, req.ip))));
 
+// app updates: the newest Android build waits until an admin approves it for everyone
+router.get('/app-updates', requireAdmin('settings'), h(async (req, res) => res.json(await require('../services/appupdate.service').approvalStatus())));
+router.post('/app-updates/approve', requireAdmin('settings'), h(async (req, res) => {
+  const r = await require('../services/appupdate.service').approve(req.body.build, req.admin.id);
+  await admin.logAction(req.admin.id, 'app_update.approve', 'app', null, { build: req.body.build }, req.ip);
+  res.json(r);
+}));
 router.get('/system', requireAdmin('settings'), h(async (req, res) => res.json(await ctl.systemStatus())));
 router.get('/messages/search', requireAdmin('reports'), h(async (req, res) => res.json(await ctl.searchMessages(req.query))));
 router.get('/users/:id/chats', requireAdmin('users.view'), h(async (req, res) => res.json(await ctl.userChats(req.params.id))));

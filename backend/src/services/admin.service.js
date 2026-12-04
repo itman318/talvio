@@ -867,6 +867,7 @@ async function listLogs(query = {}) {
 }
 
 module.exports = {
+  logAction: (...a) => log(...a),
   noteFailedLogin,
   groupMessages,
   deleteMessage,

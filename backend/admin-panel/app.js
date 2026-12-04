@@ -1567,7 +1567,38 @@
       save.disabled = false;
       if (r) pageSettings();
     });
-    main.replaceChildren(head('Settings', save), ...sections);
+    main.replaceChildren(head('Settings', save), appUpdateCard(), ...sections);
+  }
+
+  // The newest Android build waits here until an admin approves it; then phones get it within ~2 minutes.
+  function appUpdateCard() {
+    const box = el('div', { class: 'card', style: 'max-width:620px;margin-bottom:12px' }, el('div', { class: 'muted' }, 'Checking app updates…'));
+    const fill = async () => {
+      let s;
+      try { s = await api('GET', '/app-updates'); } catch (e) { box.replaceChildren(el('div', { class: 'muted' }, 'App updates: ', e.message)); return; }
+      const a = s.available;
+      const mb = a && a.size ? ` · ${(a.size / 1e6).toFixed(1)} MB` : '';
+      const when = a && a.published_at ? ` · built ${new Date(a.published_at).toLocaleString()}` : '';
+      const kids = [el('h3', { style: 'margin:0 0 8px;font-size:15px' }, 'Android app updates')];
+      kids.push(el('div', {}, 'Phones are offered: ', el('b', {}, `1.1.${s.approved_build}`)));
+      if (!a) kids.push(el('div', { class: 'muted', style: 'margin-top:6px' }, 'No build on the server yet.'));
+      else if (!s.waiting) kids.push(el('div', { class: 'muted', style: 'margin-top:6px' }, `Newest build ${a.version} is approved${mb}.`));
+      else {
+        const btn = el('button', { class: 'btn primary', style: 'margin-top:10px' }, `Approve ${a.version}`);
+        btn.addEventListener('click', async () => {
+          if (!confirm(`Send ${a.version} to everyone?\n\nTest it on your own phone first. Phones get the update within about 2 minutes.`)) return;
+          btn.disabled = true;
+          const r = await action(() => api('POST', '/app-updates/approve', { build: a.build }), `${a.version} approved — phones get it within about 2 minutes`);
+          btn.disabled = false;
+          if (r) fill();
+        });
+        kids.push(el('div', { style: 'margin-top:8px;padding:10px 12px;border-radius:10px;background:rgba(240,180,60,.14);border:1px solid rgba(240,180,60,.45)' },
+          el('b', {}, `New build ${a.version} is waiting${mb}`), el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, `Only you can install it from the website until it’s approved${when}.`)), btn);
+      }
+      box.replaceChildren(...kids);
+    };
+    fill();
+    return box;
   }
 
   // ------------------------------------------------------------------ ban appeals

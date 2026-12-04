@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const config = require('../config');
 const settings = require('./settings.service');
+const { badRequest, conflict } = require('../utils/errors');
 
 const REPO = process.env.APP_RELEASE_REPO || 'itman318/talvio';
 const TAG = process.env.APP_RELEASE_TAG || 'android-latest';
@@ -18,7 +19,11 @@ const TAG = process.env.APP_RELEASE_TAG || 'android-latest';
 // Approved: 409 (Dec 2 2026). A new build reaches phones only after this number is raised.
 const MIN_BUILD = Number(process.env.APP_UPDATE_MIN_BUILD ?? 393);
 const MAX_BUILD = Number(process.env.APP_UPDATE_MAX_BUILD ?? 409);
-const approved = (d) => !!d && (!MIN_BUILD || d.build >= MIN_BUILD) && (!MAX_BUILD || d.build <= MAX_BUILD);
+// The admin panel's "Approve" sets app_update_approved_build; until then the server default above.
+async function maxBuild() {
+  return Number(await settings.get('app_update_approved_build')) || MAX_BUILD;
+}
+const approved = (d, max) => !!d && (!MIN_BUILD || d.build >= MIN_BUILD) && (!max || d.build <= max);
 const TTL_MS = 2 * 60 * 1000; // a new build reaches phones within ~2 minutes
 const FAILURE_RETRY_MS = 60 * 1000;
 const FRESH_MS = 20 * 1000; // "Check for updates" button: ask GitHub again if older than this
@@ -82,8 +87,9 @@ async function refreshRelease() {
 }
 
 async function latest({ fresh = false } = {}) {
+  const max = await maxBuild();
   const own = fromOwnServer();
-  if (own) return approved(own) ? own : null;
+  if (own) return approved(own, max) ? own : null;
   const now = Date.now();
   if (inFlight) {
     await inFlight;
@@ -92,7 +98,33 @@ async function latest({ fresh = false } = {}) {
     inFlight = Promise.resolve().then(refreshRelease).finally(() => { inFlight = null; });
     await inFlight;
   }
-  return approved(cache.data) ? cache.data : null;
+  return approved(cache.data, max) ? cache.data : null;
+}
+
+/** For the admin panel: the newest build on the server and the one phones are offered. */
+async function approvalStatus() {
+  const own = fromOwnServer();
+  const max = await maxBuild();
+  const apk = own && own.assets['hushavia.apk'];
+  return {
+    available: own ? { build: own.build, version: own.version, published_at: own.published_at, size: apk ? apk.size : null } : null,
+    approved_build: max,
+    waiting: !!own && own.build > max,
+  };
+}
+
+/** Approve the newest build on the server: phones start getting it within ~2 minutes. */
+async function approve(build, adminId) {
+  const own = fromOwnServer();
+  const b = parseInt(build, 10);
+  if (!own || b !== own.build) {
+    throw conflict('not_latest', 'That build is not the newest one on the server. Refresh and try again.');
+  }
+  if (MIN_BUILD && b < MIN_BUILD) {
+    throw badRequest('too_old', 'That build is too old.');
+  }
+  await settings.update({ app_update_approved_build: b }, adminId);
+  return approvalStatus();
 }
 
 const ABI_FILES = new Map([
@@ -145,4 +177,6 @@ function _setRelease(release) {
   retryAt = 0;
 }
 
-module.exports = { check, latest, parseRelease, _setRelease };
+module.exports = {
+  approvalStatus,
+  approve, check, latest, parseRelease, _setRelease };

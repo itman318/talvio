@@ -93,3 +93,26 @@ test('only builds in the approved range are offered', async () => {
   process.env.APP_UPDATE_MAX_BUILD = '0';
   fs.unlinkSync(path.join(dir, 'latest.json'));
 });
+
+test('a new build waits until an admin approves it', async () => {
+  const dir = process.env.DOWNLOAD_DIR;
+  fs.writeFileSync(path.join(dir, 'hushavia-510.apk'), 'apk');
+  fs.writeFileSync(path.join(dir, 'latest.json'), JSON.stringify({ build: 510, files: { 'hushavia.apk': { file: 'hushavia-510.apk', size: 3 } } }));
+  process.env.APP_UPDATE_MAX_BUILD = '450';
+  delete require.cache[require.resolve('../src/services/appupdate.service')];
+  const u = require('../src/services/appupdate.service'); // eslint-disable-line global-require
+  const before = await u.approvalStatus();
+  assert.equal(before.waiting, true);
+  assert.equal(before.approved_build, 450);
+  assert.equal((await u.check({ build: '400', abi: 'arm64-v8a', base: 'http://x' })).update, false);
+  await assert.rejects(() => u.approve(505, null), /newest/);
+  const after = await u.approve(510, null);
+  assert.equal(after.waiting, false);
+  assert.equal(after.approved_build, 510);
+  const offer = await u.check({ build: '400', abi: 'arm64-v8a', base: 'http://x' });
+  assert.equal(offer.update, true);
+  assert.equal(offer.latest_build, 510);
+  await settings.update({ app_update_approved_build: 0 }, null);
+  process.env.APP_UPDATE_MAX_BUILD = '0';
+  fs.unlinkSync(path.join(dir, 'latest.json'));
+});
