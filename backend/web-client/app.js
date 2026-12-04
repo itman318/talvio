@@ -503,6 +503,63 @@
       el('h1', {}, 'Your name'), el('div', { class: 'field' }, first), el('div', { class: 'field' }, last), btn)));
   }
 
+  // A phone number is required. SMS codes aren't available yet: it's kept as "pending" (private) and
+  // may be verified by SMS later. [ISO, name, calling code]
+  const PHONE_COUNTRIES = [
+    ['PK', 'Pakistan', '92'], ['AE', 'United Arab Emirates', '971'], ['SA', 'Saudi Arabia', '966'], ['IN', 'India', '91'],
+    ['BD', 'Bangladesh', '880'], ['AF', 'Afghanistan', '93'], ['GB', 'United Kingdom', '44'], ['US', 'United States', '1'],
+    ['CA', 'Canada', '1'], ['QA', 'Qatar', '974'], ['KW', 'Kuwait', '965'], ['OM', 'Oman', '968'], ['BH', 'Bahrain', '973'],
+    ['TR', 'Türkiye', '90'], ['IR', 'Iran', '98'], ['IQ', 'Iraq', '964'], ['EG', 'Egypt', '20'], ['JO', 'Jordan', '962'],
+    ['MY', 'Malaysia', '60'], ['ID', 'Indonesia', '62'], ['SG', 'Singapore', '65'], ['TH', 'Thailand', '66'], ['PH', 'Philippines', '63'],
+    ['CN', 'China', '86'], ['JP', 'Japan', '81'], ['KR', 'South Korea', '82'], ['AU', 'Australia', '61'], ['DE', 'Germany', '49'],
+    ['FR', 'France', '33'], ['IT', 'Italy', '39'], ['ES', 'Spain', '34'], ['NL', 'Netherlands', '31'], ['SE', 'Sweden', '46'],
+    ['NO', 'Norway', '47'], ['IE', 'Ireland', '353'], ['PL', 'Poland', '48'], ['GR', 'Greece', '30'], ['RU', 'Russia', '7'],
+    ['NG', 'Nigeria', '234'], ['KE', 'Kenya', '254'], ['ZA', 'South Africa', '27'], ['MA', 'Morocco', '212'], ['BR', 'Brazil', '55'],
+    ['MX', 'Mexico', '52'], ['NP', 'Nepal', '977'], ['LK', 'Sri Lanka', '94'],
+  ].sort((a, b) => (a[0] === 'PK' ? -1 : b[0] === 'PK' ? 1 : a[1].localeCompare(b[1])));
+
+  function renderPhoneSetup() {
+    const flag = (iso) => String.fromCodePoint(...[...iso].map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65));
+    const sel = el('select', {});
+    PHONE_COUNTRIES.forEach(([iso, name, code]) => sel.append(el('option', { value: iso }, `${flag(iso)}  ${name} (+${code})`)));
+    const pick = (iso) => { if (iso && PHONE_COUNTRIES.some((c) => c[0] === iso.toUpperCase())) sel.value = iso.toUpperCase(); };
+    pick((navigator.language || '').split('-')[1]);
+    api('GET', '/auth/country').then((r) => pick(r && r.country_code)).catch(() => {});
+    const num = el('input', { type: 'tel', placeholder: 'Phone number', maxlength: 18, autocomplete: 'tel-national' });
+    const btn = el('button', { class: 'btn' }, 'Continue');
+    const e164 = () => {
+      const code = PHONE_COUNTRIES.find((c) => c[0] === sel.value)[2];
+      let n = num.value.replace(/\D/g, '');
+      if (n.startsWith(code) && n.length > 10) n = n.slice(code.length);
+      return `+${code}${n.replace(/^0+/, '')}`;
+    };
+    const go = async () => {
+      if (num.value.replace(/\D/g, '').length < 6) return toast('Enter your phone number');
+      const phone = e164();
+      if (!confirm(`Is this your number?\n\n${phone}\n\nIt can’t be changed until it has been verified.`)) return undefined;
+      btn.disabled = true;
+      try {
+        saveAuth({ user: await api('PUT', '/me/phone', { phone }) });
+        start();
+      } catch (e) { toast(e.message); } finally { btn.disabled = false; }
+      return undefined;
+    };
+    btn.addEventListener('click', go);
+    num.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    const note = el('div', { class: 'muted', style: 'background:rgba(240,180,60,.14);border:1px solid rgba(240,180,60,.45);border-radius:12px;padding:12px;margin:12px 0;line-height:1.45;font-size:13.5px' },
+      'SMS verification isn’t available in your country yet, so your account is verified by email. ',
+      el('br'), el('br'),
+      'Please enter your real number — Hushavia may ask you to verify it by SMS at any time. Your number can’t be changed until it has been verified.');
+    $app.replaceChildren(el('div', { class: 'login' }, el('div', { class: 'login-card', style: 'max-width:440px;display:block' },
+      el('h1', {}, 'Your phone number'),
+      el('p', { class: 'muted' }, 'Add the phone number you use.'),
+      el('div', { class: 'field' }, sel), el('div', { class: 'field' }, num), note, btn,
+      el('p', { class: 'muted', style: 'font-size:12.5px;text-align:center;margin-top:10px' }, 'Your number stays private: it isn’t shown on your profile or used to find you until it’s verified.'),
+      el('button', { class: 'btn secondary', style: 'margin-top:8px', onclick: () => logout() }, 'Log out'))));
+    num.focus();
+    return undefined;
+  }
+
   async function logout(reason) {
     if (auth.access && !reason) await api('POST', '/auth/logout', {}).catch(() => {});
     if (S.socket) { S.socket.disconnect(); S.socket = null; }
@@ -522,6 +579,7 @@
     } catch (e) {
       if (e.status === 401) return logout('Please log in again.');
     }
+    if (auth.me && auth.me.phone_required) return renderPhoneSetup();
     remember([auth.me]);
     buildLayout();
     await loadChats();
