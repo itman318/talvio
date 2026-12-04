@@ -611,9 +611,10 @@ class ChatTile extends StatelessWidget {
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(chatId: chat.id, initial: chat))),
       onLongPress: () => showChatActions(context, chat),
     );
+    final warmTile = Listener(onPointerDown: (_) { if (!chat.isLocked) context.read<ChatStore>().warm(chat.id); }, child: tile);
     // a hairline under each row, starting at the text (not under the photo): the list reads cleaner
     final row = Stack(children: [
-      tile,
+      warmTile,
       Positioned(
         left: 74,
         right: 0,

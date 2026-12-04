@@ -101,6 +101,8 @@ class _ChatScreenState extends State<ChatScreen> {
   late final AppPrefs _prefs;
   Chat? _chat;
   bool _loading = true;
+  bool _slow = false; // the spinner shows only when loading really takes a while (no flash on a quick open)
+  bool _placing = false; // jumping to the first unread message: the list stays hidden until it's there
   String? _error;
 
   final _text = EmojiTextController();
@@ -464,17 +466,22 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // extras wait until the screen has slid in, so the opening animation has every frame to itself
+    Timer(const Duration(milliseconds: 260), () {
       if (mounted && ((_store.chatById(chatId) ?? _chat)?.isGroup ?? false)) {
         _loadOnline();
       }
+    });
+    Timer(const Duration(milliseconds: 450), () {
+      if (mounted && _loading) setState(() => _slow = true);
     });
     _store = context.read<ChatStore>();
     _prefs = context.read<AppPrefs>();
     _chat = widget.initial;
     _text.text = _prefs.draft(widget.chatId) ?? '';
     _text.addListener(_onInlineText);
-    QuickReplies.load(context.read<AppServices>());
+    final services = context.read<AppServices>();
+    Timer(const Duration(milliseconds: 300), () => QuickReplies.load(services));
     _text.addListener(() {
       final t = _text.text.trim();
       final one = t.isNotEmpty && t.length <= 16 && bigEmojiCount(t) == 1 ? t : null;
@@ -516,11 +523,14 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       _chat = await _store.getChat(chatId);
       final unread = _chat!.unreadCount;
+      // the sponsored post is asked for together with the messages, so it's usually there from the start
+      if (_chat!.isChannel && _chat!.isPublic && mounted) _loadAd();
       await _store.openChat(chatId);
       _placeUnreadMarker(unread);
-      if (_chat!.isGroup) _store.loadMembers(chatId).catchError((_) => <GroupMember>[]);
-      if (_chat!.isChannel && _chat!.isPublic && mounted) _loadAd();
-      if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowRules());
+      if (_chat!.isGroup) {
+        Timer(const Duration(milliseconds: 300), () => _store.loadMembers(chatId).catchError((_) => <GroupMember>[]));
+      }
+      if (mounted) Timer(const Duration(milliseconds: 350), () { if (mounted) _maybeShowRules(); });
       final at = widget.jumpTo;
       if (at != null && mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2103,7 +2113,13 @@ class _ChatScreenState extends State<ChatScreen> {
         appearance: look,
         // the message list runs under the floating header and message bar (they're frosted glass)
         child: Stack(children: [
-          Positioned.fill(child: _messageList(chat, messages, store)),
+          Positioned.fill(
+            child: AnimatedOpacity(
+              opacity: _placing ? 0 : 1,
+              duration: Duration(milliseconds: _placing ? 0 : 140),
+              child: _messageList(chat, messages, store),
+            ),
+          ),
           Positioned(
             top: 0,
             left: 0,
@@ -2233,21 +2249,28 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_unreadMarkerId == null && n > 0) _unreadMarkerId = msgs.lastWhere((m) => !m.isLocal && m.senderId != myId).id;
     _unreadAtOpen = unread;
     if (unread < 6 || _unreadMarkerId == null) return; // a few new ones fit on screen anyway
+    if (mounted) setState(() => _placing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToUnread());
   }
 
+  /// Opens straight at the first unread message (no visible scrolling): the list is hidden while it
+  /// gets there, then fades in.
   Future<void> _scrollToUnread() async {
-    for (var k = 0; k < 30 && mounted; k++) {
-      final ctx = _unreadKey.currentContext;
-      if (ctx != null && ctx.mounted) {
-        await Scrollable.ensureVisible(ctx, alignment: 0.85, duration: const Duration(milliseconds: 250));
-        return;
+    try {
+      for (var k = 0; k < 30 && mounted; k++) {
+        final ctx = _unreadKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          await Scrollable.ensureVisible(ctx, alignment: 0.85);
+          return;
+        }
+        if (!_scroll.hasClients) return;
+        final max = _scroll.position.maxScrollExtent;
+        if (_scroll.offset >= max) return;
+        _scroll.jumpTo((_scroll.offset + 1500).clamp(0.0, max));
+        await WidgetsBinding.instance.endOfFrame;
       }
-      if (!_scroll.hasClients) return;
-      final max = _scroll.position.maxScrollExtent;
-      if (_scroll.offset >= max) return;
-      _scroll.jumpTo((_scroll.offset + 500).clamp(0.0, max));
-      await WidgetsBinding.instance.endOfFrame;
+    } finally {
+      if (mounted && _placing) setState(() => _placing = false);
     }
   }
 
@@ -2424,7 +2447,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final top = (_topH > 0 ? _topH : MediaQuery.paddingOf(context).top + _headerH) + 6;
     final bottom = _bottomH + 6;
     Widget padded(Widget w) => Padding(padding: EdgeInsets.only(top: top, bottom: bottom), child: w);
-    if (_loading && messages.isEmpty) return padded(const Center(child: CircularProgressIndicator()));
+    if (_loading && messages.isEmpty) return padded(_slow ? const Center(child: CircularProgressIndicator()) : const SizedBox.shrink());
     if (messages.isEmpty && chat.isBot) {
       return padded(BotIntro(chat: chat, onStart: () => _store.sendText(chatId, '/start')));
     }
@@ -2476,7 +2499,7 @@ class _ChatScreenState extends State<ChatScreen> {
         return i == null ? null : i + (_ad != null ? 1 : 0);
       },
       itemBuilder: (ctx, idx) {
-        if (_ad != null && idx == 0) return _adCard();
+        if (_ad != null && idx == 0) return _SoftReveal(key: const ValueKey('sponsored'), child: _adCard());
         final i = _ad != null ? idx - 1 : idx;
         if (i == messages.length) {
           return const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
@@ -3729,4 +3752,20 @@ class _TrustBannerState extends State<_TrustBanner> {
       ]),
     );
   }
+}
+
+
+/// Grows from nothing to its full height (used for the sponsored post, so the messages above glide up).
+class _SoftReveal extends StatelessWidget {
+  const _SoftReveal({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        child: child,
+        builder: (_, v, c) => ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: v, child: Opacity(opacity: v, child: c))),
+      );
 }

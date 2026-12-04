@@ -521,10 +521,20 @@ class ChatStore extends ChangeNotifier {
   bool isLoaded(int chatId) => _messages.containsKey(chatId);
   bool hasMore(int chatId) => _hasMore[chatId] ?? true;
 
+  /// Finger down on a chat in the list: read its saved messages from the phone now, so they are on
+  /// screen as the chat slides in (the server is asked when it actually opens).
+  void warm(int chatId) {
+    if (_messages[chatId]?.any((m) => !m.isLocal) ?? false) return;
+    _cacheOnly.add(chatId);
+    unawaited(_showCachedMessages(chatId));
+  }
+
+  final Set<int> _cacheOnly = {}; // shown from the phone's copy only, not yet from the server
+
   Future<void> openChat(int chatId) async {
     final gen = _session;
     activeChatId = chatId;
-    if (!(_messages[chatId]?.any((m) => !m.isLocal) ?? false)) await loadMessages(chatId);
+    if (_cacheOnly.remove(chatId) || !(_messages[chatId]?.any((m) => !m.isLocal) ?? false)) await loadMessages(chatId);
     if (gen == _session && activeChatId == chatId) markChatRead(chatId);
   }
 
