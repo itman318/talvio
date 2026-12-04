@@ -16,7 +16,7 @@ We built Hushavia to be useful without collecting more than it needs. We do not 
 # 1. Information you give us
 
 ## Account information
-• Phone number or email address — used to create your account and to log you in with a one-time code.
+• Phone number and email address — used to create your account and to log you in with a one-time code. Where SMS codes aren't available yet, we ask for your phone number and keep it as unverified: it isn't shown to anyone or used to find you, and we may ask you to verify it by SMS later.
 • Name, optional username, bio, birthday and profile photo — you choose what to add and who can see it.
 • Two-step verification password (optional) — stored only as a secure hash, never in readable form.
 • Passkeys (optional) — your phone keeps the private key; we only store the public part.
@@ -138,7 +138,7 @@ Welcome to Hushavia. These Terms of Service ("Terms") are an agreement between y
 # 1. Who can use Hushavia
 • You must be at least 13 years old, or older if the law of your country requires it.
 • To use the Hushavia Wallet, buy or use Hushavia Coins, or pay for Hushavia Plus, you must be at least 18 years old (or the age of majority where you live).
-• You must give a phone number or email address that belongs to you and keep your login codes and passwords private.
+• You must give a phone number and email address that belong to you and keep your login codes and passwords private. Hushavia may ask you to verify your phone number by SMS at any time.
 • You are responsible for everything done with your account. Tell us right away if you think someone else has access to it.
 • You may not use Hushavia if we have previously banned you, or if the law forbids you from using it.
 
