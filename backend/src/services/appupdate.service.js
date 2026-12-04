@@ -10,7 +10,6 @@ const fs = require('fs');
 const path = require('path');
 const config = require('../config');
 const settings = require('./settings.service');
-const { badRequest, conflict } = require('../utils/errors');
 
 const REPO = process.env.APP_RELEASE_REPO || 'itman318/talvio';
 const TAG = process.env.APP_RELEASE_TAG || 'android-latest';
@@ -115,6 +114,7 @@ async function approvalStatus() {
 
 /** Approve the newest build on the server: phones start getting it within ~2 minutes. */
 async function approve(build, adminId) {
+  const { badRequest, conflict } = require('../utils/errors'); // eslint-disable-line global-require
   const own = fromOwnServer();
   const b = parseInt(build, 10);
   if (!own || b !== own.build) {
