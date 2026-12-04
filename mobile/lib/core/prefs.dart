@@ -45,6 +45,8 @@ class AppPrefs extends ChangeNotifier {
   bool prayerReminders = false;
   bool ramadanReminders = false;
   int hijriAdjust = 0;
+  bool? prayerStrip; // next prayer on the chat list (null = on in countries where most people pray)
+  bool jummahReminder = false;
 
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
@@ -87,6 +89,8 @@ class AppPrefs extends ChangeNotifier {
     prayerReminders = p.getBool('prayer_reminders') ?? false;
     ramadanReminders = p.getBool('ramadan_reminders') ?? false;
     hijriAdjust = p.getInt('hijri_adjust') ?? 0;
+    prayerStrip = p.getBool('prayer_strip');
+    jummahReminder = p.getBool('jummah_reminder') ?? false;
     notifyListeners();
   }
 
@@ -121,7 +125,9 @@ class AppPrefs extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setPrayerOptions({int? method, bool? hanafi, bool? reminders, bool? ramadan, int? hijri}) {
+  void setPrayerOptions({int? method, bool? hanafi, bool? reminders, bool? ramadan, int? hijri, bool? strip, bool? jummah}) {
+    if (strip != null) _p?.setBool('prayer_strip', prayerStrip = strip);
+    if (jummah != null) _p?.setBool('jummah_reminder', jummahReminder = jummah);
     if (method != null) _p?.setInt('prayer_method', prayerMethod = method);
     if (hanafi != null) _p?.setBool('prayer_hanafi', hanafiAsr = hanafi);
     if (reminders != null) _p?.setBool('prayer_reminders', prayerReminders = reminders);

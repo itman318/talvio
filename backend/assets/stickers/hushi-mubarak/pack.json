@@ -1,0 +1,47 @@
+{
+  "title": "Hushi Mubarak",
+  "size": 512,
+  "premium": false,
+  "stickers": [
+    {
+      "file": "jummah.webp",
+      "emoji": "🕌🤲😊"
+    },
+    {
+      "file": "ramadan.webp",
+      "emoji": "🌙🏮✨"
+    },
+    {
+      "file": "eid.webp",
+      "emoji": "🌙🎉🤗"
+    },
+    {
+      "file": "salam.webp",
+      "emoji": "🤝😊🙏"
+    },
+    {
+      "file": "iftar.webp",
+      "emoji": "🍽️🌇😋"
+    },
+    {
+      "file": "mashallah.webp",
+      "emoji": "😍✨🤩"
+    },
+    {
+      "file": "inshallah.webp",
+      "emoji": "🤞🙂🤲"
+    },
+    {
+      "file": "alhamdulillah.webp",
+      "emoji": "🙏😌💚"
+    },
+    {
+      "file": "jazakallah.webp",
+      "emoji": "🙏💜😊"
+    },
+    {
+      "file": "ameen.webp",
+      "emoji": "🤲🙏✨"
+    }
+  ]
+}

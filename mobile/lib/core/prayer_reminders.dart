@@ -46,7 +46,7 @@ class PrayerReminders {
       for (var i = 900000; i < 900200; i++) {
         await _plugin.cancel(i); // only our reminders (message notifications use chat ids)
       }
-      if ((!p.prayerReminders && !p.ramadanReminders) || p.prayerLat == null || p.prayerLng == null) return;
+      if ((!p.prayerReminders && !p.ramadanReminders && !p.jummahReminder) || p.prayerLat == null || p.prayerLng == null) return;
       final now = DateTime.now();
       var id = 900000; // far from chat ids (message notifications)
       for (var d = 0; d < 7; d++) {
@@ -62,6 +62,10 @@ class PrayerReminders {
         if (p.ramadanReminders && ramadan) {
           plan.add((t.fajr.subtract(const Duration(minutes: 30)), 'Suhoor ends in 30 minutes', 'Suhoor until ${_hm(t.fajr)}.'));
           plan.add((t.maghrib, 'Iftar time', 'Iftar now — ${_hm(t.maghrib)}. Have a blessed Ramadan!'));
+        }
+        if (p.jummahReminder && day.weekday == DateTime.friday) {
+          plan.add((t.dhuhr.subtract(const Duration(hours: 1)), 'Jummah Mubarak 🕌',
+              'Jummah prayer at ${_hm(t.dhuhr)}. Don’t forget Surah Al-Kahf and durood.'));
         }
         for (final (at, title, body) in plan) {
           if (!at.isAfter(now)) continue;

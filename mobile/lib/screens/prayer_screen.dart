@@ -9,6 +9,9 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../core/prayer_reminders.dart';
 import '../core/prayer_times.dart';
 import '../core/prefs.dart';
+import '../state/auth_state.dart';
+import '../widgets/prayer_strip.dart';
+import 'tasbeeh_screen.dart';
 import '../theme/brand.dart';
 import '../utils/format.dart';
 
@@ -265,6 +268,20 @@ class _PrayerScreenState extends State<PrayerScreen> {
             value: prefs.ramadanReminders,
             onChanged: (v) => _setReminders(prefs, ramadan: v),
           ),
+          SwitchListTile(
+            secondary: const Icon(Icons.mosque_outlined),
+            title: const Text('Jummah reminder'),
+            subtitle: const Text('Fridays, 1 hour before Jummah'),
+            value: prefs.jummahReminder,
+            onChanged: (v) => _setReminders(prefs, jummah: v),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.view_agenda_outlined),
+            title: const Text('Show on the chat list'),
+            subtitle: const Text('Next prayer at the top of your chats'),
+            value: prayerStripOn(prefs, phone: context.read<AuthState>().me?.phone ?? context.read<AuthState>().me?.pendingPhone),
+            onChanged: (v) => prefs.setPrayerOptions(strip: v),
+          ),
         ]),
       ),
       const SizedBox(height: 14),
@@ -273,20 +290,26 @@ class _PrayerScreenState extends State<PrayerScreen> {
         icon: const Icon(Icons.explore_outlined),
         label: Text('Qibla direction · ${qiblaBearing(lat, lng).round()}°'),
       ),
+      const SizedBox(height: 10),
+      FilledButton.tonalIcon(
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TasbeehScreen())),
+        icon: const Icon(Icons.radio_button_checked_rounded),
+        label: const Text('Tasbeeh counter'),
+      ),
     ]);
   }
 
-  Future<void> _setReminders(AppPrefs prefs, {bool? reminders, bool? ramadan}) async {
-    if (reminders == true || ramadan == true) {
+  Future<void> _setReminders(AppPrefs prefs, {bool? reminders, bool? ramadan, bool? jummah}) async {
+    if (reminders == true || ramadan == true || jummah == true) {
       final ok = await PrayerReminders.requestPermission();
       if (!ok) {
         if (mounted) showInfo(context, 'Allow notifications for Hushavia to get reminders');
         return;
       }
     }
-    prefs.setPrayerOptions(reminders: reminders, ramadan: ramadan);
+    prefs.setPrayerOptions(reminders: reminders, ramadan: ramadan, jummah: jummah);
     await PrayerReminders.reschedule(prefs);
-    if (mounted && (reminders == true || ramadan == true)) showInfo(context, 'Reminders set for the next 7 days');
+    if (mounted && (reminders == true || ramadan == true || jummah == true)) showInfo(context, 'Reminders set for the next 7 days');
   }
 
   Widget _miniCard(IconData icon, String label, String time, Color color, bool dark) => Container(
