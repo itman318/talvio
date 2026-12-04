@@ -16,6 +16,8 @@ class AppUser {
   final String? avatarUrl;
   final String? phone;
   final String? email; // only for yourself
+  final String? pendingPhone; // yourself: entered, not verified yet
+  final bool phoneRequired; // yourself: no phone number yet
   final bool isVerified;
   final bool deleted;
   bool online;
@@ -45,6 +47,8 @@ class AppUser {
     this.avatarUrl,
     this.phone,
     this.email,
+    this.pendingPhone,
+    this.phoneRequired = false,
     this.isVerified = false,
     this.deleted = false,
     this.online = false,
@@ -75,6 +79,8 @@ class AppUser {
         avatarUrl: j['avatar_url'] as String?,
         phone: j['phone'] as String?,
         email: j['email'] as String?,
+        pendingPhone: j['pending_phone'] as String?,
+        phoneRequired: j['phone_required'] == true,
         isVerified: j['is_verified'] == true,
         deleted: j['deleted'] == true,
         online: j['online'] == true,

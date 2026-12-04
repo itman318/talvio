@@ -95,6 +95,11 @@ router.post('/notify/read', h(async (req, res) => res.json(await require('../ser
 router.post('/auth/passkey/challenge', h(async (req, res) => res.json(await passkeyService.challenge(req.body, req.ip))));
 router.post('/auth/passkey/verify', h(async (req, res) => res.json(await passkeyService.verify(req.body, req.ip))));
 
+// which country the visitor is in (from their IP, looked up on this server): pre-fills the phone code
+router.get('/auth/country', h(async (req, res) => {
+  const g = require('../utils/geo').lookup(req.ip);
+  res.json({ country_code: g.countryCode || null });
+}));
 router.post('/auth/qr', h(async (req, res) => res.json(await qrService.create(req.body.device || {}, req.ip))));
 router.get('/auth/qr/status', h(async (req, res) => res.json(await qrService.status(req.query.token, req.query.wait, req.ip))));
 
@@ -126,6 +131,7 @@ router.post('/auth/qr/decline', h(async (req, res) => res.json(await qrService.d
 // --- me
 router.get('/me', h(async (req, res) => res.json(await userService.getMe(req.userId))));
 router.patch('/me', h(async (req, res) => res.json(await userService.updateProfile(req.userId, req.body))));
+router.put('/me/phone', h(async (req, res) => res.json(await userService.setPendingPhone(req.userId, req.body.phone))));
 router.put('/me/privacy', h(async (req, res) => res.json(await userService.updatePrivacy(req.userId, req.body))));
 router.get('/me/privacy/exceptions', h(async (req, res) => res.json(await userService.getPrivacyExceptions(req.userId))));
 router.put('/me/privacy/exceptions/:setting', h(async (req, res) => res.json(await userService.setPrivacyExceptions(req.userId, req.params.setting, req.body))));

@@ -192,6 +192,23 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
       if (sb) await waitFor(sb, 'message:new', (p) => p.chat_id === pc.id);
       return msg;
     });
+    await step('phone number: required, kept as pending, never blocks anyone', async () => {
+      const me0 = await api.get('/api/me', A.access_token);
+      assert(me0.phone || me0.phone_required === true, 'a new email account must be asked for a phone number');
+      if (!me0.phone) {
+        const n = `+92300${String(Date.now()).slice(-7)}`;
+        const me1 = await api.put('/api/me/phone', { phone: n }, A.access_token);
+        assert(me1.pending_phone === n && me1.phone_required === false, `pending: ${JSON.stringify(me1)}`);
+        // the same number on a second account is allowed until someone verifies it
+        const other = await api.put('/api/me/phone', { phone: n }, B.access_token).then(() => null, (e) => e);
+        assert(!other || / 409 /.test(other.message), `second account: ${other && other.message}`);
+        // can't be changed before it's verified
+        const again = await api.put('/api/me/phone', { phone: '+923001112222' }, A.access_token).then(() => null, (e) => e);
+        assert(again && / 409 phone_locked/.test(again.message), `pending number must be locked: ${again && again.message}`);
+      }
+      const c = await api.get('/api/auth/country');
+      assert(c && 'country_code' in c, 'country lookup');
+    });
     await step('crypto cards: real names only, one transfer pays one invoice', async () => {
       const BSC_TO = '0x000000000000000000000000000000000000dEaD';
       const send = async (crypto, token, extra = {}) => {

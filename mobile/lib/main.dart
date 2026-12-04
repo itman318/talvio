@@ -23,6 +23,7 @@ import 'core/services.dart';
 import 'core/voice_playback.dart';
 import 'screens/more_screens.dart';
 import 'screens/auth_screens.dart';
+import 'screens/phone_required_screen.dart';
 import 'screens/call_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/folder_support_screens.dart';
@@ -400,6 +401,7 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
       AuthStatus.loading => const SplashScreen(),
       AuthStatus.loggedOut => const PhoneScreen(),
       AuthStatus.needsProfile => const ProfileSetupScreen(),
+      AuthStatus.needsPhone => const PhoneRequiredScreen(),
       AuthStatus.loggedIn => const RootShell(),
       AuthStatus.maintenance => MessageScreen(
           icon: Icons.build_circle_outlined,

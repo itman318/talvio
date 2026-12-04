@@ -195,8 +195,30 @@ async function getMe(userId) {
   if (!u) throw notFound('user_not_found', 'User not found');
   const me = serialize(u, userId);
   me.limits = await require('./payment.service').limitsFor(userId); // lazy: avoids circular import
+  // a phone number is required: verified (users.phone) or entered and waiting for verification
+  me.pending_phone = u.pending_phone || null;
+  me.phone_required = !u.phone && !u.pending_phone && !u.is_bot;
   me.coins = Number(u.coins) || 0;
   return me;
+}
+
+/**
+ * The phone number given at sign-up while SMS codes aren't available. It's saved as "pending":
+ * not shown to anyone, not used to find contacts and never blocks another account. It can't be changed
+ * here once set — only after it's verified (or through support).
+ */
+async function setPendingPhone(userId, raw) {
+  const phone = v.normalizePhone(raw);
+  const u = await db.one('SELECT phone, pending_phone FROM users WHERE id = $1', [userId]);
+  if (!u) throw notFound('user_not_found', 'User not found');
+  if (u.phone) throw conflict('phone_verified', 'Your phone number is already verified.');
+  if (u.pending_phone && u.pending_phone !== phone) {
+    throw conflict('phone_locked', 'Your phone number can only be changed after it is verified. Please contact support.');
+  }
+  const owner = await db.one('SELECT id FROM users WHERE phone = $1 AND id <> $2', [phone, userId]);
+  if (owner) throw conflict('phone_taken', 'This number belongs to another verified Hushavia account.');
+  await db.query('UPDATE users SET pending_phone = $2, pending_phone_at = COALESCE(pending_phone_at, now()), updated_at = now() WHERE id = $1', [userId, phone]);
+  return getMe(userId);
 }
 
 async function updateProfile(userId, body) {
@@ -780,6 +802,7 @@ async function sweepInactive() {
 }
 
 module.exports = {
+  setPendingPhone,
   getNotifySettings,
   setNotifySettings,
   loginActivity,

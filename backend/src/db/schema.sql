@@ -1602,3 +1602,8 @@ CREATE INDEX IF NOT EXISTS channel_inbox_thread_idx ON channel_inbox_messages(ch
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS saved_source_chat BIGINT;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS saved_source_title TEXT;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS saved_tag VARCHAR(40);
+
+-- Phone number required at sign-up while SMS codes aren't available: kept as "pending" (not checked yet).
+-- It never blocks anyone else; when SMS / WhatsApp verification starts, whoever proves the number gets it.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_phone VARCHAR(32);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_phone_at TIMESTAMPTZ;

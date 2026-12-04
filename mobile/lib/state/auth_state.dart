@@ -16,7 +16,7 @@ import '../core/services.dart';
 import '../models/models.dart';
 import 'chat_store.dart';
 
-enum AuthStatus { loading, loggedOut, needsProfile, loggedIn, maintenance, updateRequired }
+enum AuthStatus { loading, loggedOut, needsProfile, needsPhone, loggedIn, maintenance, updateRequired }
 
 class AuthState extends ChangeNotifier {
   AuthState(this.services, this.chats) {
@@ -220,7 +220,9 @@ class AuthState extends ChangeNotifier {
 
   void _enter() {
     if (me == null) return;
-    status = me!.firstName.isEmpty ? AuthStatus.needsProfile : AuthStatus.loggedIn;
+    status = me!.firstName.isEmpty
+        ? AuthStatus.needsProfile
+        : (me!.phoneRequired ? AuthStatus.needsPhone : AuthStatus.loggedIn);
     if (status == AuthStatus.loggedIn) _startSession();
     notifyListeners();
   }
@@ -343,9 +345,30 @@ class AuthState extends ChangeNotifier {
     final u = await api.patch('/me', {'first_name': firstName, 'last_name': lastName});
     setMe(AppUser.fromJson(Map<String, dynamic>.from(u as Map)));
     if (status == AuthStatus.needsProfile) {
+      status = me!.phoneRequired ? AuthStatus.needsPhone : AuthStatus.loggedIn;
+      if (status == AuthStatus.loggedIn) _startSession();
+      notifyListeners();
+    }
+  }
+
+  /// The phone number (E.164) — required; saved as "pending" until it can be verified.
+  Future<void> savePhone(String phone) async {
+    final u = await api.put('/me/phone', {'phone': phone});
+    setMe(AppUser.fromJson(Map<String, dynamic>.from(u as Map)));
+    if (status == AuthStatus.needsPhone && !me!.phoneRequired) {
       status = AuthStatus.loggedIn;
       _startSession();
       notifyListeners();
+    }
+  }
+
+  /// The visitor's country from the server (null when unknown).
+  Future<String?> detectCountry() async {
+    try {
+      final r = await api.get('/auth/country');
+      return (r as Map)['country_code'] as String?;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -506,6 +529,8 @@ class AuthState extends ChangeNotifier {
         'avatar_url': u.avatarUrl,
         'phone': u.phone,
         'email': u.email,
+        'pending_phone': u.pendingPhone,
+        'phone_required': u.phoneRequired,
         'is_verified': u.isVerified,
         'is_premium': u.isPremium,
         'privacy': u.privacy,
