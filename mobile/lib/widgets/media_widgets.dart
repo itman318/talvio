@@ -422,9 +422,10 @@ class _MessageVideoState extends State<MessageVideo> {
               ),
             ),
             if (_downloading)
-              const Positioned(right: 10, top: 10, child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70))),
+              const Positioned(left: 10, top: 10, child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70))),
+            // top right: the bubble's time and ticks sit at the bottom right of the video
             if (widget.isMine && !message.isLocal)
-              Positioned(right: 8, bottom: 6, child: PlayedMark(played: message.played, video: true, onDark: true)),
+              Positioned(right: 8, top: 8, child: PlayedMark(played: message.played, video: true, onDark: true)),
             Positioned(
               left: 8,
               bottom: 6,
