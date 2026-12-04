@@ -445,39 +445,51 @@ test('admin panel: server status, message search (groups only), a user’s group
   if (forge) await rejects(ctl.deleteBotAdmin(root, forge.id), 'system_bot');
 });
 
-async function waitForBotReply(chatId, botId, predicate) {
+async function nextBotReply(chatId, botId, afterId) {
   for (let i = 0; i < 40; i += 1) {
-    const row = await db.one('SELECT * FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1', [chatId, botId]);
-    if (row && predicate(row)) return row;
+    const row = await db.one(
+      'SELECT * FROM messages WHERE chat_id = $1 AND sender_id = $2 AND id > $3 ORDER BY id LIMIT 1',
+      [chatId, botId, afterId],
+    );
+    if (row) return row;
     await flush(75);
   }
-  assert.fail('The expected official bot reply did not arrive');
+  assert.fail(`No bot reply in chat ${chatId} after message ${afterId}`);
+}
+
+async function sendToBot(userId, chatId, botId, text) {
+  const sent = await messages.sendMessage(userId, chatId, { text });
+  return nextBotReply(chatId, botId, sent.id);
 }
 
 test('BotForge transfer callback revokes the key and detaches the webhook; owner can emergency reset', async () => {
-  const created = await bots.createBot(B.id, { name: 'Handoff fixture', username: 'handoff_fixture_bot' });
+  const owner = await signup('+12025550110', 'Handoff Owner', 'handoff_owner_p');
+  const recipient = await signup('+12025550111', 'Handoff Recipient', 'handoff_recipient_p');
+  const created = await bots.createBot(owner.id, { name: 'Handoff fixture', username: 'handoff_fixture_bot' });
   const bot = created.bot.id;
   await bots.callMethod(created.token, 'webhook.set', { url: 'https://provider.invalid/hook', secret_token: 'fixture' });
   const forge = await botfather.ensure();
-  const chat = await chats.getOrCreatePrivate(B.id, forge);
-  await messages.sendMessage(B.id, chat.id, { text: '/transfer' });
-  const pick = await waitForBotReply(chat.id, forge, (r) => r.reply_markup?.inline_keyboard[0][0].callback_data === `xfer:${bot}`);
-  await bots.pressButton(B.id, pick.id, { data: `xfer:${bot}` });
-  await waitForBotReply(chat.id, forge, (r) => /Who should own/.test(r.text));
-  await messages.sendMessage(B.id, chat.id, { text: '@chand_p' });
-  const confirm = await waitForBotReply(chat.id, forge, (r) => r.reply_markup?.inline_keyboard[0][0].callback_data === `xferyes:${bot}`);
-  await bots.pressButton(B.id, confirm.id, { data: `xferyes:${bot}` });
-  await waitForBotReply(chat.id, forge, (r) => /belongs to its new owner/.test(r.text));
-  const recipientChat = await chats.getOrCreatePrivate(C.id, forge);
-  await waitForBotReply(recipientChat.id, forge, (r) => /Settings → My bots.*New key/.test(r.text));
+  const chat = await chats.getOrCreatePrivate(owner.id, forge);
+  const pick = await sendToBot(owner.id, chat.id, forge, '/transfer');
+  assert.equal(pick.reply_markup?.inline_keyboard[0][0].callback_data, `xfer:${bot}`);
+  await bots.pressButton(owner.id, pick.id, { data: `xfer:${bot}` });
+  assert.match((await nextBotReply(chat.id, forge, pick.id)).text, /Who should own/);
+  const confirm = await sendToBot(owner.id, chat.id, forge, '@handoff_recipient_p');
+  assert.match(confirm.text, /@handoff_recipient_p/);
+  assert.equal(confirm.reply_markup?.inline_keyboard[0][0].callback_data, `xferyes:${bot}`);
+  await bots.pressButton(owner.id, confirm.id, { data: `xferyes:${bot}` });
+  assert.match((await nextBotReply(chat.id, forge, confirm.id)).text, /belongs to its new owner/);
+  const recipientChat = await chats.getOrCreatePrivate(recipient.id, forge);
+  assert.match((await nextBotReply(recipientChat.id, forge, 0)).text, /Settings → My bots.*New key/);
   assert.deepEqual(await db.one('SELECT owner_id, webhook_url, webhook_secret FROM bots WHERE user_id = $1', [bot]),
-    { owner_id: C.id, webhook_url: null, webhook_secret: null });
+    { owner_id: recipient.id, webhook_url: null, webhook_secret: null });
   await rejects(bots.callMethod(created.token, 'me'), 'invalid_token');
-  await rejects(bots.regenerateToken(B.id, bot), 'bot_not_found');
-  const first = await bots.regenerateToken(C.id, bot);
-  await bots.callMethod(first.token, 'webhook.set', { url: 'https://provider.invalid/hook' });
-  const emergency = await bots.regenerateToken(C.id, bot, { disconnect: true });
+  await rejects(bots.regenerateToken(owner.id, bot), 'bot_not_found');
+  const first = await bots.regenerateToken(recipient.id, bot);
+  await bots.callMethod(first.token, 'webhook.set', { url: 'https://provider.invalid/hook', secret_token: 'fixture' });
+  const emergency = await bots.regenerateToken(recipient.id, bot, { disconnect: true });
   assert.equal((await bots.callMethod(emergency.token, 'webhook.info')).url, '');
+  assert.equal((await db.one('SELECT webhook_secret FROM bots WHERE user_id = $1', [bot])).webhook_secret, null);
   await rejects(bots.callMethod(first.token, 'me'), 'invalid_token');
 });
 
@@ -515,9 +527,8 @@ test('Play bot profile preserves balances and rejects stale Plus purchase callba
   const { messages: history } = await messages.listMessages(B.id, pc.id, {});
   assert.equal(history.find((m) => m.id === stale.id).reply_markup, null);
   await bots.pressButton(B.id, stale.id, { data: 'buy:1' });
-  await waitForBotReply(pc.id, plus, (r) => /Your coins/.test(r.text));
-  await messages.sendMessage(B.id, wc.id, { text: '/deposit' });
-  await waitForBotReply(wc.id, wallet, (r) => /show your balance/.test(r.text));
+  assert.match((await nextBotReply(pc.id, plus, stale.id)).text, /Your coins/);
+  assert.match((await sendToBot(B.id, wc.id, wallet, '/deposit')).text, /show your balance/);
   assert.deepEqual(await db.one('SELECT coins, premium_until FROM users WHERE id = $1', [B.id]), before);
 });
 
@@ -537,11 +548,12 @@ test('SupportBot input survives a fresh worker, and SpamBot deduplicates appeals
   const support = require('../src/services/support.service');
   const { execFile } = require('node:child_process');
   const run = require('node:util').promisify(execFile);
+  const requester = await signup('+12025550112', 'Support Requester');
+  const appellant = await signup('+12025550113', 'Spam Appellant');
   const bot = await sys.ensureOne('support');
-  const chat = await chats.getOrCreatePrivate(A.id, bot);
-  const prior = await support.createTicket(A.id, { subject: 'Existing request', message: 'First ticket', device: sys.TAG });
-  await messages.sendMessage(A.id, chat.id, { text: '/new' });
-  await waitForBotReply(chat.id, bot, (r) => /write your new question/.test(r.text));
+  const chat = await chats.getOrCreatePrivate(requester.id, bot);
+  const prior = await support.createTicket(requester.id, { subject: 'Existing request', message: 'First ticket', device: sys.TAG });
+  assert.match((await sendToBot(requester.id, chat.id, bot, '/new')).text, /write your new question/);
   await run(process.execPath, ['-e', `
     const sys = require('./src/services/sysbots.service');
     const messages = require('./src/services/message.service');
@@ -549,37 +561,47 @@ test('SupportBot input survives a fresh worker, and SpamBot deduplicates appeals
     const db = require('./src/db');
     (async () => {
       const bot = await sys.ensureOne('support');
-      const chat = await require('./src/services/chat.service').getOrCreatePrivate(${A.id}, bot);
-      await messages.sendMessage(${A.id}, chat.id, { text: 'New request after restart' });
+      const chat = await require('./src/services/chat.service').getOrCreatePrivate(${requester.id}, bot);
+      const sent = await messages.sendMessage(${requester.id}, chat.id, { text: 'New request after restart' });
       for (let i = 0; i < 50; i += 1) {
-        const done = await db.one('SELECT id FROM support_tickets WHERE subject = $1', ['New request after restart']);
-        if (done) { await db.close(); return; }
+        const reply = await db.one('SELECT text FROM messages WHERE chat_id = $1 AND sender_id = $2 AND id > $3 ORDER BY id LIMIT 1',
+          [chat.id, bot, sent.id]);
+        if (reply) {
+          require('node:assert/strict').match(reply.text, /Request #\\d+ received/);
+          await db.close();
+          return;
+        }
         await new Promise((r) => setTimeout(r, 50));
       }
       process.exitCode = 1;
       await db.close();
-    })().catch(() => { process.exitCode = 1; });
+    })().catch(async (err) => { console.error(err); process.exitCode = 1; await db.close(); });
   `], { cwd: path.join(__dirname, '..'), timeout: 10000 });
-  await messages.sendMessage(A.id, chat.id, { text: '/status' });
-  const status = await waitForBotReply(chat.id, bot, (r) => r.reply_markup?.inline_keyboard.flat().some((b) => b.callback_data === `reply:${prior.ticket.id}`));
-  await bots.pressButton(A.id, status.id, { data: `reply:${prior.ticket.id}` });
-  await waitForBotReply(chat.id, bot, (r) => /Type your reply/.test(r.text));
-  await messages.sendMessage(A.id, chat.id, { text: 'Reply to the older request' });
-  await waitForBotReply(chat.id, bot, (r) => r.text.includes(`Added to request #${prior.ticket.number}`));
-  await rejects(support.userReply(C.id, prior.ticket.id, { text: 'Not mine' }), 'ticket_not_found');
+  const fresh = await db.one('SELECT id FROM support_tickets WHERE user_id = $1 AND subject = $2', [requester.id, 'New request after restart']);
+  assert.ok(fresh);
+  assert.notEqual(fresh.id, prior.ticket.id);
+  const status = await sendToBot(requester.id, chat.id, bot, '/status');
+  const action = `reply:${prior.ticket.id}`;
+  assert.ok(status.reply_markup?.inline_keyboard.flat().some((b) => b.callback_data === action));
+  await bots.pressButton(requester.id, status.id, { data: action });
+  assert.match((await nextBotReply(chat.id, bot, status.id)).text, /Type your reply/);
+  const reply = 'Reply to the older request';
+  assert.match((await sendToBot(requester.id, chat.id, bot, reply)).text, new RegExp(`Added to request #${prior.ticket.number}`));
+  assert.equal((await db.one('SELECT ticket_id FROM support_messages WHERE text = $1', [reply])).ticket_id, prior.ticket.id);
+  await rejects(support.userReply(appellant.id, prior.ticket.id, { text: 'Not mine' }), 'ticket_not_found');
 
   const spam = await sys.ensureOne('spam');
-  const appealChat = await chats.getOrCreatePrivate(C.id, spam);
-  await db.query("UPDATE users SET restricted_until = now() + interval '1 hour', restrict_reason = 'fixture' WHERE id = $1", [C.id]);
-  await messages.sendMessage(C.id, appealChat.id, { text: '/appeal Please check the restriction' });
-  await waitForBotReply(appealChat.id, spam, (r) => /answer here/.test(r.text));
-  await messages.sendMessage(C.id, appealChat.id, { text: '/appeal Please review this again' });
-  await waitForBotReply(appealChat.id, spam, (r) => /already in review/.test(r.text));
-  const tickets = await db.many("SELECT id FROM support_tickets WHERE user_id = $1 AND device = 'spam-bot'", [C.id]);
+  const appealChat = await chats.getOrCreatePrivate(appellant.id, spam);
+  await db.query("UPDATE users SET restricted_until = now() + interval '1 hour', restrict_reason = 'fixture' WHERE id = $1", [appellant.id]);
+  const firstAppeal = await sendToBot(appellant.id, appealChat.id, spam, '/appeal Please check the restriction');
+  assert.match(firstAppeal.text, /answer here/);
+  const duplicate = await sendToBot(appellant.id, appealChat.id, spam, '/appeal Please review this again');
+  const tickets = await db.many("SELECT id, number FROM support_tickets WHERE user_id = $1 AND device = 'spam-bot'", [appellant.id]);
   assert.equal(tickets.length, 1);
+  assert.match(duplicate.text, new RegExp(`Appeal #${tickets[0].number} is already in review`));
   const admin = await db.one("INSERT INTO admins (email, name, role, password_hash) VALUES ('fixture@example.invalid','Fixture','super_admin','fixture') RETURNING id");
   await support.adminReply(admin, tickets[0].id, { text: 'Reviewed the fixture', status: 'resolved' });
-  await waitForBotReply(appealChat.id, spam, (r) => /Reviewed the fixture/.test(r.text));
-  await messages.sendMessage(C.id, appealChat.id, { text: '/status' });
-  await waitForBotReply(appealChat.id, spam, (r) => /Appeal #/.test(r.text));
+  assert.match((await nextBotReply(appealChat.id, spam, duplicate.id)).text, /Reviewed the fixture/);
+  assert.match((await sendToBot(appellant.id, appealChat.id, spam, '/status')).text, new RegExp(`Appeal #${tickets[0].number}.*Solved`));
+  assert.equal((await db.one("SELECT restricted_until > now() AS limited FROM users WHERE id = $1", [appellant.id])).limited, true);
 });
