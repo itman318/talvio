@@ -107,6 +107,13 @@ router.post('/auth/refresh', h(async (req, res) => {
   res.json(await authService.refresh(req.body.refresh_token, req.ip));
 }));
 
+// initials on the app's colours: the picture in a notification when there is no photo
+router.get('/avatar/letters.png', h(async (req, res) => {
+  const buf = await require('../utils/letterAvatar').png(req.query.t, req.query.c); // eslint-disable-line global-require
+  res.set('Cache-Control', 'public, max-age=2592000, immutable');
+  res.type('png').send(buf);
+}));
+
 router.get('/media/:id/public', h(async (req, res) => {
   const m = await mediaService.getPublic(req.params.id);
   sendMedia(res, m, true, req.query.v === 'p' || req.query.v === 's' ? await mediaService.previewPath(m, req.query.v) : null);

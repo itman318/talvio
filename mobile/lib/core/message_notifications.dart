@@ -285,8 +285,9 @@ class MessageNotifications {
           actions: canReply
               ? const [
                   AndroidNotificationAction('reply', 'Reply',
+                      titleColor: Color(0xFF6D4AFF),
                       inputs: [AndroidNotificationActionInput(label: 'Message')], showsUserInterface: false, cancelNotification: false),
-                  AndroidNotificationAction('read', 'Mark as read', showsUserInterface: false, cancelNotification: true),
+                  AndroidNotificationAction('read', 'Mark as read', titleColor: Color(0xFF6D4AFF), showsUserInterface: false, cancelNotification: true),
                 ]
               : null,
         ),

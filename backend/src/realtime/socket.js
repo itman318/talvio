@@ -3,6 +3,7 @@
 const { Server } = require('socket.io');
 const { cut } = require('../utils/text');
 const config = require('../config');
+const letterAvatar = require('../utils/letterAvatar');
 const db = require('../db');
 const bus = require('../bus');
 const presence = require('../services/presence');
@@ -241,17 +242,22 @@ async function pushNewMessage({ chatId, message, memberIds, senderId, only }) {
   const chat = await db.one('SELECT type, title, avatar_media_id FROM chats WHERE id = $1', [chatId]);
   const plain = targets.filter((id) => noPreview.has(Number(id)));
   // the picture next to the notification: the group's photo, or the sender's when anyone may see it
+  // (no photo: the initials on the same colour the app shows)
   let avatarId = null;
-  if (chat.type === 'group') avatarId = chat.avatar_media_id;
-  else if (senderId) {
-    const s = await db.one('SELECT avatar_media_id, privacy_avatar FROM users WHERE id = $1', [senderId]);
+  let letters = null;
+  if (chat.type !== 'private') {
+    avatarId = chat.avatar_media_id;
+    letters = letterAvatar.urlFor(config.publicUrl, chat.title, chatId);
+  } else if (senderId) {
+    const s = await db.one('SELECT avatar_media_id, privacy_avatar, first_name, last_name FROM users WHERE id = $1', [senderId]);
     if (s && s.avatar_media_id && (!s.privacy_avatar || s.privacy_avatar === 'everyone')) avatarId = s.avatar_media_id;
+    if (s) letters = letterAvatar.urlFor(config.publicUrl, `${s.first_name || ''} ${s.last_name || ''}`, senderId);
   }
-  const avatar = avatarId ? `${config.publicUrl}/api/media/${avatarId}/public?v=s` : undefined;
+  const avatar = avatarId ? `${config.publicUrl}/api/media/${avatarId}/public?v=s` : (letters || undefined);
   const full = targets.filter((id) => !noPreview.has(Number(id)));
   if (chat.type === 'channel') {
-    if (full.length) await push.sendToUsers(full, { title: chat.title, body: previewText(message) }, { type: 'message', chat_id: chatId, message_id: message.id });
-    if (plain.length) await push.sendToUsers(plain, { title: chat.title, body: 'New post' }, { type: 'message', chat_id: chatId, message_id: message.id });
+    if (full.length) await push.sendToUsers(full, { title: chat.title, body: previewText(message) }, { type: 'message', chat_id: chatId, message_id: message.id, avatar });
+    if (plain.length) await push.sendToUsers(plain, { title: chat.title, body: 'New post' }, { type: 'message', chat_id: chatId, message_id: message.id, avatar });
     return;
   }
   const senderName = message.sender
