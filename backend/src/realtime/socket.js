@@ -231,8 +231,16 @@ async function pushNewMessage({ chatId, message, memberIds, senderId, only }) {
   }
   const targets = rows.filter((r) => !r.is_locked).map((r) => r.user_id);
   if (targets.length === 0) return;
-  const chat = await db.one('SELECT type, title FROM chats WHERE id = $1', [chatId]);
+  const chat = await db.one('SELECT type, title, avatar_media_id FROM chats WHERE id = $1', [chatId]);
   const plain = targets.filter((id) => noPreview.has(Number(id)));
+  // the picture next to the notification: the group's photo, or the sender's when anyone may see it
+  let avatarId = null;
+  if (chat.type === 'group') avatarId = chat.avatar_media_id;
+  else if (senderId) {
+    const s = await db.one('SELECT avatar_media_id, privacy_avatar FROM users WHERE id = $1', [senderId]);
+    if (s && s.avatar_media_id && (!s.privacy_avatar || s.privacy_avatar === 'everyone')) avatarId = s.avatar_media_id;
+  }
+  const avatar = avatarId ? `${config.publicUrl}/api/media/${avatarId}/public?v=s` : undefined;
   const full = targets.filter((id) => !noPreview.has(Number(id)));
   if (chat.type === 'channel') {
     if (full.length) await push.sendToUsers(full, { title: chat.title, body: previewText(message) }, { type: 'message', chat_id: chatId, message_id: message.id });
@@ -255,6 +263,7 @@ async function pushNewMessage({ chatId, message, memberIds, senderId, only }) {
       chat_title: chat.type === 'group' ? chat.title : senderName,
       sender: senderName,
       group: chat.type === 'group' ? 1 : 0,
+      avatar,
     }, { dataOnlyAndroid: true, category: 'MESSAGE', perSession: (row) => ({ reply_token: notify.replyToken(row.user_id, row.id, chatId) }) });
   }
   if (!full.length) return;
@@ -265,6 +274,7 @@ async function pushNewMessage({ chatId, message, memberIds, senderId, only }) {
     chat_title: chat.type === 'group' ? chat.title : senderName,
     sender: senderName,
     group: chat.type === 'group' ? 1 : 0,
+    avatar,
   }, {
     dataOnlyAndroid: true,
     category: 'MESSAGE',

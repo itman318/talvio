@@ -95,6 +95,12 @@ void _android() {
   if (!xml.contains('usesCleartextTraffic')) {
     xml = xml.replaceFirst('<application', '<application\n        android:usesCleartextTraffic="true"');
   }
+  // notifications drawn by Firebase itself (channel posts, notices): the white Hushavia bubble in violet
+  if (!xml.contains('default_notification_icon')) {
+    xml = xml.replaceFirst('</application>',
+        '    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />\n'
+        '    <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/hushavia_violet" />\n    </application>');
+  }
   // sticker maker: download the on-device background-removal model with the app
   if (!xml.contains('com.google.mlkit.vision.DEPENDENCIES')) {
     xml = xml.replaceFirst('</application>',

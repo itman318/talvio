@@ -59,9 +59,9 @@ async function sendToUsers(userIds, notification, data = {}, options = {}) {
     const d = str({ ...data, ...(options.perSession ? options.perSession(row) : {}) });
     const msg = {
       token: row.fcm_token,
-      data: options.dataOnlyAndroid ? { ...d, title, body } : d,
+      data: options.dataOnlyAndroid && !options.silent ? { ...d, title, body } : d,
       android: {
-        priority: 'high',
+        priority: options.silent ? 'normal' : 'high',
         ...(options.ttlSec ? { ttl: options.ttlSec * 1000 } : {}),
         // data-only on Android: the app draws the notification itself (with Reply / Mark as read buttons)
         ...(options.dataOnlyAndroid ? {} : { notification: { tag: options.tag || d.chat_id || undefined } }),
@@ -72,13 +72,14 @@ async function sendToUsers(userIds, notification, data = {}, options = {}) {
           aps: {
             sound: 'default',
             'thread-id': d.chat_id || '',
-            ...(options.dataOnlyAndroid ? { alert: { title, body } } : {}),
+            ...(options.dataOnlyAndroid && !options.silent ? { alert: { title, body } } : {}),
+            ...(options.silent ? { 'content-available': 1 } : {}),
             ...(options.category ? { category: options.category } : {}),
           },
         },
       },
     };
-    if (!options.dataOnlyAndroid) msg.notification = { title, body };
+    if (!options.dataOnlyAndroid && !options.silent) msg.notification = { title, body };
     return msg;
   };
   for (let i = 0; i < rows.length; i += 500) {

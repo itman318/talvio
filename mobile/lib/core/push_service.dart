@@ -49,6 +49,7 @@ class PushService {
     FirebaseMessaging.onMessage.listen((m) {
       final chatId = int.tryParse('${m.data['chat_id'] ?? ''}');
       if (m.data['type'] == 'message' && chatId != null) onForegroundMessage?.call(chatId);
+      if (m.data['type'] == 'read' && chatId != null) MessageNotifications.clearChat(chatId); // read on another device
     });
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial != null) {

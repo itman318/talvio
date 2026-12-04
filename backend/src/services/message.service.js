@@ -1994,6 +1994,20 @@ async function chatMaxMessageId(chatId) {
   return r.id;
 }
 
+// Read on one device (web, computer, another phone): remove that chat's notifications from the user's
+// other devices. A silent push, at most one per chat every 15 s.
+const lastClear = new Map();
+function clearNotificationsSoon(userId, chatId) {
+  const key = `${userId}:${chatId}`;
+  const now = Date.now();
+  if (now - (lastClear.get(key) || 0) < 15000) return;
+  lastClear.set(key, now);
+  if (lastClear.size > 5000) for (const [k, t] of lastClear) if (now - t > 60000) lastClear.delete(k);
+  require('./push.service') // eslint-disable-line global-require
+    .sendToUsers([userId], { title: '', body: '' }, { type: 'read', chat_id: chatId }, { silent: true, dataOnlyAndroid: true })
+    .catch(() => {});
+}
+
 async function markRead(userId, chatIdRaw, messageIdRaw) {
   const chat = await chatService.requireMember(chatIdRaw, userId);
   await db.query('UPDATE chat_members SET marked_unread = FALSE WHERE chat_id = $1 AND user_id = $2 AND marked_unread', [chat.id, userId]);
@@ -2005,6 +2019,7 @@ async function markRead(userId, chatIdRaw, messageIdRaw) {
      RETURNING last_read_message_id`,
     [chat.id, userId, target],
   );
+  if (r) clearNotificationsSoon(userId, chat.id);
   // Channels don't show read receipts, so skip the fan-out to every subscriber.
   if (r && chat.type !== 'channel') {
     const memberIds = await chatService.memberIds(chat.id);

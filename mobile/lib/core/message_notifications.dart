@@ -66,7 +66,7 @@ class MessageNotifications {
     try {
       await plugin.initialize(
         const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('@drawable/ic_notification'), // white Hushavia bubble for the status bar
           iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
           macOS: DarwinInitializationSettings(requestAlertPermission: true, requestBadgePermission: true, requestSoundPermission: true),
           linux: LinuxInitializationSettings(defaultActionName: 'Open'),
@@ -173,6 +173,12 @@ class MessageNotifications {
     if (data['type'] == 'call') return _showCall(data);
     if (data['type'] == 'call_missed') return _showMissed(data);
     if (data['type'] == 'new_login') return _showLogin(data);
+    // read on another device: this chat's notification goes away here too
+    if (data['type'] == 'read') {
+      final id = int.tryParse('${data['chat_id']}');
+      if (id != null) await clearChat(id);
+      return;
+    }
     if (data['type'] != 'message' || data['title'] == null) return;
     await init();
     final chatId = int.tryParse('${data['chat_id']}') ?? 0;
@@ -201,6 +207,15 @@ class MessageNotifications {
       't': text,
       'at': DateTime.now().millisecondsSinceEpoch,
     });
+    // the sender's (or group's) photo next to the notification, when there is one
+    Uint8List? photo;
+    final url = '${data['avatar'] ?? ''}';
+    if (url.startsWith('https://')) {
+      try {
+        final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 4));
+        if (r.statusCode == 200 && r.bodyBytes.isNotEmpty && r.bodyBytes.length < 600000) photo = r.bodyBytes;
+      } catch (_) {}
+    }
     final style = (history.length <= 1 && !group) || '${data['locked']}' == '1'
         ? BigTextStyleInformation(text) as StyleInformation
         : MessagingStyleInformation(
@@ -209,7 +224,8 @@ class MessageNotifications {
             groupConversation: group,
             messages: [
               for (final h in history)
-                Message('${h['t']}', DateTime.fromMillisecondsSinceEpoch((h['at'] as num).toInt()), Person(name: '${h['s']}', key: '${h['s']}')),
+                Message('${h['t']}', DateTime.fromMillisecondsSinceEpoch((h['at'] as num).toInt()),
+                    Person(name: '${h['s']}', key: '${h['s']}', icon: !group && photo != null ? ByteArrayAndroidIcon(photo) : null)),
             ],
           );
     final channelId = sound && vibrate ? _channel.channelId : 'messages_${sound ? 's' : 'q'}${vibrate ? 'v' : 'n'}';
@@ -230,6 +246,8 @@ class MessageNotifications {
           category: _channel.category,
           groupKey: 'hushavia.messages',
           styleInformation: style,
+          color: const Color(0xFF6D4AFF),
+          largeIcon: photo != null ? ByteArrayAndroidBitmap(photo) : null,
           number: history.length,
           actions: canReply
               ? const [
