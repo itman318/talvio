@@ -68,7 +68,9 @@ String duration(int seconds) {
 
 /// Human text for a system message ("Ali added Bilal").
 String systemText(Message m, ChatStore store) {
-  final actor = store.userName(m.senderId);
+  final channel = store.chatById(m.chatId)?.isChannel ?? false;
+  // in a channel the admin who did it isn't shown (posts are signed by the channel)
+  final actor = channel && (m.senderId == null || store.userCache[m.senderId] == null) && m.senderId != store.myId ? 'An admin' : store.userName(m.senderId);
   final meta = m.meta ?? {};
   String who(dynamic id) => store.userName(id is num ? id.toInt() : null);
   switch (meta['event']) {
@@ -77,14 +79,15 @@ String systemText(Message m, ChatStore store) {
     case 'channel_created':
       return 'Channel “${meta['title'] ?? ''}” created';
     case 'title_changed':
+      if (channel) return 'Channel name changed to “${meta['title'] ?? ''}”';
       return '$actor changed the group name to “${meta['title'] ?? ''}”';
     case 'disappearing_changed':
       final secs = (meta['seconds'] as num?)?.toInt() ?? 0;
       return secs == 0 ? '$actor turned off disappearing messages' : '$actor set messages to disappear after ${disappearLabel(secs)}';
     case 'photo_changed':
-      return '$actor changed the group photo';
+      return channel ? 'Channel photo changed' : '$actor changed the group photo';
     case 'photo_removed':
-      return '$actor removed the group photo';
+      return channel ? 'Channel photo removed' : '$actor removed the group photo';
     case 'welcome':
       final names = (meta['user_ids'] as List? ?? []).take(3).map(who).join(', ');
       final text = '${meta['text'] ?? ''}'.trim();
@@ -116,7 +119,7 @@ String systemText(Message m, ChatStore store) {
     case 'team_notice':
       return '📢 Hushavia team: ${meta['text'] ?? ''}';
     default:
-      return 'Group updated';
+      return channel ? 'Channel updated' : 'Group updated';
   }
 }
 

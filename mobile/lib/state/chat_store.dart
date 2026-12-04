@@ -294,20 +294,24 @@ class ChatStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _showCachedMessages(int chatId) async {
+  /// Shows the messages saved on the phone while the server answers; returns their ids.
+  Future<Set<int>> _showCachedMessages(int chatId) async {
     final me = myId;
-    if (me == null || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return;
+    if (me == null || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return const {};
     final gen = _session;
     try {
       final f = await _msgCacheFile(me, chatId);
-      if (f == null || !await f.exists()) return;
+      if (f == null || !await f.exists()) return const {};
       final data = await _decodeFast(await f.readAsString());
-      if (gen != _session || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return; // the server answered first
+      if (gen != _session || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return const {}; // the server answered first
       final list = data.map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
       _cacheSenders(list);
       _messages[chatId] = [...?_messages[chatId], ...list];
       notifyListeners();
-    } catch (_) {}
+      return {for (final m in list) m.id};
+    } catch (_) {
+      return const {};
+    }
   }
 
   static List<dynamic> _decodeList(String raw) => jsonDecode(raw) as List;
@@ -545,7 +549,9 @@ class ChatStore extends ChangeNotifier {
     final before = (_messages[chatId] ?? <Message>[]).where((m) => !m.isLocal).map((m) => m.id).toSet();
     final fresh = api.get('/chats/$chatId/messages', query: {'limit': '50'});
     fresh.ignore(); // offline: the error is handled at the await below, not reported as "unhandled"
-    await _showCachedMessages(chatId); // while the server answers
+    // saved copies count as "already known": the server's answer replaces them, so messages that were
+    // cleared or deleted meanwhile don't come back (they used to stay when the server sent fewer)
+    before.addAll(await _showCachedMessages(chatId)); // while the server answers
     final data = Map<String, dynamic>.from(await fresh as Map);
     if (gen != _session) return;
     final me = myId;
@@ -1399,6 +1405,14 @@ class ChatStore extends ChangeNotifier {
   void _clearedLocally(int chatId, {int? by}) {
     _clearedBy[chatId] = by ?? myId;
     _messages[chatId] = [];
+    final me = myId;
+    if (me != null) {
+      unawaited(() async {
+        try {
+          await (await _msgCacheFile(me, chatId))?.delete();
+        } catch (_) {}
+      }());
+    }
     _hasMore[chatId] = false;
     final chat = chatById(chatId);
     if (chat != null) {

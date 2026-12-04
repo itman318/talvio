@@ -306,8 +306,12 @@
   }
   function systemText(m) {
     const meta = m.meta || {};
+    const c = chatById(m.chat_id);
+    const channel = !!c && c.type === 'channel';
     const actor = userName(S.users.get(m.sender_id) || m.sender);
     const who = (id) => userName(S.users.get(id));
+    if (channel && meta.event === 'title_changed') return `Channel name changed to “${meta.title || ''}”`;
+    if (channel && meta.event === 'photo_changed') return 'Channel photo changed';
     switch (meta.event) {
       case 'group_created': return `${actor} created the group “${meta.title || ''}”`;
       case 'channel_created': return `Channel “${meta.title || ''}” created`;
@@ -321,7 +325,7 @@
       case 'message_pinned': return `${actor} pinned a message`;
       case 'topic_created': return `${actor} created the topic “${meta.title || ''}”`;
       case 'disappearing_changed': return meta.seconds ? `${actor} turned on disappearing messages (${disappearLabel(meta.seconds)})` : `${actor} turned off disappearing messages`;
-      default: return 'Group updated';
+      default: return channel ? 'Channel updated' : 'Group updated';
     }
   }
 
@@ -782,7 +786,10 @@
   }
   function mergeNew(cur, list) {
     const ids = new Set(list.map((m) => m.id));
-    return [...cur.filter((m) => !ids.has(m.id) && m.id > (list.length ? list[list.length - 1].id : 0)), ...list].sort((a, b) => a.id - b.id);
+    // only messages newer than the server's answer (live arrivals) are kept; an empty answer keeps
+    // just unsent ones, so a cleared history doesn't come back
+    const newest = list.length ? list[list.length - 1].id : Infinity;
+    return [...cur.filter((m) => !ids.has(m.id) && (m.pending || m.id > newest)), ...list].sort((a, b) => a.id - b.id);
   }
 
   async function onScroll() {
@@ -1700,6 +1707,11 @@
       if (S.open) renderHeader();
     });
     s.on('chat:updated', ({ chat_id: chatId }) => refreshChat(chatId));
+    s.on('chat:cleared', ({ chat_id: chatId }) => {
+      S.messages.set(chatId, (S.messages.get(chatId) || []).filter((m) => m.pending));
+      S.hasMore.set(chatId, false);
+      if (S.open === chatId) renderMessages(true);
+    });
     s.on('chat:removed', ({ chat_id: chatId }) => {
       S.chats = S.chats.filter((c) => c.id !== chatId);
       if (S.open === chatId) { S.open = null; mainPane.replaceChildren(el('div', { class: 'empty-main' }, 'Select a chat to start messaging')); }
