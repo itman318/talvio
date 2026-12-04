@@ -605,3 +605,11 @@ test('SupportBot input survives a fresh worker, and SpamBot deduplicates appeals
   assert.match((await sendToBot(appellant.id, appealChat.id, spam, '/status')).text, new RegExp(`Appeal #${tickets[0].number}.*Solved`));
   assert.equal((await db.one("SELECT restricted_until > now() AS limited FROM users WHERE id = $1", [appellant.id])).limited, true);
 });
+
+test('SupportBot suggests a matching FAQ answer before filing a new request', async () => {
+  const sys = require('../src/services/sysbots.service'); // eslint-disable-line global-require
+  const hits = await sys.suggestAnswers('My login code did not arrive, where is the code?');
+  assert.ok(hits.length >= 1, 'a clear question finds an answer');
+  assert.match(hits[0].q, /login code/i);
+  assert.equal((await sys.suggestAnswers('hello')).length, 0, 'small talk finds nothing');
+});

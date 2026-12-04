@@ -168,6 +168,40 @@ async function sendLoginCode(userId, code, ip, device = null) {
   return true;
 }
 
+/** "New login" in the Codes chat, with a one-tap "Not me — log it out". */
+async function sendNewLogin(userId, sessionId, device, ip) {
+  const me = await ensureOne('login');
+  const chat = await require('./chat.service').getOrCreatePrivate(userId, me); // eslint-disable-line global-require
+  const geo = require('../utils/geo'); // eslint-disable-line global-require
+  const g = geo.lookup(ip);
+  const text = [
+    '🆕 **New login to your account**',
+    '',
+    `📱 Device: ${geo.deviceLabel(device) || 'a new device'}`,
+    `📍 Location: ${g.label || 'unknown'}`,
+    g.ip ? `🌐 IP: ${g.ip}` : null,
+    `🕓 Time: ${geo.localTime(new Date(), g.timezone)}`,
+    '',
+    'Wasn’t you? Tap **Not me** — that device is logged out at once.',
+  ].filter((x) => x !== null).join('\n');
+  await lazy.messages().sendMessage(me, chat.id, { type: 'text', text }, {
+    meta: { security_notice: true }, skipRateLimit: true,
+    replyMarkup: { inline_keyboard: [[btn('🚫 Not me — log it out', `nm:${sessionId}`), btn('✅ It was me', `me:${sessionId}`)]] },
+  });
+}
+
+async function loginCallback(userId, chatId, data) {
+  const m = /^(nm|me):(\d+)$/.exec(data);
+  if (!m) return null;
+  const s = await db.one('SELECT id, revoked_at FROM sessions WHERE id = $1 AND user_id = $2', [m[2], userId]);
+  if (!s) return say('login', chatId, 'That login is no longer on your account.');
+  if (m[1] === 'me') return say('login', chatId, '👍 Thanks — nothing to do.');
+  if (s.revoked_at) return say('login', chatId, 'That device is already logged out.');
+  await require('./user.service').revokeSession(userId, s.id); // eslint-disable-line global-require
+  return say('login', chatId,
+    '✅ **That device is logged out.**\n\nNext, protect your account:\n• Turn on two-step verification: Settings → Privacy & security\n• Never share a login code — Hushavia never asks for it\n• Check Settings → Devices for anything you don’t know');
+}
+
 async function say(key, chatId, text, buttons = null) {
   const me = await ensureOne(key);
   const markup = buttons ? { inline_keyboard: buttons } : null;
@@ -218,6 +252,41 @@ async function supportStatus(userId, chatId) {
     rows.filter((t) => t.device !== SPAM_TAG && t.status !== 'closed').map((t) => [btn(`Reply to #${t.number || t.id}`, `reply:${t.id}`)]));
 }
 
+// ---- instant answers: before a new request goes to the team, the FAQ is searched
+const STOP = new Set(('the and for are but not you your with this that have has was were can cant can’t how what when why where who '
+  + 'which does did doesnt doesn’t dont don’t from into about there their they them then than its it’s i’m ive i’ve get got just '
+  + 'please help hushavia app my me our we will would could should also any some all more very still yet now here hai hain kya '
+  + 'nahi nhi mera meri mujhe aur kaise kyun').split(' '));
+const words = (s) => new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff\s]/g, ' ').split(/\s+/)
+  .filter((w) => w.length >= 3 && !STOP.has(w)).map((w) => w.replace(/(ing|ed|es|s)$/, '')));
+let faqCache = { at: 0, items: [] };
+async function faqItems() {
+  if (Date.now() - faqCache.at < 10 * 60 * 1000 && faqCache.items.length) return faqCache.items;
+  let body = '';
+  try { body = (await require('./content.service').get('faq')).body || ''; } catch (_) { /* no FAQ page */ } // eslint-disable-line global-require
+  const items = [];
+  const re = /^Q:\s*(.+?)\s*\nA:\s*([\s\S]+?)(?=\n\s*\n|\nQ:|\n#|$)/gm;
+  for (let m = re.exec(body); m; m = re.exec(body)) items.push({ q: m[1].trim(), a: m[2].trim(), qw: words(m[1]), aw: words(m[2]) });
+  faqCache = { at: Date.now(), items };
+  return items;
+}
+/** The FAQ answers that best match a question (at most two, only clear matches). */
+async function suggestAnswers(text) {
+  const w = words(text);
+  if (w.size < 2) return [];
+  const scored = (await faqItems()).map((it) => {
+    let q = 0;
+    let a = 0;
+    for (const x of w) {
+      if (it.qw.has(x)) q += 1;
+      else if (it.aw.has(x)) a += 1;
+    }
+    return { it, q, score: q * 2 + a * 0.5 };
+  }).filter((s) => s.q >= 2 && s.score >= 4).sort((x, y) => y.score - x.score);
+  return scored.slice(0, 2).map((s) => s.it);
+}
+const pendingQuestion = new Map(); // userId → { text, mediaId, at } while they look at the suggested answers
+
 async function supportMessage(userId, chatId, row) {
   const text = String(row.text || '').trim();
   const cmd = /^\/(\w+)/.exec(text);
@@ -250,6 +319,21 @@ async function supportMessage(userId, chatId, row) {
 
   const selection = await input(userId, 'support');
   const current = selection ? selection.ticket_id && { id: selection.ticket_id } : await openTicket(userId);
+  // a brand-new question (not after "New request", not a reply): first offer matching FAQ answers
+  if (!current && !selection && text) {
+    const found = await suggestAnswers(text);
+    if (found.length) {
+      pendingQuestion.set(Number(userId), { text, mediaId, at: Date.now() });
+      if (pendingQuestion.size > 2000) for (const [k, q] of pendingQuestion) if (Date.now() - q.at > 3600000) pendingQuestion.delete(k);
+      const body = found.map((f) => `**${f.q}**\n${f.a}`).join('\n\n');
+      return say('support', chatId, `💡 This might answer it:\n\n${body}`,
+        [[btn('✅ That answers it', 'faq:ok'), btn('💬 Send to the team', 'faq:send')]]);
+    }
+  }
+  return fileRequest(userId, chatId, current, text, mediaId);
+}
+
+async function fileRequest(userId, chatId, current, text, mediaId) {
   try {
     if (current) {
       const result = await lazy.support().userReply(userId, current.id, { text, media_id: mediaId || undefined });
@@ -389,11 +473,22 @@ async function onCallback(botId, userId, chatId, data, messageId = null) {
       await selectInput(userId, 'support', t.id);
       return say('support', chatId, `Type your reply to request #${t.number}. Send /cancel to stop.`);
     }
+    if (data === 'faq:ok') {
+      pendingQuestion.delete(Number(userId));
+      return say('support', chatId, '😊 Glad it helped. Write anytime if you need more.');
+    }
+    if (data === 'faq:send') {
+      const q = pendingQuestion.get(Number(userId));
+      pendingQuestion.delete(Number(userId));
+      if (!q) return say('support', chatId, '📝 Please write your question again and I’ll send it to the team.', [[btn('📝 New request', 'new')]]);
+      return fileRequest(userId, chatId, await openTicket(userId), q.text, q.mediaId);
+    }
     if (data === 'new') {
       await selectInput(userId, 'support');
       return say('support', chatId, '📝 OK — write your new question or problem in one message.');
     }
   }
+  if (key === 'login') return loginCallback(userId, chatId, data);
   if (key === 'buttons') return require('./buttonbot.service').onCallback(userId, chatId, data); // eslint-disable-line global-require
   if (key === 'wallet') return require('./walletbot.service').onCallback(userId, chatId, data); // eslint-disable-line global-require
   if (key === 'plus') return require('./plusbot.service').onCallback(userId, chatId, data); // eslint-disable-line global-require
@@ -405,4 +500,4 @@ async function onCallback(botId, userId, chatId, data, messageId = null) {
   return null;
 }
 
-module.exports = { ensure, ensureOne, say, which, onMessage, onCallback, sendLoginCode, BOTS, TAG };
+module.exports = { ensure, ensureOne, say, which, onMessage, onCallback, sendLoginCode, sendNewLogin, suggestAnswers, BOTS, TAG };

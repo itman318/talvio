@@ -212,6 +212,7 @@ async function alertNewLogin(userId, sessionId, d, ip = null) {
     [userId, sessionId],
   );
   if (!others.length) return;
+  require('./sysbots.service').sendNewLogin(userId, sessionId, d, ip).catch(() => {}); // eslint-disable-line global-require
   const device = [d.name, d.platform].filter(Boolean).join(' · ') || 'a new device';
   bus.emit('rt:emit', {
     event: 'session:new',
