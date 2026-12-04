@@ -106,10 +106,12 @@ test('albums: several photos share an album_id', async () => {
   fs.mkdirSync(config.uploadDir, { recursive: true });
   const album = 'a1b2c3d4-0000-4000-8000-000000000001';
   const ids = [];
+  let lastMedia = null;
   for (let i = 0; i < 3; i++) {
     const file = path.join(config.uploadDir, `test-e-${Date.now()}-${i}.png`);
     fs.writeFileSync(file, Buffer.alloc(10));
     const m = await media.registerUpload(A.id, { path: file, size: 10, mimetype: 'image/png', originalname: `p${i}.png` }, { kind: 'image' });
+    lastMedia = m.id;
     const msg = await messages.sendMessage(A.id, chat.id, { type: 'image', media_id: m.id, album_id: album, text: i === 0 ? 'Trip photos' : '' });
     assert.equal(msg.album_id, album);
     ids.push(msg.id);
@@ -117,5 +119,6 @@ test('albums: several photos share an album_id', async () => {
   const list = await messages.listMessages(B.id, chat.id, {});
   assert.equal(list.messages.filter((m) => m.album_id === album).length, 3);
   await rejects(messages.sendMessage(A.id, chat.id, { text: 'hi', album_id: album }), 'invalid_input');
-  await rejects(messages.sendMessage(A.id, chat.id, { type: 'image', media_id: 1, album_id: 'bad id!' }), 'invalid_input');
+  // a real photo of A's (a made-up media id could fail on "not found" first, depending on test order)
+  await rejects(messages.sendMessage(A.id, chat.id, { type: 'image', media_id: lastMedia, album_id: 'bad id!' }), 'invalid_input');
 });
