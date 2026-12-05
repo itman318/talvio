@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -11,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
+import 'crash_reporter.dart';
 
 /// Message notifications drawn by the app (Android): grouped per chat, with
 /// "Reply" (type right in the notification) and "Mark as read" buttons.
@@ -285,9 +287,8 @@ class MessageNotifications {
           actions: canReply
               ? const [
                   AndroidNotificationAction('reply', 'Reply',
-                      titleColor: Color(0xFF6D4AFF),
                       inputs: [AndroidNotificationActionInput(label: 'Message')], showsUserInterface: false, cancelNotification: false),
-                  AndroidNotificationAction('read', 'Mark as read', titleColor: Color(0xFF6D4AFF), showsUserInterface: false, cancelNotification: true),
+                  AndroidNotificationAction('read', 'Mark as read', showsUserInterface: false, cancelNotification: true),
                 ]
               : null,
         ),
@@ -470,5 +471,26 @@ void notificationActionInBackground(NotificationResponse r) {
 /// FCM data message while the app is in the background or closed.
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundMessage(RemoteMessage m) async {
-  await MessageNotifications.show(m.data);
+  try {
+    await MessageNotifications.show(m.data);
+  } catch (e, st) {
+    // never lose a notification: report what went wrong, then show a plain one (title + text only)
+    unawaited(CrashReporter.report(e, st, context: 'drawing a notification'));
+    try {
+      final d = m.data;
+      if (d['type'] != 'message' || d['title'] == null) return;
+      final safe = MessageNotifications.safeMessageData(d);
+      await MessageNotifications.init();
+      final chatId = int.tryParse('${safe['chat_id']}') ?? 0;
+      await MessageNotifications.plugin.show(
+        MessageNotifications.idFor(chatId),
+        '${safe['title']}',
+        '${safe['body'] ?? ''}',
+        const NotificationDetails(
+          android: AndroidNotificationDetails('messages', 'Messages', importance: Importance.high, priority: Priority.high),
+        ),
+        payload: jsonEncode({'chat_id': chatId, 'message_id': safe['message_id']}),
+      );
+    } catch (_) {}
+  }
 }
