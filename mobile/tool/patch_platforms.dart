@@ -145,7 +145,7 @@ void _android() {
       if (n == 'MainActivity.kt' && !code.contains('hushavia/system')) {
         // FlutterFragmentActivity + a small channel for "don't let the phone put Hushavia to sleep" (battery optimisation)
         final pkg = RegExp(r'^package\s+[\w.]+', multiLine: true).firstMatch(code)?.group(0) ?? 'package com.hushavia.chatapp';
-        f.writeAsStringSync('''$pkg
+        code = '''$pkg
 
 import android.app.PictureInPictureParams
 import android.content.Intent
@@ -261,9 +261,41 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 }
-''');
+''';
+        f.writeAsStringSync(code);
         stdout.writeln('✓ ${f.path}: FlutterFragmentActivity + battery channel');
-        continue;
+      }
+      if (n == 'MainActivity.kt' && code.contains('hushavia/system') && !code.contains('"callAudioOutput"')) {
+        const anchor = '                "pipEnter" ->';
+        if (!code.contains(anchor)) throw StateError('Missing system channel in ${f.path}');
+        code = code.replaceFirst(anchor, '''                "callAudioOutput" -> {
+                    val audio = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+                    @Suppress("DEPRECATION")
+                    val output = if (Build.VERSION.SDK_INT >= 31) {
+                        when (audio.communicationDevice?.type) {
+                            android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Speaker"
+                            android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Earpiece"
+                            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                            android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
+                            android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                            android.media.AudioDeviceInfo.TYPE_HEARING_AID -> "Bluetooth"
+                            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                            android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "Headset"
+                            null -> null
+                            else -> "External"
+                        }
+                    } else when {
+                        audio.isSpeakerphoneOn -> "Speaker"
+                        audio.isBluetoothScoOn -> "Bluetooth"
+                        audio.isWiredHeadsetOn -> "Headset"
+                        else -> "Earpiece"
+                    }
+                    result.success(output)
+                }
+$anchor''');
+        f.writeAsStringSync(code);
       }
       if (code.contains('FlutterFragmentActivity')) continue;
       code = code
