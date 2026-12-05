@@ -127,7 +127,11 @@ jobs:
           S=$(grep '^TURN_SECRET=' /etc/hushavia/hushavia.env | cut -d= -f2-)
           IP=$(curl -s --max-time 5 https://api.ipify.org || hostname -I | awk '{print $1}')
           if command -v turnutils_uclient >/dev/null && [ -n "$S" ]; then
-            echo "relay test (udp): $(timeout 25 turnutils_uclient -W "$S" -u test -n 2 -m 1 -l 100 -e "$IP" "$IP" 2>&1 | grep -iE 'success|error|lost|fail|allocate' | tail -3 | tr '\n' ' ')"
+            # a test peer to send to (without it every packet is "lost" by design)
+            (timeout 40 turnutils_peer -p 3480 -L "$IP" >/dev/null 2>&1 &) ; sleep 1
+            echo "relay test (udp): $(timeout 25 turnutils_uclient -W "$S" -u test -n 5 -m 1 -l 100 -e "$IP" -r 3480 "$IP" 2>&1 | grep -iE 'success|error|lost|fail|allocate|rtt' | tail -4 | tr '\n' ' ')"
+            echo "relay test (tcp): $(timeout 25 turnutils_uclient -t -W "$S" -u test -n 5 -m 1 -l 100 -e "$IP" -r 3480 "$IP" 2>&1 | grep -iE 'success|error|lost|fail|allocate|rtt' | tail -4 | tr '\n' ' ')"
+            grep -E '^(denied-peer-ip|allowed-peer-ip|no-tcp-relay|no-udp|total-quota|user-quota|fingerprint|lt-cred-mech)' /etc/turnserver.conf | tr '\n' ' '; echo
           fi
           journalctl -u coturn --since '-2d' --no-pager 2>/dev/null | grep -iE 'error|session.*closed|usage' | tail -5 | cut -c1-200
           echo "calls last 7d: $(sudo -u postgres psql -d hushavia -tAc "SELECT status||'='||count(*) FROM calls WHERE created_at > now() - interval '7 days' GROUP BY status" 2>&1 | tr '\n' ' ')"
