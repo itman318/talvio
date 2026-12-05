@@ -1,0 +1,18 @@
+name: Verify chat fixes
+on:
+  push:
+    branches: [verify/chat-reconnect-dec05]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - working-directory: mobile
+        run: flutter test test/chat_cache_reconnect_test.dart test/audio_reply_test.dart test/wallet_crypto_test.dart
