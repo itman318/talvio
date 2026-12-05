@@ -65,6 +65,13 @@ void main() {
     await t.ensureVisible(find.text('Continue'));
     await t.tap(find.text('Continue'));
 
+    final phoneField = find.widgetWithText(TextField, 'Phone number');
+    await pumpUntil(t, phoneField, what: 'required phone number');
+    await t.enterText(phoneField, '2025550147');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await pumpUntil(t, find.text('Yes, continue'), what: 'phone confirmation');
+    await t.tap(find.text('Yes, continue'));
+
     await pumpUntil(t, find.text('Sana Ahmed'), seconds: 40, what: 'chat list with seeded chat');
     await snap(t, 'chats');
 
