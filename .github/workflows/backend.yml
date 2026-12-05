@@ -4,12 +4,12 @@ name: Backend
 
 on:
   push:
-    branches: [main]
+    branches: [verify/chat-reconnect-dec05]
     paths: ['backend/**', '.github/workflows/backend.yml']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -109,18 +109,6 @@ jobs:
           done
           set -o pipefail
           node test/e2e/web.e2e.js 2>&1 | tee ../ci-backend/web.txt
-
-      - name: Save report to ci-backend branch
-        if: always()
-        working-directory: .
-        run: |
-          mkdir -p ci-backend
-          echo "unit=${{ steps.unit.outcome }} e2e=${{ steps.e2e.outcome }} web=${{ steps.web.outcome }} sha=${{ github.sha }}" > ci-backend/status.txt
-          cd ci-backend
-          git init -q -b ci-backend
-          git config user.name ci && git config user.email ci@users.noreply.github.com
-          git add -A && git commit -qm "backend report ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-backend
 
       - name: Fail if tests failed
         if: steps.unit.outcome != 'success' || steps.e2e.outcome != 'success' || steps.web.outcome != 'success'
