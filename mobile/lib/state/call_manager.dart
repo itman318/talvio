@@ -10,6 +10,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/api_client.dart';
+import '../core/call_audio_output.dart';
 import '../core/keep_alive.dart';
 import '../core/notif_prefs.dart';
 import '../core/services.dart';
@@ -25,6 +26,7 @@ enum CallPhase { idle, outgoing, incoming, connecting, connected, reconnecting, 
 ///   both:   call:signal{ice} candidates, call:signal{media} mute/camera state, call:hangup → call:ended
 class CallManager extends ChangeNotifier {
   CallManager(this.services) {
+    audioOutput.addListener(notifyListeners);
     _sub = services.socket.events.listen(_onEvent);
   }
 
@@ -43,7 +45,9 @@ class CallManager extends ChangeNotifier {
   bool video = false;
 
   bool muted = false;
-  bool speaker = false;
+  final audioOutput = CallAudioOutput.platform();
+  bool _preferSpeaker = false;
+  bool get speaker => audioOutput.output == 'Speaker';
   bool cameraOff = false;
   bool frontCamera = true;
   bool remoteMuted = false;
@@ -139,7 +143,7 @@ class CallManager extends ChangeNotifier {
     _resetState();
     peer = user;
     this.video = video;
-    speaker = video;
+    _preferSpeaker = video;
     phase = CallPhase.outgoing;
     notifyListeners();
     _showScreen();
@@ -252,7 +256,7 @@ class CallManager extends ChangeNotifier {
     call = w;
     peer = w.peer;
     video = w.video;
-    speaker = w.video;
+    _preferSpeaker = w.video;
     phase = CallPhase.incoming;
     notifyListeners();
     _showScreen();
@@ -328,7 +332,7 @@ class CallManager extends ChangeNotifier {
       video = true;
       cameraOff = false;
       frontCamera = true;
-      if (!speaker) toggleSpeaker(); // video calls are on the loudspeaker, like everywhere
+      unawaited(_applyVideoAudioDefault());
       notifyListeners();
       await _sendOffer();
       _signal({'kind': 'media', 'muted': muted, 'video_off': false, 'screen': false, 'video': true});
@@ -415,10 +419,18 @@ class CallManager extends ChangeNotifier {
 
   Future<void> _stopProjectionService() => BackgroundKeepAlive.setSharing(false);
 
-  Future<void> toggleSpeaker() async {
-    speaker = !speaker;
-    await Helper.setSpeakerphoneOn(speaker).catchError((_) {});
-    notifyListeners();
+  Future<void> _applyVideoAudioDefault() async {
+    _preferSpeaker = true;
+    await audioOutput.switchTo(true, keepExternal: true);
+  }
+
+  Future<String?> toggleSpeaker() async {
+    if (audioOutput.busy) return null;
+    final target = !speaker;
+    final current = call;
+    final error = await audioOutput.switchTo(target);
+    if (error == null && identical(call, current) && active) _preferSpeaker = target;
+    return error;
   }
 
   Future<void> rate(int stars) async {
@@ -558,7 +570,7 @@ class CallManager extends ChangeNotifier {
     call = c;
     peer = c.peer;
     video = c.video;
-    speaker = c.video;
+    _preferSpeaker = c.video;
     phase = CallPhase.incoming;
     _ringing = true;
     services.socket.emit('call:ringing', {'call_id': c.id}); // tell the caller this phone is ringing
@@ -740,7 +752,7 @@ class CallManager extends ChangeNotifier {
             video = true;
             cameraOff = true;
             await _ensureRenderers();
-            if (!speaker) toggleSpeaker();
+            unawaited(_applyVideoAudioDefault());
           }
           remoteMuted = d['muted'] == true;
           remoteVideoOff = d['video_off'] == true;
@@ -760,8 +772,9 @@ class CallManager extends ChangeNotifier {
         _failTimer?.cancel();
         if (_connectedAt == null) {
           _connectedAt = DateTime.now();
-          Helper.setSpeakerphoneOn(speaker).catchError((_) {});
+          audioOutput.switchTo(_preferSpeaker, keepExternal: true);
           _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+            unawaited(audioOutput.refresh());
             elapsed = DateTime.now().difference(_connectedAt!);
             notifyListeners();
           });
@@ -872,6 +885,7 @@ class CallManager extends ChangeNotifier {
   }
 
   void _cleanupMedia() {
+    audioOutput.reset();
     _statsTimer?.cancel();
     _statsTimer = null;
     _lostBefore = 0;
@@ -976,6 +990,7 @@ class CallManager extends ChangeNotifier {
       localRenderer.dispose();
       remoteRenderer.dispose();
     }
+    audioOutput.dispose();
     super.dispose();
   }
 }
