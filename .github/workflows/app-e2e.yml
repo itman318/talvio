@@ -4,12 +4,12 @@ name: App e2e
 
 on:
   push:
-    branches: [main]
+    branches: [verify/chat-reconnect-dec05]
     paths: ['mobile/**', 'backend/**', '.github/workflows/app-e2e.yml', '.github/scripts/app-e2e.sh']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   e2e:
@@ -120,10 +120,7 @@ jobs:
           mkdir -p ci-app && cd ci-app
           echo "sha=${{ github.sha }} verify=${{ steps.verify.outcome }} $(cat drive_rc.txt 2>/dev/null)" > status.txt
           grep -q "drive_rc=0" drive_rc.txt && [ "${{ steps.verify.outcome }}" = success ] && echo ok > result.txt || echo fail > result.txt
-          git init -q -b ci-app
-          git config user.name ci && git config user.email ci@users.noreply.github.com
-          git add -A && git commit -qm "app e2e ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-app
+          cat status.txt
 
       - name: Fail if the app test failed
         if: always()
