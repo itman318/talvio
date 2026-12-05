@@ -351,7 +351,18 @@ class _CallScreenState extends State<CallScreen> with SingleTickerProviderStateM
         _CallButton(icon: c.cameraOff ? Icons.videocam_off_rounded : Icons.videocam_rounded, label: 'Camera', active: c.cameraOff, onTap: c.toggleCamera)
       else
         _CallButton(icon: Icons.videocam_rounded, label: 'Video', enabled: c.phase == CallPhase.connected, onTap: () => say(c.upgradeToVideo)),
-      _CallButton(icon: c.speaker ? Icons.volume_up_rounded : Icons.volume_down_rounded, label: 'Speaker', active: c.speaker, onTap: c.toggleSpeaker),
+      _CallButton(
+        icon: switch (c.audioOutput.output) {
+          'Bluetooth' => Icons.bluetooth_audio,
+          'Headset' => Icons.headset,
+          'Earpiece' => Icons.phone_in_talk_rounded,
+          _ => c.speaker ? Icons.volume_up_rounded : Icons.volume_down_rounded,
+        },
+        label: c.audioOutput.output ?? (c.audioOutput.readOutput == null ? 'Speaker' : 'Audio'),
+        active: c.speaker,
+        enabled: !c.audioOutput.busy,
+        onTap: () => say(c.toggleSpeaker),
+      ),
       _CallButton(icon: Icons.call_end_rounded, label: 'End', color: const Color(0xFFF0384F), onTap: c.hangup),
     ];
     return Column(mainAxisSize: MainAxisSize.min, children: [
