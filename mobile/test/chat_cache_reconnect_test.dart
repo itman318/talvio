@@ -37,7 +37,7 @@ class _Api extends Fake implements ApiClient {
 
 class _Services extends Fake implements AppServices {
   @override
-  final api = _Api();
+  final _Api api = _Api();
 }
 
 void main() {
