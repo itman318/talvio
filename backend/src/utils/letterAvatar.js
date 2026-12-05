@@ -4,7 +4,12 @@
  * Letter avatar (initials on the app's gradient) as a PNG, for notifications of people and groups
  * without a photo — the same colours the app uses (Brand.avatarGradients, picked by id).
  */
-const sharp = require('sharp');
+let sharp;
+try {
+  sharp = require('sharp');
+} catch (err) {
+  console.warn('Letter avatar rendering unavailable:', err.message);
+}
 
 const GRADIENTS = [
   ['#F59A82', '#DA6A52'], ['#E884A8', '#C4547E'], ['#9C8DF0', '#6A59D8'], ['#55C4B2', '#26968A'],
@@ -28,6 +33,7 @@ function clean(text) {
 }
 
 async function png(textRaw, colorRaw) {
+  if (!sharp) return null;
   const text = clean(textRaw);
   const c = Math.abs(Number.parseInt(colorRaw, 10) || 0) % GRADIENTS.length;
   const key = `${text}|${c}`;
@@ -48,6 +54,7 @@ async function png(textRaw, colorRaw) {
 
 /** Public URL of the letter avatar for a name; id picks the colour (as in the app). */
 function urlFor(publicUrl, name, id) {
+  if (!sharp) return undefined;
   return `${publicUrl}/api/avatar/letters.png?t=${encodeURIComponent(initials(name))}&c=${Math.abs(Number(id) || 0) % GRADIENTS.length}`;
 }
 
