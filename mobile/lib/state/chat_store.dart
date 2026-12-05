@@ -165,7 +165,7 @@ class ChatStore extends ChangeNotifier {
     });
     _typingTimer = Timer.periodic(const Duration(seconds: 2), (_) => _expireTyping());
     unawaited(_showCachedChats(meId)); // the last list from disk: the screen is ready at once, the server updates it
-    loadChats().catchError((_) {});
+    _refreshChatList().catchError((_) {});
     loadFolders().catchError((_) {});
     loadStories().catchError((_) {});
     loadAnnouncements().catchError((_) {});
@@ -191,6 +191,8 @@ class ChatStore extends ChangeNotifier {
     removedChats.clear();
     _sentHere.clear();
     _prefetched = false;
+    _cacheOnly.clear();
+    _chatRev.clear();
     _lastCatchUp = DateTime.fromMillisecondsSinceEpoch(0);
     _pending.clear();
     _pendingTimer?.cancel();
@@ -295,7 +297,15 @@ class ChatStore extends ChangeNotifier {
   }
 
   /// Shows the messages saved on the phone while the server answers; returns their ids.
-  Future<Set<int>> _showCachedMessages(int chatId) async {
+  Future<Set<int>> _showCachedMessages(int chatId) {
+    final key = (_session, chatId);
+    return _cacheReads.putIfAbsent(key, () =>
+        _readCachedMessages(chatId).whenComplete(() { _cacheReads.remove(key); }));
+  }
+
+  final Map<(int, int), Future<Set<int>>> _cacheReads = {};
+
+  Future<Set<int>> _readCachedMessages(int chatId) async {
     final me = myId;
     if (me == null || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return const {};
     final gen = _session;
@@ -306,6 +316,7 @@ class ChatStore extends ChangeNotifier {
       if (gen != _session || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return const {}; // the server answered first
       final list = data.map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
       _cacheSenders(list);
+      _cacheOnly.add(chatId);
       _messages[chatId] = [...?_messages[chatId], ...list];
       notifyListeners();
       return {for (final m in list) m.id};
@@ -319,6 +330,14 @@ class ChatStore extends ChangeNotifier {
   /// Small saved lists decode right here (starting a background isolate costs more than the work);
   /// only big ones go to the background.
   static Future<List<dynamic>> _decodeFast(String raw) async => raw.length < 150000 ? _decodeList(raw) : compute(_decodeList, raw);
+
+  final Map<int, Future<void>> _listRefreshes = {};
+
+  Future<void> _refreshChatList() {
+    final gen = _session;
+    return _listRefreshes.putIfAbsent(gen, () =>
+        loadChats().whenComplete(() { _listRefreshes.remove(gen); }));
+  }
 
   Future<void> loadChats() async {
     final gen = _session;
@@ -341,12 +360,11 @@ class ChatStore extends ChangeNotifier {
       if (c.peer != null) userCache[c.peer!.id] = c.peer!;
     }
     _sortChats();
-    final firstLoad = !chatsLoaded;
     chatsLoaded = true;
     notifyListeners();
-    if (firstLoad) unawaited(loadBookmarks().then((_) {}).catchError((_) {}));
     if (!_prefetched) {
       _prefetched = true;
+      unawaited(loadBookmarks().then((_) {}).catchError((_) {}));
       unawaited(_prefetchTop(gen));
     }
   }
@@ -525,7 +543,6 @@ class ChatStore extends ChangeNotifier {
   /// screen as the chat slides in (the server is asked when it actually opens).
   void warm(int chatId) {
     if (_messages[chatId]?.any((m) => !m.isLocal) ?? false) return;
-    _cacheOnly.add(chatId);
     unawaited(_showCachedMessages(chatId));
   }
 
@@ -534,7 +551,7 @@ class ChatStore extends ChangeNotifier {
   Future<void> openChat(int chatId) async {
     final gen = _session;
     activeChatId = chatId;
-    if (_cacheOnly.remove(chatId) || !(_messages[chatId]?.any((m) => !m.isLocal) ?? false)) await loadMessages(chatId);
+    if (_cacheOnly.contains(chatId) || !(_messages[chatId]?.any((m) => !m.isLocal) ?? false)) await loadMessages(chatId);
     if (gen == _session && activeChatId == chatId) markChatRead(chatId);
   }
 
@@ -586,6 +603,7 @@ class ChatStore extends ChangeNotifier {
     final known = list.map((m) => m.id).toSet();
     final newest = list.fold<int>(0, (n, m) => m.id > n ? m.id : n);
     final live = (_messages[chatId] ?? <Message>[]).where((m) => !m.isLocal && !before.contains(m.id) && m.id > newest && known.add(m.id));
+    _cacheOnly.remove(chatId);
     _messages[chatId] = [...locals, ...list, ...live]..sort(_byNewest);
     _hasMore[chatId] = data['has_more'] == true;
     notifyListeners();
@@ -634,7 +652,7 @@ class ChatStore extends ChangeNotifier {
   Future<void> _resync() async {
     final gen = _session;
     // Recover the visible conversation without waiting for the chat list.
-    unawaited(loadChats().catchError((_) {}));
+    unawaited(_refreshChatList().catchError((_) {}));
     final active = activeChatId;
     // chats with a message still sending (or failed) keep it: they are refreshed, not dropped
     final unsent = [for (final e in _messages.entries) if (e.key != active && e.value.any((m) => m.isLocal)) e.key];
@@ -643,8 +661,11 @@ class ChatStore extends ChangeNotifier {
       unawaited(loadMessages(k).catchError((_) {}));
     }
     if (active == null) return;
-    if (!_messages.containsKey(active)) {
-      try { await loadMessages(active); } catch (_) {}
+    if (!_messages.containsKey(active) || _cacheOnly.contains(active)) {
+      try {
+        await loadMessages(active);
+        if (gen == _session && activeChatId == active) markChatRead(active);
+      } catch (_) {}
       return;
     }
     final list = _messages[active]!;
@@ -1447,7 +1468,9 @@ class ChatStore extends ChangeNotifier {
   final Set<int> bookmarked = {};
 
   Future<List<Map<String, dynamic>>> loadBookmarks() async {
+    final gen = _session;
     final r = await api.get('/bookmarks') as Map;
+    if (gen != _session) return [];
     final items = (r['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     bookmarked
       ..clear()

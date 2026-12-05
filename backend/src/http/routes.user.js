@@ -110,6 +110,7 @@ router.post('/auth/refresh', h(async (req, res) => {
 // initials on the app's colours: the picture in a notification when there is no photo
 router.get('/avatar/letters.png', h(async (req, res) => {
   const buf = await require('../utils/letterAvatar').png(req.query.t, req.query.c); // eslint-disable-line global-require
+  if (!buf) return res.sendStatus(503);
   res.set('Cache-Control', 'public, max-age=2592000, immutable');
   res.type('png').send(buf);
 }));
