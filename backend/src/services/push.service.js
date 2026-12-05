@@ -87,9 +87,13 @@ async function sendToUsers(userIds, notification, data = {}, options = {}) {
     try {
       const res = await m.sendEach(batch.map(build));
       const invalid = [];
+      const failed = {};
       res.responses.forEach((r, idx) => {
+        if (!r.success && r.error) failed[r.error.code] = (failed[r.error.code] || 0) + 1;
         if (!r.success && r.error && INVALID_TOKEN_CODES.has(r.error.code)) invalid.push(batch[idx].id);
       });
+      // eslint-disable-next-line no-console
+      if (Object.keys(failed).length) console.warn(`Push: ${res.successCount} sent, failed ${JSON.stringify(failed)}`);
       if (invalid.length) await db.query('UPDATE sessions SET fcm_token = NULL WHERE id = ANY($1::bigint[])', [invalid]);
     } catch (err) {
       // eslint-disable-next-line no-console
