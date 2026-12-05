@@ -1,0 +1,33 @@
+name: Check call audio output
+on:
+  push:
+    branches: [verify/call-audio-output-dec05]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android project
+        run: |
+          flutter create . --org com.hushavia --project-name chatapp --platforms=android
+          dart run tool/patch_platforms.dart
+          dart run tool/patch_platforms.dart
+          test "$(grep -rh '"callAudioOutput" ->' android/app/src/main/kotlin | wc -l)" -eq 1
+      - name: Verify route changes
+        run: flutter test test/call_audio_output_test.dart test/audio_reply_test.dart
+      - name: Compile Android app
+        run: flutter build apk --debug --target=lib/main.dart
