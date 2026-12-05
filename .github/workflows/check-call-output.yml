@@ -12,6 +12,12 @@ jobs:
       run:
         working-directory: mobile
     steps:
+      - name: Free runner disk space
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/system-images /usr/share/swift /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
+          sudo docker image prune --all --force
+          df -h /
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
@@ -30,4 +36,7 @@ jobs:
       - name: Verify route changes
         run: flutter test test/call_audio_output_test.dart test/audio_reply_test.dart
       - name: Compile Android app
-        run: flutter build apk --debug --target=lib/main.dart
+        run: |
+          sed -i '/org.gradle.jvmargs/d' android/gradle.properties
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g' 'org.gradle.workers.max=2' 'kotlin.daemon.jvmargs=-Xmx1g' >> android/gradle.properties
+          flutter build apk --debug --target=lib/main.dart
