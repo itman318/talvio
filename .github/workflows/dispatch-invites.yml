@@ -1,0 +1,18 @@
+name: Dispatch invite link release
+on:
+  push:
+    branches: [release/dispatch-invites-dec06]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start production workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "07ce74ba9f1b602da0c9f1d6790e507b7edf92a3"
+          gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main
+          gh workflow run android.yml -R "$GITHUB_REPOSITORY" --ref main
