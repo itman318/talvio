@@ -1,0 +1,40 @@
+name: Android invite routing 442
+on:
+  push:
+    branches: [verify/intent-resolution-442]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Prepare emulator and wait for signed package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          for i in {1..70}; do
+            if gh release view android-latest -R "$GITHUB_REPOSITORY" --json name -q .name | grep -q '#442)'; then break; fi
+            sleep 15
+          done
+          gh release download android-latest -R "$GITHUB_REPOSITORY" -p hushavia-x86_64-emulator.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/aapt" dump badging hushavia-x86_64-emulator.apk | grep '^package:' | grep "versionName='1.1.442'"
+      - name: Check Android default handler for shared HTTPS links
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install hushavia-x86_64-emulator.apk
+            adb shell pm verify-app-links --re-verify com.hushavia.app
+            for i in $(seq 1 36); do adb shell pm get-app-links com.hushavia.app | grep -q 'hushavia.com: verified' && break; sleep 5; done
+            adb shell pm get-app-links com.hushavia.app | tee domain.txt
+            grep -q 'hushavia.com: verified' domain.txt
+            adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://hushavia.com/join/InviteLinkCheck | grep com.hushavia.app
+            adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://hushavia.com/c/ChannelLinkCheck | grep com.hushavia.app
