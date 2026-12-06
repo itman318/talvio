@@ -1,0 +1,43 @@
+name: Verify live invite release 442
+on:
+  push:
+    branches: [verify/live-invite-release-442]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - name: Check live domain association over HTTPS
+        run: |
+          set -euo pipefail
+          code=$(curl -sS --retry 3 -o assetlinks.json -w '%{http_code}' https://hushavia.com/.well-known/assetlinks.json)
+          test "$code" = 200
+          jq -e '.[] | select(.target.package_name=="com.hushavia.app" and (.relation | index("delegate_permission/common.handle_all_urls")) != null)' assetlinks.json
+      - name: Verify downloadable release and signature
+        run: |
+          set -euo pipefail
+          base=https://hushavia.com/download
+          for i in {1..120}; do
+            if curl -fsS "$base/latest.json" -o release.json && jq -e '.build==442' release.json >/dev/null; then break; fi
+            sleep 15
+          done
+          jq -e '.build==442' release.json
+          for name in hushavia.apk hushavia-arm32.apk; do
+            file=$(jq -r --arg name "$name" '.files[$name].file' release.json)
+            digest=$(jq -r --arg name "$name" '.files[$name].sha256' release.json)
+            curl -fSs --retry 3 "$base/$file" -o "$name"
+            echo "$digest  $name" | sha256sum -c -
+          done
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs hushavia.apk > certs.txt
+          signer=$(sed -nE 's/.*certificate SHA-256 digest: ([a-fA-F0-9]{64}).*/\1/p' certs.txt | head -1)
+          test -n "$signer"
+          jq -r '.[].target.sha256_cert_fingerprints[]' assetlinks.json | tr -d : | grep -Fix "$signer"
+          "$bt/aapt" dump badging hushavia.apk | grep "^package:" | grep "versionName='1.1.442'"
+          "$bt/aapt" dump xmltree hushavia.apk AndroidManifest.xml > manifest.txt
+          grep 'android:autoVerify' manifest.txt
+          grep '"/join/"' manifest.txt
+          grep '"/c/"' manifest.txt
+          curl -fsS https://hushavia.com/join/InviteLinkCheck | grep -q 'hushavia://join/InviteLinkCheck'
