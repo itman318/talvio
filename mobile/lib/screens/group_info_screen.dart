@@ -617,7 +617,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
             child: Column(children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                number(stats == null ? '–' : '${joined >= 0 ? '+' : ''}${compactNumber(joined.abs())}', 'New this week', color: stats == null ? null : (joined >= 0 ? Brand.green : Brand.rose)),
+                number(stats == null ? '–' : '${joined >= 0 ? '+' : ''}${compactNumber(joined.abs())}', 'This week', color: stats == null ? null : (joined >= 0 ? Brand.green : Brand.rose)),
                 number(stats == null ? '–' : compactNumber(n('avg_views_30d')), 'Views per post'),
                 number(stats == null ? '–' : compactNumber(n('reactions_30d')), 'Reactions'),
                 number(stats == null ? '–' : compactNumber(n('posts_30d')), 'Posts'),
