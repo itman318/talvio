@@ -372,7 +372,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           if (c == null || !c.isAdmin) return Scaffold(appBar: AppBar(), body: const Center(child: Text('You are no longer an admin here')));
           return Scaffold(
             appBar: AppBar(title: Text('Manage $what')),
-            body: ListView(padding: const EdgeInsets.only(bottom: 28), children: _manageGroups(c)),
+            body: ListView(padding: const EdgeInsets.only(bottom: 28), children: c.isChannel ? _channelDashboard(c) : _manageGroups(c)),
           );
         }),
       ),
@@ -413,6 +413,463 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         name: pick.user.name, channel: chat.isChannel, allowed: chat.isOwner ? null : {for (final k in adminRightLabels.keys) k: chat.can(k)});
     if (r == null) return;
     await _run(() => _store.setRole(chat.id, pick.user.id, 'admin', rights: r.$1, title: r.$2), '${pick.user.name} is now ${r.$2.isEmpty ? 'an admin' : r.$2}');
+  }
+
+  // ------------------------------------------------------------------ channel dashboard
+  // What admins do most sits on top (numbers, what's waiting, six big buttons); settings below
+  // under plain names; the admin list has its own page.
+  // asked once per visit; the Manage page is its own route, so the numbers come through a FutureBuilder
+  final Map<int, Future<Map<String, dynamic>?>> _stats = {};
+  Future<Map<String, dynamic>?> _statsOf(Chat chat) =>
+      _stats[chat.id] ??= _store.stats(chat.id).then<Map<String, dynamic>?>((s) => s).catchError((_) => null);
+
+  void _openAdmins(Chat chat) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Consumer<ChatStore>(builder: (ctx, store, _) {
+          final c = store.chatById(chat.id);
+          if (c == null || !c.isAdmin) return Scaffold(appBar: AppBar(), body: const Center(child: Text('You are no longer an admin here')));
+          return Scaffold(
+            appBar: AppBar(title: const Text('Admins')),
+            body: ListView(padding: const EdgeInsets.only(bottom: 28), children: [_adminsGroup(c)]),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _adminsGroup(Chat chat) {
+    final admins = (_store.members[chat.id] ?? []).where((m) => m.role != 'member').toList();
+    final canAdd = chat.isOwner || chat.can('add_admins');
+    String rightsLine(GroupMember m) {
+      if (m.role == 'owner') return 'Owner · can do everything';
+      final r = m.rights;
+      if (r == null) return 'All rights';
+      final on = adminRightLabels.keys.where((k) => r[k] != false && (chat.isChannel || k != 'post_messages')).length;
+      final total = adminRightLabels.keys.where((k) => chat.isChannel || k != 'post_messages').length;
+      return on >= total ? 'All rights' : '$on of $total rights';
+    }
+
+    return SettingsGroup(title: chat.isChannel ? 'People who run this channel' : 'Admins & moderators', children: [
+      for (final m in admins)
+        ListTile(
+          leading: Avatar(id: m.user.id, name: m.user.name, url: m.user.avatarAbsolute, size: 40),
+          title: Text(m.user.id == _store.myId ? '${m.user.name} (you)' : m.user.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(rightsLine(m), maxLines: 1),
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(color: (m.role == 'owner' ? Brand.premium : Brand.primary).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+            child: Text(m.title?.isNotEmpty == true ? m.title! : (m.role == 'owner' ? 'Owner' : 'Admin'),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: m.role == 'owner' ? Brand.premium : Brand.primary)),
+          ),
+          onTap: () => _memberActions(chat, m),
+        ),
+      if (canAdd)
+        SettingsTile(
+          icon: Icons.person_add_alt_1_rounded,
+          color: Brand.green,
+          title: 'Add an admin',
+          subtitle: 'Choose exactly what they may do',
+          onTap: () => _addAdmin(chat),
+        ),
+    ]);
+  }
+
+  List<Widget> _channelDashboard(Chat chat) {
+    final auth = context.read<AuthState>();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final surface = Theme.of(context).colorScheme.surface;
+    final info = chat.can('change_info');
+    final post = chat.can('post_messages');
+    final invite = chat.inviteCode != null && chat.can('invite_users') ? inviteChatLink(chat.inviteCode!) : null;
+    final shareLink = chat.username != null ? publicChatLink(chat.username!) : invite;
+    final admins = (_store.members[chat.id] ?? []).where((m) => m.role != 'member').toList();
+    void go(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+    Future<void> copyLink() async {
+      if (shareLink == null) {
+        showInfo(context, 'Only admins who may invite people can share the link');
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: shareLink));
+      if (mounted) showInfo(context, 'Link copied — paste it anywhere to invite people');
+    }
+
+    Widget card({required Widget child, EdgeInsets pad = const EdgeInsets.all(14)}) => Container(
+          margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          padding: pad,
+          decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(22)),
+          child: child,
+        );
+
+    // ---- 1. the channel
+    final head = card(
+      child: Row(children: [
+        GestureDetector(
+          onTap: info ? () => _changePhoto(chat) : null,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Avatar(id: chat.id, name: chat.title, url: chat.avatarAbsolute, size: 64),
+            if (info)
+              Positioned(
+                right: -3,
+                bottom: -3,
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(gradient: Brand.aurora, shape: BoxShape.circle, border: Border.all(color: surface, width: 2.5)),
+                  child: const Icon(Icons.photo_camera_rounded, size: 12, color: Colors.white),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: info ? () => _editText(chat, title: true) : null,
+              child: Row(children: [
+                Flexible(child: Text(chat.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                if (info) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Icons.edit_rounded, size: 15, color: Brand.muted)),
+              ]),
+            ),
+            const SizedBox(height: 3),
+            Text('${compactNumber(chat.memberCount)} subscriber${chat.memberCount == 1 ? '' : 's'}', style: TextStyle(color: Brand.muted, fontSize: 13.5)),
+            const SizedBox(height: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: chat.isOwner ? () => _editUsername(chat) : null,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(color: (chat.username != null ? Brand.green : Brand.muted).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(20)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(chat.username != null ? Icons.public_rounded : Icons.lock_rounded, size: 13, color: chat.username != null ? Brand.green : Brand.muted),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(chat.username != null ? 'Public · @${chat.username}' : 'Private',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: chat.username != null ? Brand.green : Brand.muted)),
+                  ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+
+    // ---- 2. waiting for you
+    final waitingParts = <String>[
+      if (chat.queueCount > 0) '${chat.queueCount} post${chat.queueCount == 1 ? '' : 's'} to approve',
+      if (chat.can('invite_users') && chat.pendingRequests > 0) '${chat.pendingRequests} join request${chat.pendingRequests == 1 ? '' : 's'}',
+    ];
+    final waiting = waitingParts.isEmpty
+        ? null
+        : Container(
+            margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: Material(
+              color: Brand.amber.withValues(alpha: dark ? 0.18 : 0.14),
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => chat.queueCount > 0 ? go(PostQueueScreen(chat: chat)) : go(JoinRequestsScreen(chat: chat)),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  child: Row(children: [
+                    const Icon(Icons.notifications_active_rounded, color: Color(0xFFB7791F), size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Waiting for you', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                        Text(waitingParts.join(' · '), style: TextStyle(color: Brand.muted, fontSize: 13)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: Brand.muted),
+                  ]),
+                ),
+              ),
+            ),
+          );
+
+    // ---- 3. numbers
+    Widget number(String value, String label, {Color? color}) => Expanded(
+          child: Column(children: [
+            Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: color)),
+            const SizedBox(height: 2),
+            Text(label, textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: 11.5, color: Brand.muted, height: 1.2)),
+          ]),
+        );
+    final numbers = FutureBuilder<Map<String, dynamic>?>(
+      future: _statsOf(chat),
+      builder: (context, snap) {
+    final stats = snap.data;
+    int n(String k) => int.tryParse('${stats?[k] ?? ''}') ?? 0;
+    final joined = n('joined_7d') - n('left_7d');
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Material(
+        color: surface,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => go(ChatStatsScreen(chat: chat)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
+            child: Column(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                number(compactNumber(stats == null ? chat.memberCount : n('members')), 'Subscribers'),
+                number(stats == null ? '–' : '${joined >= 0 ? '+' : ''}$joined', 'This week', color: stats == null ? null : (joined >= 0 ? Brand.green : Brand.rose)),
+                number(stats == null ? '–' : compactNumber(n('avg_views_30d')), 'Views per post'),
+                number(stats == null ? '–' : compactNumber(n('posts_30d')), 'Posts in 30 days'),
+              ]),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('All statistics', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Brand.primary)),
+                Icon(Icons.chevron_right_rounded, size: 16, color: Brand.primary),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+      },
+    );
+
+    // ---- 4. six big buttons
+    Widget action(IconData icon, Color c, String label, VoidCallback? onTap, {int badge = 0}) => Expanded(
+          child: Opacity(
+            opacity: onTap == null ? 0.45 : 1,
+            child: Material(
+              color: c.withValues(alpha: dark ? 0.17 : 0.10),
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: onTap,
+                child: SizedBox(
+                  height: 78,
+                  child: Stack(children: [
+                    Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(icon, color: c, size: 25),
+                        const SizedBox(height: 6),
+                        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c)),
+                      ]),
+                    ),
+                    if (badge > 0) Positioned(top: 7, right: 9, child: CountBadge(badge)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+    // only the buttons this admin can use, three to a row
+    final canPromote = chat.username != null && auth.feature('coins') && info;
+    final buttons = <Widget>[
+      if (shareLink != null) action(Icons.link_rounded, Brand.primary, 'Copy link', copyLink),
+      if (post) action(Icons.schedule_send_rounded, Brand.sky, 'Schedule', () => go(ScheduledScreen(chatId: chat.id, channel: true))),
+      action(Icons.pending_actions_rounded, const Color(0xFFD08A16), 'Drafts', () => go(PostQueueScreen(chat: chat)), badge: chat.queueCount),
+      action(Icons.insights_rounded, Brand.green, 'Statistics', () => go(ChatStatsScreen(chat: chat))),
+      if (canPromote) action(Icons.rocket_launch_rounded, Brand.rose, 'Promote', () => showChannelBoost(context, chat)),
+      action(Icons.history_rounded, Brand.violet, 'Activity', () => go(RecentActionsScreen(chat: chat))),
+    ];
+    final actions = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Column(children: [
+        for (var i = 0; i < buttons.length; i += 3) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(children: [
+            for (var j = i; j < i + 3; j++) ...[
+              if (j > i) const SizedBox(width: 8),
+              j < buttons.length ? buttons[j] : const Expanded(child: SizedBox()),
+            ],
+          ]),
+        ],
+      ]),
+    );
+
+    // ---- 5. who runs it (summary; the list is on its own page)
+    final adminsRow = card(
+      pad: EdgeInsets.zero,
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(14, 4, 10, 4),
+        leading: SizedBox(
+          width: 64,
+          height: 36,
+          child: Stack(children: [
+            for (var i = 0; i < admins.length && i < 3; i++)
+              Positioned(
+                left: i * 14.0,
+                child: Container(
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: surface, width: 2)),
+                  child: Avatar(id: admins[i].user.id, name: admins[i].user.name, url: admins[i].user.avatarAbsolute, size: 32),
+                ),
+              ),
+          ]),
+        ),
+        title: Text(admins.length <= 1 ? 'Only you run this channel' : '${admins.length} people run this channel', style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(chat.isOwner || chat.can('add_admins') ? 'See admins, change rights or add one' : 'See who the admins are'),
+        trailing: Icon(Icons.chevron_right_rounded, color: Brand.muted),
+        onTap: () => _openAdmins(chat),
+      ),
+    );
+
+    return [
+      head,
+      if (waiting != null) waiting,
+      numbers,
+      actions,
+      adminsRow,
+      if (info)
+        SettingsGroup(title: 'Profile & link', children: [
+          SettingsTile(
+            icon: Icons.notes_rounded,
+            color: Brand.sky,
+            title: 'Description',
+            subtitle: chat.description.isEmpty ? 'Tell people what this channel is about' : chat.description,
+            maxSubtitleLines: 1,
+            onTap: () => _editText(chat, title: false),
+          ),
+          if (chat.isOwner)
+            SettingsTile(
+              icon: chat.username != null ? Icons.public_rounded : Icons.lock_rounded,
+              color: Brand.green,
+              title: chat.username != null ? 'Public link' : 'Private channel',
+              subtitle: chat.username != null ? linkLabel(publicChatLink(chat.username!)) : 'Make it public so anyone can find it',
+              onTap: () => _editUsername(chat),
+            ),
+          if (chat.can('invite_users'))
+            SettingsTile(
+              icon: Icons.add_link_rounded,
+              color: Brand.primary,
+              title: 'Invite links',
+              subtitle: 'Extra links with a name, a time limit or a number of uses',
+              onTap: () => go(InviteLinksScreen(chat: chat)),
+            ),
+          if (chat.username != null)
+            SettingsTile(
+              icon: Icons.category_rounded,
+              color: Brand.amber,
+              title: 'Category',
+              subtitle: 'Where it shows in Explore channels',
+              trailing: chat.category == null ? 'None' : (channelCategories[chat.category]?.$2 ?? chat.category!),
+              onTap: () => pickChannelCategory(context, chat),
+            ),
+          SettingsTile(
+            icon: Icons.gavel_rounded,
+            color: Brand.violet,
+            title: 'Rules',
+            subtitle: chat.rules.isEmpty ? 'Shown to new subscribers first' : chat.rules,
+            maxSubtitleLines: 1,
+            onTap: () => editChatText(context, chat, field: 'rules', title: 'Rules', hint: '1. Be kind\n2. No spam', max: 2000, current: chat.rules),
+          ),
+        ]),
+      if (info)
+        SettingsGroup(title: 'Posts', children: [
+          SettingsSwitchTile(
+            icon: Icons.draw_rounded,
+            color: Brand.amber,
+            title: 'Show who posted',
+            subtitle: 'The admin’s name appears under each post',
+            value: chat.signatures,
+            onChanged: (v) => _run(() => _store.setSignatures(chat.id, v)),
+          ),
+          if (auth.feature('channel_comments'))
+            SettingsSwitchTile(
+              icon: Icons.mode_comment_rounded,
+              color: Brand.sky,
+              title: 'Comments',
+              subtitle: 'Subscribers can comment under posts',
+              value: chat.commentsEnabled,
+              onChanged: (v) => _run(() => _store.patchChat(chat.id, {'comments_enabled': v})),
+            ),
+          SettingsTile(
+            icon: Icons.forum_rounded,
+            color: Brand.green,
+            title: 'Discussion group',
+            subtitle: 'A group where subscribers talk about your posts',
+            trailing: chat.linkedChat?.title ?? 'Off',
+            onTap: () => pickDiscussionGroup(context, chat),
+          ),
+          SettingsTile(
+            icon: Icons.add_reaction_rounded,
+            color: Brand.primary,
+            title: 'Reactions',
+            trailing: chat.allowedReactions == null ? 'All' : (chat.allowedReactions!.isEmpty ? 'Off' : chat.allowedReactions!.join(' ')),
+            onTap: () => editAllowedReactions(context, chat),
+          ),
+          SettingsSwitchTile(
+            icon: Icons.no_encryption_gmailerrorred_rounded,
+            color: Brand.rose,
+            title: 'Stop copying',
+            subtitle: 'Subscribers can’t forward, copy or save posts',
+            value: chat.protectedContent,
+            onChanged: (v) => _run(() => _store.updateChat(chat.id, {'protected_content': v})),
+          ),
+        ]),
+      if (info || chat.can('invite_users') || chat.can('ban_users'))
+        SettingsGroup(title: 'Subscribers', children: [
+          if (info)
+            SettingsSwitchTile(
+              icon: Icons.how_to_reg_rounded,
+              color: Brand.green,
+              title: 'Approve new subscribers',
+              subtitle: 'People with an invite link wait until an admin lets them in',
+              value: chat.joinApproval,
+              onChanged: (v) => _run(() => _store.patchChat(chat.id, {'join_approval': v})),
+            ),
+          if (chat.can('invite_users'))
+            SettingsTile(
+              icon: Icons.person_search_rounded,
+              color: Brand.primary,
+              title: 'Join requests',
+              trailingWidget: chat.pendingRequests > 0 ? CountBadge(chat.pendingRequests) : null,
+              onTap: () => go(JoinRequestsScreen(chat: chat)),
+            ),
+          if (chat.can('ban_users'))
+            SettingsTile(
+              icon: Icons.person_off_rounded,
+              color: const Color(0xFFE5484D),
+              title: 'Removed people',
+              subtitle: 'They can’t come back by link until you let them',
+              onTap: () => go(BannedMembersScreen(chat: chat)),
+            ),
+        ]),
+      if (chat.isOwner && auth.feature('coins'))
+        SettingsGroup(title: 'Earnings', children: [
+          SettingsTile(
+            icon: Icons.verified_rounded,
+            color: const Color(0xFF12B89C),
+            title: 'Monetization',
+            subtitle: chat.monetized ? 'On — the channel earns from ads, tips and subscriptions' : 'See the requirements and start earning',
+            trailing: chat.monetized ? 'On' : 'Off',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MonetizeScreen(chat: chat))).then((_) {
+              if (mounted) setState(() {});
+            }),
+          ),
+          if (chat.monetized)
+            SettingsTile(
+              icon: Icons.monetization_on_rounded,
+              color: const Color(0xFFF5A623),
+              title: 'Paid subscription',
+              subtitle: chat.subPrice > 0 ? 'New subscribers pay to join, every 30 days' : 'Free to join',
+              trailing: chat.subPrice > 0 ? '${fmtCoins(chat.subPrice)} coins' : 'Off',
+              onTap: () => _setSubPrice(chat),
+            ),
+          if (chat.monetized)
+            SettingsSwitchTile(
+              icon: Icons.campaign_rounded,
+              color: const Color(0xFFE5484D),
+              title: 'Sponsored messages',
+              subtitle: 'Earn coins from ads shown at the end of your channel',
+              value: !chat.adsOff,
+              onChanged: (v) => _run(() async {
+                await context.read<AppServices>().api.post('/chats/${chat.id}/ads', {'off': !v});
+                chat.adsOff = !v;
+                if (mounted) setState(() {});
+              }),
+            ),
+        ]),
+    ];
   }
 
   List<Widget> _manageGroups(Chat chat) {

@@ -19,6 +19,7 @@ import 'package:chatapp/core/accounts.dart';
 import 'package:chatapp/core/proxy.dart';
 import 'package:chatapp/screens/coins_screen.dart';
 import 'package:chatapp/core/prefs.dart';
+import 'package:chatapp/screens/group_info_screen.dart';
 import 'package:chatapp/screens/home_screen.dart' show ChatTile;
 import 'package:chatapp/screens/my_profile_screen.dart';
 import 'package:chatapp/screens/settings_screens.dart';
@@ -30,6 +31,13 @@ import 'package:chatapp/widgets/coin_cards.dart';
 import 'package:chatapp/widgets/album_view.dart';
 import 'package:chatapp/widgets/extras.dart';
 import 'package:chatapp/widgets/message_bubble.dart';
+
+const _channel = {
+  'id': 20, 'type': 'channel', 'title': 'Global Sports', 'description': 'Scores, highlights and match news — every day.',
+  'member_count': 12480, 'my_role': 'owner', 'username': 'globalsports', 'is_public': true, 'is_verified': true,
+  'monetized': true, 'signatures': false, 'comments_enabled': true, 'join_approval': false, 'pending_requests': 2,
+  'queue_count': 3, 'invite_code': 'kmx-pqrt-wzn', 'created_at': '2026-10-01T10:00:00Z',
+};
 
 const _plans = [
   {'id': 1, 'name': '1 month', 'months': 1, 'price_text': r'$3.99', 'per_month_text': r'$3.99', 'price': 3.99, 'save_percent': 0, 'badge': null, 'usdt': 3.99},
@@ -75,6 +83,14 @@ final _answers = <String, Object?>{
     {'id': 'heart', 'name': 'Big heart', 'emoji': '💖', 'coins': 100}, {'id': 'teddy', 'name': 'Teddy bear', 'emoji': '🧸', 'coins': 200}, {'id': 'trophy', 'name': 'Trophy', 'emoji': '🏆', 'coins': 500},
     {'id': 'diamond', 'name': 'Diamond', 'emoji': '💎', 'coins': 1000}, {'id': 'crown', 'name': 'Crown', 'emoji': '👑', 'coins': 2500}, {'id': 'rocket', 'name': 'Rocket', 'emoji': '🚀', 'coins': 5000},
   ],
+  // a channel I own (Manage channel page)
+  '/chats/20': _channel,
+  '/chats/20/members': [
+    {'user': {'id': 1, 'first_name': 'Muhammad', 'last_name': 'Shareef'}, 'role': 'owner', 'joined_at': '2026-10-01T10:00:00Z'},
+    {'user': {'id': 2, 'first_name': 'Emma', 'last_name': 'Wilson'}, 'role': 'admin', 'title': 'Editor', 'rights': {'post_messages': true, 'change_info': false}, 'joined_at': '2026-10-02T10:00:00Z'},
+    {'user': {'id': 3, 'first_name': 'Daniel', 'last_name': 'Brooks'}, 'role': 'admin', 'joined_at': '2026-10-03T10:00:00Z'},
+  ],
+  '/chats/20/stats': {'members': 12480, 'joined_7d': 318, 'left_7d': 41, 'posts_30d': 46, 'avg_views_30d': 5320, 'views_total': 980000, 'reactions_30d': 2210, 'shares_30d': 340, 'joins_30d': [], 'top_posts': []},
   '/coins/giveaways/7': {'id': 7, 'status': 'open', 'entries': 128, 'joined': false, 'ends_at': DateTime.now().add(const Duration(hours: 5, minutes: 12)).toIso8601String(), 'winner_list': []},
   '/coins/giveaways/8': {'id': 8, 'status': 'done', 'entries': 342, 'joined': true, 'ends_at': '2026-11-11T09:00:00Z', 'winner_list': [{'id': 1, 'name': 'James Miller', 'username': 'james'}, {'id': 2, 'name': 'Emma Wilson', 'username': null}]},
 };
@@ -174,7 +190,7 @@ void main() {
       });
     }
 
-    Future<void> show(Widget screen, String name, {bool dark = false, bool me = false, Future<void> Function()? then}) async {
+    Future<void> show(Widget screen, String name, {bool dark = false, bool me = false, Future<void> Function()? then, ChatStore? store}) async {
       final base = dark ? Brand.dark() : Brand.light();
       await tester.pumpWidget(RepaintBoundary(
         key: shot,
@@ -184,7 +200,7 @@ void main() {
             ChangeNotifierProvider<AuthState>.value(value: me ? _AuthMe() : _Auth()),
             ChangeNotifierProvider<ProxyManager>.value(value: ProxyManager.instance),
             ChangeNotifierProvider<AppPrefs>.value(value: AppPrefs()),
-            ChangeNotifierProvider<ChatStore>.value(value: _Chats()),
+            ChangeNotifierProvider<ChatStore>.value(value: store ?? _Chats()),
           ],
           child: MaterialApp(
             key: ValueKey(name),
@@ -321,6 +337,26 @@ void main() {
         await tester.pump(const Duration(milliseconds: 250));
       }
     }
+
+    // ---- Manage channel (the admin dashboard), with a real ChatStore over the pretend answers
+    Future<void> manage(String name, {bool dark = false, double scroll = 0}) async {
+      final store = ChatStore(_Services())..chats = [Chat.fromJson(Map<String, dynamic>.from(_channel))];
+      await show(const GroupInfoScreen(chatId: 20), name, dark: dark, me: true, store: store, then: () async {
+        await tester.tap(find.text('Manage'));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        if (scroll > 0) {
+          await tester.drag(find.byType(ListView).last, Offset(0, -scroll));
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+      });
+    }
+
+    await manage('channel-manage');
+    await manage('channel-manage-dark', dark: true);
+    await manage('channel-manage-2', scroll: 700);
+    await manage('channel-manage-3', scroll: 1500);
 
     await show(launcher((c) => sendGiftFlow(c, 5, 'Emma')), 'gift-picker', then: open);
     await show(launcher((c) => giveawayFlow(c, 5)), 'giveaway-form', then: open);

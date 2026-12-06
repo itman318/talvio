@@ -153,9 +153,9 @@ void main() {
     expect(find.text('Monetization'), findsOneWidget);
     expect(find.text('Paid subscription'), findsOneWidget);
     expect(find.text('Sponsored messages'), findsOneWidget);
-    expect(find.text('Scheduled posts'), findsOneWidget);
+    expect(find.text('Schedule'), findsOneWidget);
     expect(find.text('Member permissions'), findsNothing);
-    await tester.tap(find.text('Approve new members'));
+    await tester.tap(find.text('Approve new subscribers'));
     await tester.pumpAndSettle();
     expect(api.mutations.last.$1, '/chats/7');
     expect((api.mutations.last.$2 as Map)['join_approval'], true);
@@ -188,9 +188,10 @@ void main() {
     });
     expect(find.text('Removed people'), findsOneWidget);
     expect(find.text('Monetization'), findsNothing);
-    expect(find.text('Approve new members'), findsNothing);
-    expect(find.text('Scheduled posts'), findsNothing);
-    expect(find.text('Add admin or moderator'), findsNothing);
+    expect(find.text('Approve new subscribers'), findsNothing);
+    expect(find.text('Schedule'), findsNothing);
+    expect(find.text('Promote'), findsNothing);
+    expect(find.text('Add an admin'), findsNothing);
     await tester.tap(find.text('Join requests'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Approve'));
@@ -208,7 +209,7 @@ void main() {
       'post_messages': true,
     });
     expect(find.text('Join requests'), findsNothing);
-    await tester.tap(find.text('Drafts & approvals'));
+    await tester.tap(find.text('Drafts'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Full caption for the draft'));
     await tester.pumpAndSettle();
@@ -241,7 +242,7 @@ void main() {
       'change_info': false,
       'post_messages': false,
     });
-    await tester.tap(find.text('Drafts & approvals'));
+    await tester.tap(find.text('Drafts'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Full caption for the draft'));
     await tester.pumpAndSettle();
@@ -261,7 +262,7 @@ void main() {
       (tester) async {
     final api = await _manage(tester,
         role: 'admin', rights: {'change_info': false, 'post_messages': true});
-    await tester.tap(find.text('Scheduled posts'));
+    await tester.tap(find.text('Schedule'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Failed: Publishing permission was removed'),
         findsOneWidget);
