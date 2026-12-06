@@ -25,6 +25,18 @@ function createApp() {
   // card-payment webhooks are signed over the exact bytes: keep them
   app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/pay/stripe/')) req.rawBody = buf.toString('utf8'); } }));
 
+  // Digital Asset Links for the APK signed with the published release certificate.
+  app.get('/.well-known/assetlinks.json', (_req, res) => {
+    res.json([{
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'com.hushavia.app',
+        sha256_cert_fingerprints: ['08:F2:D9:24:99:08:4B:13:A9:93:20:FF:9F:DB:1E:80:30:15:10:BE:66:2A:96:FD:DB:97:47:B9:4B:1B:27:8E'],
+      },
+    }]);
+  });
+
   app.get('/health', async (req, res) => {
     try {
       await db.query('SELECT 1');
