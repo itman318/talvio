@@ -1,0 +1,59 @@
+name: Verify Android invite association
+on:
+  push:
+    branches: [verify/verified-hushavia-invites]
+permissions:
+  contents: read
+jobs:
+  invites:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Check generated invite filters
+        working-directory: mobile
+        run: |
+          flutter create --no-pub . --org com.hushavia --project-name chatapp --platforms=android
+          dart tool/patch_platforms.dart
+          dart tool/patch_platforms.dart
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          a='{http://schemas.android.com/apk/res/android}'
+          root=E.parse('android/app/src/main/AndroidManifest.xml')
+          activity=next(x for x in root.iter('activity') if x.get(a+'name')=='.MainActivity')
+          filt,=[x for x in activity.findall('intent-filter') if x.get(a+'autoVerify')=='true']
+          data=filt.findall('data')
+          def values(k): return {n.get(a+k) for n in data if n.get(a+k)}
+          assert values('scheme')=={'http','https'} and values('host')=={'hushavia.com'}
+          assert values('pathPrefix')=={'/join/','/c/'}
+          assert any(x.get(a+'scheme')=='hushavia' for x in activity.iter('data'))
+          assert len([x for x in activity.findall('meta-data') if x.get(a+'name')=='flutter_deeplinking_enabled' and x.get(a+'value')=='false'])==1
+          PY
+      - name: Verify actual release signer and browser fallback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: backend
+        run: |
+          npm install --omit=optional --no-audit --no-fund
+          node -e "require('./src/app').createApp().listen(4517)" >/tmp/app-log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" || true' EXIT
+          for i in {1..20}; do curl -fsS http://localhost:4517/.well-known/assetlinks.json -o /tmp/assets.json && break; sleep 1; done
+          curl -fsS http://localhost:4517/join/TestCode | grep -q 'hushavia://join/TestCode'
+          gh release download android-latest --repo "$GITHUB_REPOSITORY" --pattern hushavia.apk --dir /tmp
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs /tmp/hushavia.apk > /tmp/certs
+          python3 - <<'PY'
+          import json,re
+          t=json.load(open('/tmp/assets.json'))[0]
+          signer=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)',open('/tmp/certs').read())[1].upper()
+          assert t['target']['package_name']=='com.hushavia.app'
+          assert t['relation']==['delegate_permission/common.handle_all_urls']
+          assert signer in [x.replace(':','').upper() for x in t['target']['sha256_cert_fingerprints']]
+          PY
