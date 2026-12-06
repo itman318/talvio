@@ -13,6 +13,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "07ce74ba9f1b602da0c9f1d6790e507b7edf92a3"
-          gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main
-          gh workflow run android.yml -R "$GITHUB_REPOSITORY" --ref main
+          if curl -fsS https://hushavia.com/download/latest.json | jq -e '.build>=442' >/dev/null; then exit 0; fi
+          active=$(gh run list -R "$GITHUB_REPOSITORY" --workflow apk-to-server.yml --limit 10 --json status --jq '[.[] | select(.status!="completed")] | length')
+          if [ "$active" = 0 ]; then gh workflow run apk-to-server.yml -R "$GITHUB_REPOSITORY" --ref main; fi
