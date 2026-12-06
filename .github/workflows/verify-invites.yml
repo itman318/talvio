@@ -52,7 +52,7 @@ jobs:
           python3 - <<'PY'
           import json,re
           t=json.load(open('/tmp/assets.json'))[0]
-          signer=re.search(r'(?im)^Signer[^\n]*?certificate SHA-256 digest:\s*([0-9a-f]{64})',open('/tmp/certs').read())[1].upper()
+          signer=re.search(r'(?im)Signer[^\n]*?certificate SHA-256 digest:\s*([0-9a-f]{64})',open('/tmp/certs').read())[1].upper()
           assert t['target']['package_name']=='com.hushavia.app'
           assert t['relation']==['delegate_permission/common.handle_all_urls']
           assert signer in [x.replace(':','').upper() for x in t['target']['sha256_cert_fingerprints']]
