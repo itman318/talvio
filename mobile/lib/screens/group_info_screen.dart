@@ -617,14 +617,14 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
             child: Column(children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                number(compactNumber(stats == null ? chat.memberCount : n('members')), 'Subscribers'),
-                number(stats == null ? '–' : '${joined >= 0 ? '+' : ''}$joined', 'This week', color: stats == null ? null : (joined >= 0 ? Brand.green : Brand.rose)),
+                number(stats == null ? '–' : '${joined >= 0 ? '+' : ''}${compactNumber(joined.abs())}', 'New this week', color: stats == null ? null : (joined >= 0 ? Brand.green : Brand.rose)),
                 number(stats == null ? '–' : compactNumber(n('avg_views_30d')), 'Views per post'),
-                number(stats == null ? '–' : compactNumber(n('posts_30d')), 'Posts in 30 days'),
+                number(stats == null ? '–' : compactNumber(n('reactions_30d')), 'Reactions'),
+                number(stats == null ? '–' : compactNumber(n('posts_30d')), 'Posts'),
               ]),
               const SizedBox(height: 8),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('All statistics', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Brand.primary)),
+                Text('Last 30 days · All statistics', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Brand.primary)),
                 Icon(Icons.chevron_right_rounded, size: 16, color: Brand.primary),
               ]),
             ]),
@@ -693,12 +693,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(14, 4, 10, 4),
         leading: SizedBox(
-          width: 64,
+          width: 68,
           height: 36,
           child: Stack(children: [
             for (var i = 0; i < admins.length && i < 3; i++)
               Positioned(
-                left: i * 14.0,
+                left: i * 16.0,
                 child: Container(
                   decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: surface, width: 2)),
                   child: Avatar(id: admins[i].user.id, name: admins[i].user.name, url: admins[i].user.avatarAbsolute, size: 32),
@@ -749,8 +749,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             SettingsTile(
               icon: Icons.category_rounded,
               color: Brand.amber,
-              title: 'Category',
-              subtitle: 'Where it shows in Explore channels',
+              title: 'Category in Explore',
               trailing: chat.category == null ? 'None' : (channelCategories[chat.category]?.$2 ?? chat.category!),
               onTap: () => pickChannelCategory(context, chat),
             ),
@@ -786,7 +785,6 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             icon: Icons.forum_rounded,
             color: Brand.green,
             title: 'Discussion group',
-            subtitle: 'A group where subscribers talk about your posts',
             trailing: chat.linkedChat?.title ?? 'Off',
             onTap: () => pickDiscussionGroup(context, chat),
           ),
@@ -840,8 +838,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             icon: Icons.verified_rounded,
             color: const Color(0xFF12B89C),
             title: 'Monetization',
-            subtitle: chat.monetized ? 'On — the channel earns from ads, tips and subscriptions' : 'See the requirements and start earning',
-            trailing: chat.monetized ? 'On' : 'Off',
+            subtitle: chat.monetized ? 'On — earning from ads, tips and subscriptions' : 'See the requirements and start earning',
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MonetizeScreen(chat: chat))).then((_) {
               if (mounted) setState(() {});
             }),
@@ -851,7 +848,6 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               icon: Icons.monetization_on_rounded,
               color: const Color(0xFFF5A623),
               title: 'Paid subscription',
-              subtitle: chat.subPrice > 0 ? 'New subscribers pay to join, every 30 days' : 'Free to join',
               trailing: chat.subPrice > 0 ? '${fmtCoins(chat.subPrice)} coins' : 'Off',
               onTap: () => _setSubPrice(chat),
             ),
