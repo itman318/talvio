@@ -1218,7 +1218,7 @@
     try { me = await api('GET', '/me'); saveAuth({ user: me }); } catch (_) { /* show what we have */ }
     const { box, close } = dialog();
     box.classList.add('profile-dlg');
-    const link = me.username ? `${location.origin}/c/${me.username}` : null;
+    const link = me.username ? `${location.origin}/@${me.username}` : null;
     box.replaceChildren(
       el('div', { class: 'p-head' },
         avatar(me.id, userName(me), me.avatar_url || null, 84),

@@ -853,7 +853,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               SettingsTile(
                 icon: Icons.alternate_email_rounded,
                 color: Brand.sky,
-                title: chat.username != null ? publicChatLink(chat.username!) : 'Make this $what public',
+                title: chat.username != null ? linkLabel(publicChatLink(chat.username!)) : 'Make this $what public',
                 subtitle: chat.username != null ? 'Public link · @${chat.username} — anyone can find and join' : 'Private — joins only with an invite link',
                 maxSubtitleLines: 2,
                 trailingWidget: chat.username != null

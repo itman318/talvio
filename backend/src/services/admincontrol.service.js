@@ -12,7 +12,7 @@ const config = require('../config');
 const db = require('../db');
 const bus = require('../bus');
 const v = require('../utils/validate');
-const { randomToken } = require('../utils/crypto');
+const { inviteCode } = require('../utils/crypto');
 const { badRequest, notFound, forbidden } = require('../utils/errors');
 
 const chatService = () => require('./chat.service'); // eslint-disable-line global-require
@@ -172,7 +172,7 @@ async function unbanGroupMember(admin, chatIdRaw, userIdRaw, ip) {
 /** New invite link — the old one stops working (leaked link, spam raids). */
 async function resetInvite(admin, chatIdRaw, ip) {
   const c = await requireChat(chatIdRaw);
-  const code = randomToken(12);
+  const code = inviteCode();
   await db.query('UPDATE chats SET invite_code = $2 WHERE id = $1', [c.id, code]);
   await db.query('UPDATE chat_invites SET revoked = TRUE WHERE chat_id = $1', [c.id]);
   await emitUpdated(c.id);

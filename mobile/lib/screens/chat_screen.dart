@@ -32,7 +32,7 @@ import '../widgets/tali_emoji.dart';
 import '../widgets/emoji_bar.dart';
 import '../widgets/message_menu.dart';
 import 'global_search_screen.dart';
-import '../config.dart';
+import '../core/chat_links.dart';
 import '../widgets/premium.dart';
 import '../widgets/voice_mini_player.dart';
 import '../widgets/message_effects.dart';
@@ -1450,7 +1450,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final canEdit = (mine || channelAdmin) && m.forwardedFromName == null && m.type != 'poll' && !m.viewOnce && (m.type == 'text' || m.text.isNotEmpty);
     final poll = m.poll;
     final canClosePoll = poll != null && !poll.isClosed && (mine || chat.isAdmin);
-    final publicLink = (chat.isChannel || chat.isGroup) && (chat.username ?? '').isNotEmpty ? '${AppConfig.serverUrl}/c/${chat.username}/${m.id}' : null;
+    final publicLink = (chat.isChannel || chat.isGroup) && (chat.username ?? '').isNotEmpty ? publicPostLink(chat.username!, m.id) : null;
     final items = <MessageMenuItem>[
       if (chat.canPost) const MessageMenuItem('reply', Icons.reply_rounded, 'Reply'),
       if (m.text.isNotEmpty && !chat.noForwards) const MessageMenuItem('copy', Icons.copy_rounded, 'Copy'),
@@ -1548,7 +1548,7 @@ class _ChatScreenState extends State<ChatScreen> {
         }
         break;
       case 'copy_link':
-        await Clipboard.setData(ClipboardData(text: '${AppConfig.serverUrl}/c/${chat.username}/${m.id}'));
+        await Clipboard.setData(ClipboardData(text: publicPostLink(chat.username!, m.id)));
         if (mounted) showInfo(context, 'Link copied');
         break;
       case 'edit':

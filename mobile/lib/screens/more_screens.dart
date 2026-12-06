@@ -114,7 +114,7 @@ class _InviteLinksScreenState extends State<InviteLinksScreen> {
           : ListView(children: [
               ListTile(
                 leading: const Icon(Icons.link),
-                title: Text(inviteChatLink('${d['primary']}')),
+                title: Text(linkLabel(inviteChatLink('${d['primary']}'))),
                 subtitle: const Text('Main invite link — never expires'),
                 trailing: IconButton(
                   icon: const Icon(Icons.copy),

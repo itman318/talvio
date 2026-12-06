@@ -183,8 +183,11 @@ function createApp() {
     }
   });
 
-  // Shared links (open the app; like t.me links):
-  //   /call/<code>  → call me     /c/<username> → public group / channel     /join/<code> → invite link
+  // Shared links (they open the app):
+  //   /@<username>  → public group / channel / bot (also /@<username>/<post>)
+  //   /i/<code>     → invite to a private group / channel
+  //   /call/<code>  → call me
+  // Older forms keep working: /c/<username>, /join/<code>
   const esc = (t) => String(t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const landing = (res, { emoji, title, text, deep }) => {
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:");
@@ -201,7 +204,7 @@ background:linear-gradient(135deg,#ff7a59,#f0446e 55%,#8b5cf6)}p{color:#b8bdd6;l
     const code = clean(req.params.code);
     landing(res, { emoji: '📞', title: 'Hushavia call', text: 'Someone shared a call link with you. Open it in the Hushavia app to start the call.', deep: `hushavia://call/${code}` });
   });
-  app.get(['/c/:username', '/c/:username/:post'], async (req, res) => {
+  app.get(['/c/:username', '/c/:username/:post', '/@:username', '/@:username/:post'], async (req, res) => {
     const name = clean(req.params.username);
     let title = `@${name}`;
     let text = 'A public group or channel on Hushavia.';
@@ -233,7 +236,7 @@ background:linear-gradient(135deg,#ff7a59,#f0446e 55%,#8b5cf6)}p{color:#b8bdd6;l
     const start = /^[A-Za-z0-9_-]{1,64}$/.test(String(req.query.start || '')) ? `?start=${req.query.start}` : '';
     landing(res, { emoji: '👥', title, text, deep: `hushavia://c/${name}${start}` });
   });
-  app.get('/join/:code', (req, res) => {
+  app.get(['/join/:code', '/i/:code'], (req, res) => {
     const code = clean(req.params.code);
     landing(res, { emoji: '✉️', title: 'You’re invited', text: 'You have an invite to a private group or channel on Hushavia.', deep: `hushavia://join/${code}` });
   });

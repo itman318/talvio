@@ -5,7 +5,7 @@ const bus = require('../bus');
 const settings = require('./settings.service');
 const userService = require('./user.service');
 const v = require('../utils/validate');
-const { randomToken } = require('../utils/crypto');
+const { inviteCode } = require('../utils/crypto');
 const { badRequest, forbidden, notFound, conflict } = require('../utils/errors');
 const { isReservedName } = require('../utils/reserved_names');
 
@@ -410,7 +410,7 @@ async function createGroup(ownerId, body) {
     const r = await c.query(
       `INSERT INTO chats (type, title, description, created_by, invite_code, disappear_after_sec)
        VALUES ('group', $1, $2, $3, $4, (SELECT default_disappear_sec FROM users WHERE id = $3)) RETURNING id`,
-      [title, description, ownerId, randomToken(12)],
+      [title, description, ownerId, inviteCode()],
     );
     const id = r.rows[0].id;
     await c.query(`INSERT INTO chat_members (chat_id, user_id, role) VALUES ($1, $2, 'owner')`, [id, ownerId]);
@@ -981,7 +981,7 @@ async function clearHistory(userId, chatIdRaw, body = {}) {
 async function regenerateInvite(userId, chatIdRaw) {
   const chat = await requireMember(chatIdRaw, userId);
   requireRight(chat, 'invite_users');
-  const code = randomToken(12);
+  const code = inviteCode();
   await db.query('UPDATE chats SET invite_code = $2 WHERE id = $1', [chat.id, code]);
   return { invite_code: code };
 }
@@ -1140,7 +1140,7 @@ async function createInvite(userId, chatIdRaw, body = {}) {
     `INSERT INTO chat_invites (code, chat_id, created_by, name, expires_at, usage_limit)
      VALUES ($1, $2, $3, $4, CASE WHEN $5::int IS NULL THEN NULL ELSE now() + make_interval(hours => $5::int) END, $6)
      RETURNING code, name, expires_at, usage_limit, usage_count, revoked, created_at`,
-    [randomToken(12), chat.id, userId, name, hours, limit],
+    [inviteCode(), chat.id, userId, name, hours, limit],
   );
   return row;
 }
@@ -1254,7 +1254,7 @@ async function createChannel(ownerId, body) {
       const r = await c.query(
         `INSERT INTO chats (type, title, description, created_by, invite_code, username, is_public, signatures)
          VALUES ('channel', $1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [title, description, ownerId, randomToken(12), username, !!username, signatures],
+        [title, description, ownerId, inviteCode(), username, !!username, signatures],
       );
       const id = r.rows[0].id;
       await c.query(`INSERT INTO chat_members (chat_id, user_id, role) VALUES ($1, $2, 'owner')`, [id, ownerId]);

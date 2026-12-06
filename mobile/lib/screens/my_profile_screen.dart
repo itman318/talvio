@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../config.dart';
+import '../core/chat_links.dart';
 import '../models/models.dart';
 import '../state/auth_state.dart';
 import '../state/chat_store.dart';
@@ -89,7 +89,7 @@ class MyProfileScreen extends StatelessWidget {
     final me = context.watch<AuthState>().me;
     if (me == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     void go(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
-    final link = (me.username ?? '').isEmpty ? null : '${AppConfig.serverUrl}/c/${me.username}';
+    final link = (me.username ?? '').isEmpty ? null : publicChatLink(me.username!);
     final top = MediaQuery.viewPaddingOf(context).top; // the tab bar may have removed padding.top
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,

@@ -81,6 +81,8 @@ void _android() {
                 <data android:scheme="http"/>
                 <data android:scheme="https"/>
                 <data android:host="hushavia.com"/>
+                <data android:pathPrefix="/i/"/>
+                <data android:pathPrefix="/@"/>
                 <data android:pathPrefix="/join/"/>
                 <data android:pathPrefix="/c/"/>
             </intent-filter>''';

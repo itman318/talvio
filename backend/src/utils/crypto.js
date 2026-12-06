@@ -8,6 +8,14 @@ function randomToken(bytes = 32) {
   return crypto.randomBytes(bytes).toString('base64url');
 }
 
+// letters that can't be mistaken for each other (no i, l, o) — easy to read out or type
+const INVITE_LETTERS = 'abcdefghjkmnpqrstuvwxyz';
+/** Invite-link code like "kmx-pqrt-wzn": 10 random letters (~45 bits), easy to read and type. */
+function inviteCode() {
+  const pick = (n) => Array.from({ length: n }, () => INVITE_LETTERS[crypto.randomInt(INVITE_LETTERS.length)]).join('');
+  return `${pick(3)}-${pick(4)}-${pick(3)}`;
+}
+
 function sha256(value) {
   return crypto.createHash('sha256').update(String(value)).digest('hex');
 }
@@ -132,6 +140,7 @@ function verifyTotp(secretB32, code, timeMs = Date.now()) {
 }
 
 module.exports = {
+  inviteCode,
   base32Encode,
   totp,
   verifyTotp,
