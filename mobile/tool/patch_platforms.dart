@@ -68,6 +68,24 @@ void _android() {
       xml = xml.substring(0, i) + filter + xml.substring(i);
     }
   }
+  // Android resolves shared HTTPS invites directly to MainActivity after domain verification.
+  if (!xml.contains('android:pathPrefix="/join/"')) {
+    final activity = RegExp(r'<activity\b[^>]*android:name="\.MainActivity"[^>]*>').firstMatch(xml);
+    if (activity == null) throw StateError('Missing MainActivity for invite links');
+    const filter = '''
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="http"/>
+                <data android:scheme="https"/>
+                <data android:host="hushavia.com"/>
+                <data android:pathPrefix="/join/"/>
+                <data android:pathPrefix="/c/"/>
+            </intent-filter>''';
+    xml = xml.replaceRange(activity.end, activity.end, filter);
+  }
   // Prayer reminders (flutter_local_notifications) and the screen-share service (flutter_foreground_task)
   if (!xml.contains('ScheduledNotificationReceiver')) {
     const comps = '''
