@@ -375,7 +375,9 @@ class ChatStore extends ChangeNotifier {
   /// so opening them shows the newest messages at once.
   Future<void> _prefetchTop(int gen) async {
     await Future<void>.delayed(const Duration(milliseconds: 800)); // let the screen settle first
-    final top = chats.where((c) => !c.isLocked && !_messages.containsKey(c.id) && (c.unreadCount > 0 || c.isPinned)).take(5).toList();
+    // the chats you're most likely to open next: unread and pinned first, then the most recent
+    final open = chats.where((c) => !c.isLocked && !_messages.containsKey(c.id)).toList();
+    final top = [...open.where((c) => c.unreadCount > 0 || c.isPinned), ...open.where((c) => c.unreadCount == 0 && !c.isPinned)].take(10).toList();
     for (final c in top) {
       if (gen != _session || _messages.containsKey(c.id)) continue;
       try {
@@ -572,9 +574,26 @@ class ChatStore extends ChangeNotifier {
         _loadMessages(chatId, key.$1).whenComplete(() { _historyRequests.remove(key); }));
   }
 
+  /// A page of a chat's history: over the open live connection when there is one (one round trip,
+  /// no new handshake), else over HTTPS.
+  Future<dynamic> _fetchHistory(int chatId, Map<String, String> query) async {
+    var live = false;
+    try {
+      live = socket.isConnected;
+    } catch (_) {}
+    if (live) {
+      try {
+        return await socket.request('messages:list', {'chat_id': chatId, ...query}, timeout: const Duration(seconds: 4));
+      } on ApiException catch (e) {
+        if (e.status != 0) rethrow; // a real answer (not a member, …) — HTTPS would say the same
+      } catch (_) {}
+    }
+    return api.get('/chats/$chatId/messages', query: query);
+  }
+
   Future<void> _loadMessages(int chatId, int gen) async {
     final before = (_messages[chatId] ?? <Message>[]).where((m) => !m.isLocal).map((m) => m.id).toSet();
-    final fresh = api.get('/chats/$chatId/messages', query: {'limit': '50'});
+    final fresh = _fetchHistory(chatId, {'limit': '50'});
     fresh.ignore(); // offline: the error is handled at the await below, not reported as "unhandled"
     // saved copies count as "already known": the server's answer replaces them, so messages that were
     // cleared or deleted meanwhile don't come back (they used to stay when the server sent fewer)
@@ -622,7 +641,7 @@ class ChatStore extends ChangeNotifier {
     _loadingMore.add(key);
     try {
       final data = Map<String, dynamic>.from(
-          await api.get('/chats/$chatId/messages', query: {'before': '${oldest.id}', 'limit': '50'}) as Map);
+          await _fetchHistory(chatId, {'before': '${oldest.id}', 'limit': '50'}) as Map);
       if (_session != key.$1 || !identical(list, _messages[chatId])) return;
       final older = (data['messages'] as List).map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
       _cacheSenders(older);

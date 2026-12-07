@@ -1,4 +1,4 @@
-"""Hushi Mubarak — free greeting stickers (Jummah, Ramadan, Eid, everyday Islamic phrases).
+"""Hushi Greetings — free greeting stickers (Jummah, Ramadan, Eid, everyday Islamic phrases).
 
 Uses the same Hushi character as generate.py. Render:
   python3 mubarak.py /tmp/mubarak-svg

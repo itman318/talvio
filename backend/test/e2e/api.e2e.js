@@ -259,6 +259,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
       const list = Array.isArray(r) ? r : r.messages || [];
       assert(list.length >= 2, `expected ≥2 messages, got ${list.length}`);
     });
+    await step('history over the socket (messages:list) matches HTTPS', async () => {
+      const ack = await new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error('no ack')), 6000);
+        sb.s.emit('messages:list', { chat_id: pc.id, limit: 50 }, (r) => {
+          clearTimeout(t);
+          resolve(r);
+        });
+      });
+      assert(ack && ack.ok === true && Array.isArray(ack.messages), `bad ack: ${JSON.stringify(ack).slice(0, 200)}`);
+      const r = await api.get(`/api/chats/${pc.id}/messages`, B.access_token);
+      assert(JSON.stringify(ack.messages.map((m) => m.id)) === JSON.stringify(r.messages.map((m) => m.id)), 'socket and HTTPS lists differ');
+      const denied = await new Promise((resolve) => sb.s.emit('messages:list', { chat_id: 999999999 }, resolve));
+      assert(denied && denied.ok !== true, 'a chat you are not in must not be listed');
+    });
     await step('chat list shows chat + unread', async () => {
       const r = await api.get('/api/chats', B.access_token);
       const list = Array.isArray(r) ? r : r.chats || [];

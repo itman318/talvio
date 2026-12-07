@@ -43,7 +43,9 @@ class ApiClient {
   /// re-using such a dead connection is what made requests hang until the timeout.
   static http.Client _newClient() => IOClient(HttpClient()
     ..connectionTimeout = const Duration(seconds: 10)
-    ..idleTimeout = const Duration(seconds: 8));
+    // kept open between requests (the server keeps it 30 s): a new secure connection to a far-away
+    // server costs several round trips, which is what made opening a chat feel slow
+    ..idleTimeout = const Duration(seconds: 25));
 
   /// After a timeout: throw away pooled connections so the next request opens a fresh one.
   /// "US" from the phone's region setting (en_US), used for local prices.

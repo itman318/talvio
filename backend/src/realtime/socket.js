@@ -20,6 +20,7 @@ const { AppError } = require('../utils/errors');
 /*
  Client → server events (all accept an optional ack callback → {ok, ...} | {ok:false, error, message}):
    message:send      { chat_id, type, text, media_id, reply_to_id, client_id }  → { ok, message }
+   messages:list     { chat_id, limit?, before?, after? }  → { ok, messages, has_more }  (same as GET /chats/:id/messages)
    message:read      { chat_id, message_id }
    message:delivered { chat_id, message_id }
    typing            { chat_id }
@@ -474,6 +475,15 @@ function init(httpServer) {
         sendTimes.push(Number(process.hrtime.bigint() - t0) / 1e6);
         if (sendTimes.length > 2000) sendTimes.splice(0, 1000);
         return r && (r.scheduled || r.queued) ? r : { message: r };
+      }),
+    );
+    // the history of a chat over the already-open connection: no new HTTPS handshake (≈ ½ s from far away)
+    socket.on(
+      'messages:list',
+      handler((p) => {
+        const q = {};
+        for (const k of ['limit', 'before', 'after', 'around', 'thread_id', 'topic_id']) if (p[k] !== undefined && p[k] !== null) q[k] = String(p[k]);
+        return messageService.listMessages(uid, p.chat_id, q);
       }),
     );
     socket.on(
