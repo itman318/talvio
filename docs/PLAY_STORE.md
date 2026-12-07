@@ -30,7 +30,7 @@ Hushavia is a fast, beautiful messenger made for everyday life.
 • Stories, chat folders, scheduled messages and disappearing messages
 • Stickers, GIFs and link previews
 • Live location and contact sharing
-• Prayer times, Qibla direction and Sehri/Iftar timer
+• Prayer times, Qibla direction and fasting timer
 • Data-saver mode for slow or expensive internet
 • Use Hushavia on your computer — scan a QR code at /web
 • Hushavia Plus — bigger uploads, more folders and no sponsored messages

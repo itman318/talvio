@@ -292,13 +292,13 @@ void main() {
         MessageBubble(message: m, chat: chat, isMine: m.senderId == 1, showSender: sender, firstInGroup: first, lastInGroup: last, showAvatar: last && chat.isGroup && m.senderId != 1);
     List<Widget> privRows() => [
           DateChip(date: day),
-          b(priv, t(1, 2, 'Assalam o alaikum! Kya haal hai?')),
-          b(priv, t(2, 1, 'Walaikum salam 🙂', min: 1), last: false),
-          b(priv, t(3, 1, 'Sab theek. Kal ki meeting ka time confirm ho gaya hai, 11 baje office me milte hain — file bhi sath le aana.', min: 1, edited: true), first: false),
+          b(priv, t(1, 2, 'Hello! How are you?')),
+          b(priv, t(2, 1, 'Hey there 🙂', min: 1), last: false),
+          b(priv, t(3, 1, 'Doing well! Tomorrow’s meeting is confirmed. See you at the office at 11. Please bring the file.', min: 1, edited: true), first: false),
           b(priv, t(4, 2, 'ok', min: 2), last: false),
           b(priv, t(5, 2, 'Check this: https://hushavia.com/plan and **bold**, _italic_, `code`', min: 2), first: false),
           b(priv, t(6, 1, 'Done ✅', min: 3, reply: {'id': 5, 'sender_id': 2, 'sender_name': 'Emma Wilson', 'type': 'text', 'text': 'Check this: https://hushavia.com/plan'})),
-          b(priv, t(7, 2, 'یہ پیغام اردو میں ہے، وقت الگ سطر پر رہے گا', min: 4)),
+          b(priv, t(7, 2, 'I’ll bring the notes as well. See you tomorrow!', min: 4)),
           b(priv, t(8, 1, 'Great news!', min: 5, reactions: [{'emoji': '❤️', 'count': 1}, {'emoji': '👍', 'count': 1}])),
           b(priv, t(9, 2, 'Forwarded text with a longer line to see wrapping in the bubble', min: 6, fwd: 'Global Sports')),
           b(priv, t(10, 1, '🎉', min: 7)),
@@ -317,15 +317,15 @@ void main() {
     final sara = AppUser.fromJson({'id': 4, 'first_name': 'Sophia', 'last_name': ''});
     List<Widget> groupRows() => [
           DateChip(date: day),
-          b(group, t(1, 3, 'Aaj shaam ko sab aa rahe hain?', sender: ali), sender: true, last: false),
+          b(group, t(1, 3, 'Is everyone coming over tonight?', sender: ali), sender: true, last: false),
           b(group, t(2, 3, 'Dinner at 8', min: 1, sender: ali), first: false),
-          b(group, t(3, 1, 'Haan, main 7:30 tak pohanch jaunga', min: 2)),
+          b(group, t(3, 1, 'Yes, I’ll be there by 7:30.', min: 2)),
           b(group, t(4, 4, '👍', min: 3, sender: sara), sender: true),
           b(group, t(5, 4, 'I will bring dessert', min: 3, sender: sara, reply: {'id': 2, 'sender_id': 3, 'sender_name': 'Daniel Brooks', 'type': 'text', 'text': 'Dinner at 8'})),
           AlbumBubble(chat: group, isMine: false, senderName: 'Daniel Brooks', sender: ali, showAvatar: true, items: [for (var i = 0; i < 4; i++) t(40 + i, 3, '', min: 5, album: 'a3', type: 'image', sender: ali)]),
           b(group, Message.fromJson({'id': 60, 'chat_id': 5, 'sender_id': 1, 'type': 'poll', 'created_at': day.add(const Duration(minutes: 4)).toIso8601String(),
-            'poll': {'id': 1, 'question': 'Kis din milna hai?', 'total_voters': 5, 'anonymous': false, 'my_votes': [0], 'options': [{'text': 'Saturday', 'votes': 3}, {'text': 'Sunday', 'votes': 2}]}})),
-          AlbumBubble(chat: group, isMine: true, items: [for (var i = 0; i < 2; i++) t(50 + i, 1, i == 0 ? 'Yeh dekho' : '', min: 6, album: 'a4', type: 'image')]),
+            'poll': {'id': 1, 'question': 'Which day should we meet?', 'total_voters': 5, 'anonymous': false, 'my_votes': [0], 'options': [{'text': 'Saturday', 'votes': 3}, {'text': 'Sunday', 'votes': 2}]}})),
+          AlbumBubble(chat: group, isMine: true, items: [for (var i = 0; i < 2; i++) t(50 + i, 1, i == 0 ? 'Take a look!' : '', min: 6, album: 'a4', type: 'image')]),
         ];
     await show(Builder(builder: (c) => bubbles(group, groupRows())), 'chat-group');
     await show(Builder(builder: (c) => bubbles(group, groupRows())), 'chat-group-dark', dark: true);
