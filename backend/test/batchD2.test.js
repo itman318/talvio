@@ -761,7 +761,7 @@ test('self-service ads: budget held, review, paid views, owner share, daily cap,
   const ad = await ads.create(A1.id, { advertiser: 'Shop', text: 'Best phones in town', url: '@tech_daily_pk', categories: ['tech'], cpm_coins: 50000, budget_coins: 200 });
   assert.equal(ad.balance, 800, 'the budget is held at once');
   assert.equal(ad.ad.review, 'pending');
-  assert.match(ad.ad.url, /\/c\/tech_daily_pk$/);
+  assert.match(ad.ad.url, /\/@tech_daily_pk$/);
   assert.equal((await ads.sponsoredFor(V1.id, chId)).ad, null, 'not before review');
 
   await ads.adminReview(ad.ad.id, { decision: 'approve' });

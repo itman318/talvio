@@ -398,7 +398,7 @@ test('Button Maker: copy and @name buttons, change buttons on a published post, 
   const st = (await db.one('SELECT data FROM buttonbot_state WHERE user_id = $1', [U.id])).data;
   assert.equal(st.step, 'ready');
   assert.equal(st.markup.inline_keyboard[0][0].copy_text.text, 'GOLD50');
-  assert.match(st.markup.inline_keyboard[0][1].url, /\/c\/signals_pk$/);
+  assert.match(st.markup.inline_keyboard[0][1].url, /\/@signals_pk$/);
 
   // publish, then change its buttons from /myposts
   await sysbots.onCallback(ids.buttons, U.id, c.id, `bb:to:${ch.id}`);
