@@ -385,7 +385,6 @@ void main() {
       (const AppearanceScreen(), 'appearance'),
       (const PrayerScreen(), 'prayer'),
       (const TasbeehScreen(), 'tasbeeh'),
-      (const StorageScreen(), 'storage'),
       (const AppLockSettingsScreen(), 'app-lock'),
       (const SecurityCheckupScreen(), 'security-checkup'),
       (const GroupInfoScreen(chatId: 21), 'group-info'),
