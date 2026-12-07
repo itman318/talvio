@@ -20,6 +20,14 @@ import 'package:chatapp/core/proxy.dart';
 import 'package:chatapp/screens/coins_screen.dart';
 import 'package:chatapp/core/prefs.dart';
 import 'package:chatapp/screens/group_info_screen.dart';
+import 'package:chatapp/screens/auth_screens.dart';
+import 'package:chatapp/screens/global_search_screen.dart';
+import 'package:chatapp/screens/more_screens.dart';
+import 'package:chatapp/screens/new_chat_screen.dart';
+import 'package:chatapp/screens/notifications_screen.dart';
+import 'package:chatapp/screens/prayer_screen.dart';
+import 'package:chatapp/screens/tasbeeh_screen.dart';
+import 'package:chatapp/screens/wallet_screen.dart';
 import 'package:chatapp/screens/home_screen.dart' show ChatTile;
 import 'package:chatapp/screens/my_profile_screen.dart';
 import 'package:chatapp/screens/settings_screens.dart';
@@ -37,6 +45,11 @@ const _channel = {
   'member_count': 12480, 'my_role': 'owner', 'username': 'globalsports', 'is_public': true, 'is_verified': true,
   'monetized': true, 'signatures': false, 'comments_enabled': true, 'join_approval': false, 'pending_requests': 2,
   'queue_count': 3, 'invite_code': 'kmx-pqrt-wzn', 'created_at': '2026-10-01T10:00:00Z',
+};
+
+const _group = {
+  'id': 21, 'type': 'group', 'title': 'Weekend Hikers', 'description': 'Trails, meet-up times and photos from our walks.',
+  'member_count': 48, 'my_role': 'member', 'created_at': '2026-10-01T10:00:00Z',
 };
 
 const _plans = [
@@ -79,7 +92,7 @@ final _answers = <String, Object?>{
     'payments_note': null,
   },
   '/coins/gifts': [
-    {'id': 'rose', 'name': 'Rose', 'emoji': '🌹', 'coins': 10}, {'id': 'chai', 'name': 'Cup of chai', 'emoji': '☕', 'coins': 25}, {'id': 'cake', 'name': 'Cake', 'emoji': '🎂', 'coins': 50},
+    {'id': 'rose', 'name': 'Rose', 'emoji': '🌹', 'coins': 10}, {'id': 'chai', 'name': 'Cup of coffee', 'emoji': '☕', 'coins': 25}, {'id': 'cake', 'name': 'Cake', 'emoji': '🎂', 'coins': 50},
     {'id': 'heart', 'name': 'Big heart', 'emoji': '💖', 'coins': 100}, {'id': 'teddy', 'name': 'Teddy bear', 'emoji': '🧸', 'coins': 200}, {'id': 'trophy', 'name': 'Trophy', 'emoji': '🏆', 'coins': 500},
     {'id': 'diamond', 'name': 'Diamond', 'emoji': '💎', 'coins': 1000}, {'id': 'crown', 'name': 'Crown', 'emoji': '👑', 'coins': 2500}, {'id': 'rocket', 'name': 'Rocket', 'emoji': '🚀', 'coins': 5000},
   ],
@@ -91,6 +104,12 @@ final _answers = <String, Object?>{
     {'user': {'id': 3, 'first_name': 'Daniel', 'last_name': 'Brooks'}, 'role': 'admin', 'joined_at': '2026-10-03T10:00:00Z'},
   ],
   '/chats/20/stats': {'members': 12480, 'joined_7d': 318, 'left_7d': 41, 'posts_30d': 46, 'avg_views_30d': 5320, 'views_total': 980000, 'reactions_30d': 2210, 'shares_30d': 340, 'joins_30d': [], 'top_posts': []},
+  '/chats/21': _group,
+  '/chats/21/members': [
+    {'user': {'id': 2, 'first_name': 'Emma', 'last_name': 'Wilson'}, 'role': 'owner', 'joined_at': '2026-10-02T10:00:00Z'},
+    {'user': {'id': 1, 'first_name': 'Muhammad', 'last_name': 'Shareef'}, 'role': 'member', 'joined_at': '2026-10-03T10:00:00Z'},
+    {'user': {'id': 3, 'first_name': 'Daniel', 'last_name': 'Brooks'}, 'role': 'member', 'joined_at': '2026-10-03T10:00:00Z'},
+  ],
   '/coins/giveaways/7': {'id': 7, 'status': 'open', 'entries': 128, 'joined': false, 'ends_at': DateTime.now().add(const Duration(hours: 5, minutes: 12)).toIso8601String(), 'winner_list': []},
   '/coins/giveaways/8': {'id': 8, 'status': 'done', 'entries': 342, 'joined': true, 'ends_at': '2026-11-11T09:00:00Z', 'winner_list': [{'id': 1, 'name': 'James Miller', 'username': 'james'}, {'id': 2, 'name': 'Emma Wilson', 'username': null}]},
 };
@@ -292,9 +311,9 @@ void main() {
         MessageBubble(message: m, chat: chat, isMine: m.senderId == 1, showSender: sender, firstInGroup: first, lastInGroup: last, showAvatar: last && chat.isGroup && m.senderId != 1);
     List<Widget> privRows() => [
           DateChip(date: day),
-          b(priv, t(1, 2, 'Assalam o alaikum! Kya haal hai?')),
-          b(priv, t(2, 1, 'Walaikum salam 🙂', min: 1), last: false),
-          b(priv, t(3, 1, 'Sab theek. Kal ki meeting ka time confirm ho gaya hai, 11 baje office me milte hain — file bhi sath le aana.', min: 1, edited: true), first: false),
+          b(priv, t(1, 2, 'Hi! How are you?')),
+          b(priv, t(2, 1, 'All good, thanks 🙂', min: 1), last: false),
+          b(priv, t(3, 1, 'Tomorrow’s meeting is confirmed for 11 at the office — please bring the file too.', min: 1, edited: true), first: false),
           b(priv, t(4, 2, 'ok', min: 2), last: false),
           b(priv, t(5, 2, 'Check this: https://hushavia.com/plan and **bold**, _italic_, `code`', min: 2), first: false),
           b(priv, t(6, 1, 'Done ✅', min: 3, reply: {'id': 5, 'sender_id': 2, 'sender_name': 'Emma Wilson', 'type': 'text', 'text': 'Check this: https://hushavia.com/plan'})),
@@ -317,9 +336,9 @@ void main() {
     final sara = AppUser.fromJson({'id': 4, 'first_name': 'Sophia', 'last_name': ''});
     List<Widget> groupRows() => [
           DateChip(date: day),
-          b(group, t(1, 3, 'Aaj shaam ko sab aa rahe hain?', sender: ali), sender: true, last: false),
+          b(group, t(1, 3, 'Is everyone coming this evening?', sender: ali), sender: true, last: false),
           b(group, t(2, 3, 'Dinner at 8', min: 1, sender: ali), first: false),
-          b(group, t(3, 1, 'Haan, main 7:30 tak pohanch jaunga', min: 2)),
+          b(group, t(3, 1, 'Yes, I’ll be there by 7:30', min: 2)),
           b(group, t(4, 4, '👍', min: 3, sender: sara), sender: true),
           b(group, t(5, 4, 'I will bring dessert', min: 3, sender: sara, reply: {'id': 2, 'sender_id': 3, 'sender_name': 'Daniel Brooks', 'type': 'text', 'text': 'Dinner at 8'})),
           AlbumBubble(chat: group, isMine: false, senderName: 'Daniel Brooks', sender: ali, showAvatar: true, items: [for (var i = 0; i < 4; i++) t(40 + i, 3, '', min: 5, album: 'a3', type: 'image', sender: ali)]),
@@ -357,6 +376,34 @@ void main() {
     await manage('channel-manage-dark', dark: true);
     await manage('channel-manage-2', scroll: 700);
     await manage('channel-manage-3', scroll: 1500);
+
+    // ---- more screens (a real ChatStore over the pretend answers; empty lists show the empty states)
+    ChatStore live() => ChatStore(_Services())..chats = [Chat.fromJson(Map<String, dynamic>.from(_channel)), Chat.fromJson(Map<String, dynamic>.from(_group))];
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    for (final (w, name) in <(Widget, String)>[
+      (const PhoneScreen(), 'login'),
+      (const PrivacyScreen(), 'privacy'),
+      (const NotificationsScreen(), 'notifications'),
+      (const AppearanceScreen(), 'appearance'),
+      (const NewChatScreen(), 'new-chat'),
+      (const PrayerScreen(), 'prayer'),
+      (const TasbeehScreen(), 'tasbeeh'),
+      (const StorageScreen(), 'storage'),
+      (const AppLockSettingsScreen(), 'app-lock'),
+      (const SecurityCheckupScreen(), 'security-checkup'),
+      (const SessionsScreen(), 'devices'),
+      (const GlobalSearchScreen(), 'search'),
+      (const WalletScreen(), 'wallet'),
+      (const GroupInfoScreen(chatId: 21), 'group-info'),
+    ]) {
+      await show(w, name, me: true, store: live(), then: settle);
+      if (const {'login', 'wallet', 'group-info', 'privacy'}.contains(name)) await show(w, '$name-dark', me: true, dark: true, store: live(), then: settle);
+    }
 
     await show(launcher((c) => sendGiftFlow(c, 5, 'Emma')), 'gift-picker', then: open);
     await show(launcher((c) => giveawayFlow(c, 5)), 'giveaway-form', then: open);

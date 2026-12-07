@@ -27,7 +27,7 @@ const fmt = (n) => Number(n).toLocaleString('en-US');
 // ------------------------------------------------------------------ gifts
 const GIFTS = [
   { id: 'rose', name: 'Rose', emoji: '🌹', coins: 10 },
-  { id: 'chai', name: 'Cup of chai', emoji: '☕', coins: 25 },
+  { id: 'chai', name: 'Cup of coffee', emoji: '☕', coins: 25 },
   { id: 'cake', name: 'Cake', emoji: '🎂', coins: 50 },
   { id: 'heart', name: 'Big heart', emoji: '💖', coins: 100 },
   { id: 'teddy', name: 'Teddy bear', emoji: '🧸', coins: 200 },
