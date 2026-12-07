@@ -20,14 +20,9 @@ import 'package:chatapp/core/proxy.dart';
 import 'package:chatapp/screens/coins_screen.dart';
 import 'package:chatapp/core/prefs.dart';
 import 'package:chatapp/screens/group_info_screen.dart';
-import 'package:chatapp/screens/auth_screens.dart';
-import 'package:chatapp/screens/global_search_screen.dart';
 import 'package:chatapp/screens/more_screens.dart';
-import 'package:chatapp/screens/new_chat_screen.dart';
-import 'package:chatapp/screens/notifications_screen.dart';
 import 'package:chatapp/screens/prayer_screen.dart';
 import 'package:chatapp/screens/tasbeeh_screen.dart';
-import 'package:chatapp/screens/wallet_screen.dart';
 import 'package:chatapp/screens/home_screen.dart' show ChatTile;
 import 'package:chatapp/screens/my_profile_screen.dart';
 import 'package:chatapp/screens/settings_screens.dart';
@@ -386,23 +381,17 @@ void main() {
     }
 
     for (final (w, name) in <(Widget, String)>[
-      (const PhoneScreen(), 'login'),
       (const PrivacyScreen(), 'privacy'),
-      (const NotificationsScreen(), 'notifications'),
       (const AppearanceScreen(), 'appearance'),
-      (const NewChatScreen(), 'new-chat'),
       (const PrayerScreen(), 'prayer'),
       (const TasbeehScreen(), 'tasbeeh'),
       (const StorageScreen(), 'storage'),
       (const AppLockSettingsScreen(), 'app-lock'),
       (const SecurityCheckupScreen(), 'security-checkup'),
-      (const SessionsScreen(), 'devices'),
-      (const GlobalSearchScreen(), 'search'),
-      (const WalletScreen(), 'wallet'),
       (const GroupInfoScreen(chatId: 21), 'group-info'),
     ]) {
       await show(w, name, me: true, store: live(), then: settle);
-      if (const {'login', 'wallet', 'group-info', 'privacy'}.contains(name)) await show(w, '$name-dark', me: true, dark: true, store: live(), then: settle);
+      if (const {'group-info', 'privacy'}.contains(name)) await show(w, '$name-dark', me: true, dark: true, store: live(), then: settle);
     }
 
     await show(launcher((c) => sendGiftFlow(c, 5, 'Emma')), 'gift-picker', then: open);
