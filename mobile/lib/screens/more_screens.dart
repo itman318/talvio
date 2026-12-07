@@ -373,7 +373,7 @@ class AppearanceScreen extends StatelessWidget {
     // three little pictures of the app: pick one by tapping it
     Widget themeCard(ThemeMode m) {
       final on = prefs.themeMode == m;
-      final label = switch (m) { ThemeMode.system => 'Same as phone', ThemeMode.light => 'Light', ThemeMode.dark => 'Dark' };
+      final label = switch (m) { ThemeMode.system => 'Auto', ThemeMode.light => 'Light', ThemeMode.dark => 'Dark' };
       Widget half(bool dark) => Expanded(
             child: Container(
               color: dark ? const Color(0xFF17151F) : const Color(0xFFF4F4FA),
@@ -818,7 +818,7 @@ class _StorageScreenState extends State<StorageScreen> {
             icon: Icons.data_saver_on_rounded,
             color: Brand.green,
             title: 'Data saver',
-            subtitle: 'For slow or costly internet: media loads when you tap, smaller uploads, lighter video calls',
+            subtitle: 'Media loads only when you tap; lighter uploads and calls',
             value: context.watch<AppPrefs>().dataSaver,
             onChanged: (v) => context.read<AppPrefs>().setDataSaver(v),
           ),
