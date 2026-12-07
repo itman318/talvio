@@ -19,7 +19,7 @@ const TOP = ['btc', 'eth', 'bnb', 'sol', 'trx', 'ltc', 'doge', 'ton'];
 
 let cache = { at: 0, data: null };
 let fetcher = async (ids) => {
-  const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd,pkr&include_24hr_change=true`, {
+  const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd&include_24hr_change=true`, {
     headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000), redirect: 'error',
   });
   if (!r.ok) throw new Error(`prices answered ${r.status}`);
@@ -37,10 +37,10 @@ async function prices() {
   return data;
 }
 
-function money(n, cur) {
+function usd(n) {
   if (!Number.isFinite(n)) return '—';
   const digits = n >= 100 ? 0 : n >= 1 ? 2 : 6;
-  return `${cur === 'usd' ? '$' : 'Rs '}${n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: n >= 100 ? 0 : 2 })}`;
+  return `US$${n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: n >= 100 ? 0 : 2 })}`;
 }
 
 function line(sym, p) {
@@ -48,7 +48,7 @@ function line(sym, p) {
   const x = p[id] || {};
   const ch = Number(x.usd_24h_change);
   const arrow = !Number.isFinite(ch) ? '' : ch >= 0 ? ` 🟢 +${ch.toFixed(1)}%` : ` 🔴 ${ch.toFixed(1)}%`;
-  return `**${name}** (${sym.toUpperCase()}): ${money(Number(x.usd), 'usd')} · ${money(Number(x.pkr), 'pkr')}${arrow}`;
+  return `**${name}** (${sym.toUpperCase()}): ${usd(x.usd)}${arrow}`;
 }
 
 const play = () => require('../config').playBotProfile;
