@@ -192,6 +192,11 @@ class ChatStore extends ChangeNotifier {
     _sentHere.clear();
     _prefetched = false;
     _cacheOnly.clear();
+    for (final t in _diskTimers.values) {
+      t.cancel();
+    }
+    _diskTimers.clear();
+    _raw.clear();
     _chatRev.clear();
     _lastCatchUp = DateTime.fromMillisecondsSinceEpoch(0);
     _pending.clear();
@@ -228,6 +233,7 @@ class ChatStore extends ChangeNotifier {
   void setForeground(bool fg) {
     final resumed = fg && !appInForeground;
     appInForeground = fg;
+    if (!fg) _saveAllNow();
     if (resumed && myId != null) {
       socket.ensureConnected();
       if (socket.isConnected) unawaited(_resync());
@@ -296,6 +302,67 @@ class ChatStore extends ChangeNotifier {
     }
   }
 
+  // ---- the phone's copy of each chat, kept up to date as messages come and go (not only when the
+  // chat was last opened), so a chat reopened later — even after the app was closed — shows
+  // everything at once, without waiting for the connection
+  final Map<int, Map<int, Map>> _raw = {}; // chat → message id → the server's JSON for it
+  final Map<int, Timer> _diskTimers = {};
+
+  /// [replace]: a fresh page from the server. Live additions only go to chats whose copy is known
+  /// (loaded from the server or the phone) — a lone new message must not overwrite a saved copy of 50.
+  void _keepRaw(int chatId, Iterable<dynamic> list, {bool replace = false}) {
+    if (!replace && !_raw.containsKey(chatId)) return;
+    final into = replace ? (_raw[chatId] = {}) : _raw[chatId]!;
+    for (final j in list) {
+      if (j is! Map) continue;
+      final id = j['id'];
+      if (id is int && id > 0) into[id] = j;
+    }
+    _saveSoon(chatId);
+  }
+
+  void _dropRaw(int chatId, Iterable<int> ids) {
+    final r = _raw[chatId];
+    if (r == null) return;
+    for (final id in ids) {
+      r.remove(id);
+    }
+    _saveSoon(chatId);
+  }
+
+  void _saveSoon(int chatId) {
+    _diskTimers.remove(chatId)?.cancel();
+    _diskTimers[chatId] = Timer(const Duration(seconds: 2), () => _saveNow(chatId));
+  }
+
+  Future<void> _saveNow(int chatId) async {
+    _diskTimers.remove(chatId)?.cancel();
+    final me = myId;
+    final r = _raw[chatId];
+    if (me == null || r == null) return;
+    // disappearing and view-once messages are never written to the phone; the newest 50 are enough
+    final ids = r.keys.toList()..sort((a, b) => b.compareTo(a));
+    final keep = <Map>[];
+    for (final id in ids) {
+      final j = r[id]!;
+      if (j['expires_at'] != null || j['view_once'] == true) continue;
+      keep.add(j);
+      if (keep.length >= 50) break;
+    }
+    // trim what's kept in memory too
+    if (r.length > 120) r.removeWhere((id, _) => id < ids[119]);
+    try {
+      await (await _msgCacheFile(me, chatId))?.writeAsString(jsonEncode(keep));
+    } catch (_) {}
+  }
+
+  /// Leaving the app: write every pending copy now (the app may be closed by the phone any moment).
+  void _saveAllNow() {
+    for (final id in _diskTimers.keys.toList()) {
+      unawaited(_saveNow(id));
+    }
+  }
+
   /// Shows the messages saved on the phone while the server answers; returns their ids.
   Future<Set<int>> _showCachedMessages(int chatId) {
     final key = (_session, chatId);
@@ -316,6 +383,10 @@ class ChatStore extends ChangeNotifier {
       if (gen != _session || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return const {}; // the server answered first
       final list = data.map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
       _cacheSenders(list);
+      final into = _raw[chatId] ??= {};
+      for (final j in data) {
+        if (j is Map && j['id'] is int) into.putIfAbsent(j['id'] as int, () => j);
+      }
       _cacheOnly.add(chatId);
       _messages[chatId] = [...?_messages[chatId], ...list];
       notifyListeners();
@@ -600,16 +671,7 @@ class ChatStore extends ChangeNotifier {
     before.addAll(await _showCachedMessages(chatId)); // while the server answers
     final data = Map<String, dynamic>.from(await fresh as Map);
     if (gen != _session) return;
-    final me = myId;
-    if (me != null) {
-      unawaited(() async {
-        try {
-          // disappearing and view-once messages are never written to the phone
-          final keep = (data['messages'] as List).where((j) => j is Map && j['expires_at'] == null && j['view_once'] != true).toList();
-          await (await _msgCacheFile(me, chatId))?.writeAsString(jsonEncode(keep));
-        } catch (_) {}
-      }());
-    }
+    _keepRaw(chatId, data['messages'] as List, replace: true);
     final list = (data['messages'] as List).map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
     _cacheSenders(list);
     // still-sending messages stay on top — unless the server already has them (no doubles)
@@ -673,11 +735,13 @@ class ChatStore extends ChangeNotifier {
     // Recover the visible conversation without waiting for the chat list.
     unawaited(_refreshChatList().catchError((_) {}));
     final active = activeChatId;
-    // chats with a message still sending (or failed) keep it: they are refreshed, not dropped
-    final unsent = [for (final e in _messages.entries) if (e.key != active && e.value.any((m) => m.isLocal)) e.key];
-    _messages.removeWhere((k, _) => k != active && !unsent.contains(k));
-    for (final k in unsent) {
-      unawaited(loadMessages(k).catchError((_) {}));
+    // Other chats keep the messages already loaded (they used to be dropped, so a chat opened after
+    // reconnecting looked empty until the server answered); they're refreshed when opened.
+    // Chats with a message still sending (or failed) are refreshed now.
+    for (final e in _messages.entries) {
+      if (e.key == active) continue;
+      _cacheOnly.add(e.key);
+      if (e.value.any((m) => m.isLocal)) unawaited(loadMessages(e.key).catchError((_) {}));
     }
     if (active == null) return;
     if (!_messages.containsKey(active) || _cacheOnly.contains(active)) {
@@ -702,6 +766,7 @@ class ChatStore extends ChangeNotifier {
           for (final j in (data['messages'] as List).reversed) {
             _insertIncoming(Message.fromJson(Map<String, dynamic>.from(j as Map)));
           }
+          _keepRaw(active, data['messages'] as List);
           notifyListeners();
         }
       }
@@ -1191,6 +1256,7 @@ class ChatStore extends ChangeNotifier {
     if (r['queued'] != null) return _queued(local);
     final real = Message.fromJson(Map<String, dynamic>.from(r['message'] as Map));
     _confirm(local, real);
+    if (real.threadId == null) _keepRaw(real.chatId, [r['message']]);
     return real;
   }
 
@@ -1455,6 +1521,8 @@ class ChatStore extends ChangeNotifier {
   void _clearedLocally(int chatId, {int? by}) {
     _clearedBy[chatId] = by ?? myId;
     _messages[chatId] = [];
+    _diskTimers.remove(chatId)?.cancel();
+    _raw.remove(chatId);
     final me = myId;
     if (me != null) {
       unawaited(() async {
@@ -2129,9 +2197,12 @@ class ChatStore extends ChangeNotifier {
       case 'message:new':
         final m = Message.fromJson(Map<String, dynamic>.from(d['message'] as Map));
         _onNewMessage(m);
+        if (m.threadId == null) _keepRaw(m.chatId, [d['message']]);
         break;
       case 'message:edited':
-        _replaceMessage(Message.fromJson(Map<String, dynamic>.from(d['message'] as Map)));
+        final em = Message.fromJson(Map<String, dynamic>.from(d['message'] as Map));
+        _replaceMessage(em);
+        if (_raw[em.chatId]?.containsKey(em.id) ?? false) _keepRaw(em.chatId, [d['message']]);
         break;
       case 'security:alert':
         onSecurityAlert?.call(Map<String, dynamic>.from(d));
@@ -2164,6 +2235,7 @@ class ChatStore extends ChangeNotifier {
         break;
       case 'message:deleted':
         _removeMessages(_int(d['chat_id']), (d['message_ids'] as List).map(_int).toList());
+        _dropRaw(_int(d['chat_id']), (d['message_ids'] as List).map(_int));
         break;
       case 'receipt:read':
         final chat = chatById(_int(d['chat_id']));
