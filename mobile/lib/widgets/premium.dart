@@ -198,7 +198,13 @@ class SettingsTile extends StatelessWidget {
                 ),
             ]),
           ),
-          if (trailing != null) Flexible(child: Padding(padding: const EdgeInsets.only(left: 8), child: Text(trailing!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant)))),
+          // the value on the right takes only the room it needs (at most ~40% of the row): the title used
+          // to get only half the row and wrapped ("Last seen &\nonline") next to a short value
+          if (trailing != null)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.38),
+              child: Padding(padding: const EdgeInsets.only(left: 10), child: Text(trailing!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant))),
+            ),
           if (trailingWidget != null) Padding(padding: const EdgeInsets.only(left: 8), child: trailingWidget!),
           if (onTap != null && !danger && trailingWidget == null) Icon(Icons.chevron_right_rounded, size: 21, color: scheme.onSurfaceVariant.withValues(alpha: 0.45)),
         ]),
@@ -354,7 +360,7 @@ class ProfileHero extends StatelessWidget {
                       gradient: glow ? const SweepGradient(colors: [Color(0xFFFFC94D), Color(0xFF8F72FF), Color(0xFF8E54E9), Color(0xFF3CC8FF), Color(0xFFFFC94D)]) : null,
                       borderRadius: BorderRadius.circular((avatarSize + 8) * 0.34),
                       boxShadow: [
-                        BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.45 : 0.16), blurRadius: 22, offset: const Offset(0, 10)),
+                        BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 18, offset: const Offset(0, 6)),
                         if (glow) BoxShadow(color: const Color(0xFF8F72FF).withValues(alpha: 0.55), blurRadius: 26, spreadRadius: 1),
                       ],
                     ),

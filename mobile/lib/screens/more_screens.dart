@@ -21,6 +21,7 @@ import '../state/chat_store.dart';
 import '../utils/format.dart';
 import '../widgets/mascot.dart';
 import '../widgets/avatar.dart';
+import '../widgets/premium.dart';
 import 'chat_screen.dart';
 import '../theme/brand.dart';
 
@@ -368,41 +369,108 @@ class AppearanceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prefs = context.watch<AppPrefs>();
+    final scheme = Theme.of(context).colorScheme;
+    // three little pictures of the app: pick one by tapping it
+    Widget themeCard(ThemeMode m) {
+      final on = prefs.themeMode == m;
+      final label = switch (m) { ThemeMode.system => 'Same as phone', ThemeMode.light => 'Light', ThemeMode.dark => 'Dark' };
+      Widget half(bool dark) => Expanded(
+            child: Container(
+              color: dark ? const Color(0xFF17151F) : const Color(0xFFF4F4FA),
+              padding: const EdgeInsets.fromLTRB(7, 9, 7, 7),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(height: 7, width: 26, decoration: BoxDecoration(color: dark ? const Color(0xFF2B2838) : Colors.white, borderRadius: BorderRadius.circular(4))),
+                const Spacer(),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(height: 9, width: 30, decoration: BoxDecoration(color: Brand.primary, borderRadius: BorderRadius.circular(5))),
+                ),
+                const SizedBox(height: 4),
+                Container(height: 9, width: 38, decoration: BoxDecoration(color: dark ? const Color(0xFF2B2838) : Colors.white, borderRadius: BorderRadius.circular(5))),
+              ]),
+            ),
+          );
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => prefs.setThemeMode(m),
+          child: Column(children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              height: 96,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: on ? Brand.primary : scheme.outlineVariant, width: on ? 2.5 : 1),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Row(children: switch (m) {
+                  ThemeMode.system => [half(false), half(true)],
+                  ThemeMode.light => [half(false)],
+                  ThemeMode.dark => [half(true)],
+                }),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 17, color: on ? Brand.primary : scheme.onSurfaceVariant),
+              const SizedBox(width: 5),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: on ? FontWeight.w700 : FontWeight.w500))),
+            ]),
+          ]),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Appearance')),
-      body: ListView(children: [
-        ListTile(
-          leading: const Icon(Icons.wallpaper_rounded),
-          title: const Text('Chat theme & wallpaper'),
-          subtitle: const Text('Colours, patterns or your own photo'),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatThemeScreen())),
-        ),
-        const Divider(),
-        const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Theme', style: TextStyle(fontWeight: FontWeight.w600))),
-        for (final m in ThemeMode.values)
-          RadioListTile<ThemeMode>(
-            value: m,
-            groupValue: prefs.themeMode,
-            title: Text(switch (m) { ThemeMode.system => 'Same as phone', ThemeMode.light => 'Light', ThemeMode.dark => 'Dark' }),
-            onChanged: (v) => prefs.setThemeMode(v!),
+      body: ListView(padding: const EdgeInsets.only(top: 4, bottom: 24), children: [
+        SettingsGroup(title: 'Theme', children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+            child: Row(children: [
+              themeCard(ThemeMode.system),
+              const SizedBox(width: 12),
+              themeCard(ThemeMode.light),
+              const SizedBox(width: 12),
+              themeCard(ThemeMode.dark),
+            ]),
           ),
-        const Divider(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text('Text size: ${(prefs.textScale * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.w600)),
-        ),
-        Slider(
-          value: prefs.textScale,
-          min: 0.85,
-          max: 1.4,
-          divisions: 11,
-          label: '${(prefs.textScale * 100).round()}%',
-          onChanged: prefs.setTextScale,
-        ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text('The quick brown fox jumps over the lazy dog.'),
-        ),
+        ]),
+        SettingsGroup(title: 'Chats', children: [
+          SettingsTile(
+            icon: Icons.wallpaper_rounded,
+            color: Brand.sky,
+            title: 'Chat theme & wallpaper',
+            subtitle: 'Colours, patterns or your own photo',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatThemeScreen())),
+          ),
+        ]),
+        SettingsGroup(title: 'Text size', children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Row(children: [
+              Text('A', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+              Expanded(
+                child: Slider(
+                  value: prefs.textScale,
+                  min: 0.85,
+                  max: 1.4,
+                  divisions: 11,
+                  label: '${(prefs.textScale * 100).round()}%',
+                  onChanged: prefs.setTextScale,
+                ),
+              ),
+              Text('A', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+            child: Row(children: [
+              Expanded(child: Text('This is how messages will look.', style: TextStyle(color: scheme.onSurfaceVariant))),
+              Text('${(prefs.textScale * 100).round()}%', style: TextStyle(fontWeight: FontWeight.w800, color: Brand.primary)),
+            ]),
+          ),
+        ]),
       ]),
     );
   }
@@ -451,10 +519,13 @@ class AppLockSettingsScreen extends StatelessWidget {
     final prefs = context.watch<AppPrefs>();
     return Scaffold(
       appBar: AppBar(title: const Text('App lock')),
-      body: ListView(children: [
-        SwitchListTile(
-          title: const Text('Lock the app with a PIN'),
-          subtitle: const Text('Asks for your PIN when you open the app'),
+      body: ListView(padding: const EdgeInsets.only(top: 4, bottom: 24), children: [
+        SettingsGroup(children: [
+        SettingsSwitchTile(
+          icon: Icons.lock_rounded,
+          color: Brand.primary,
+          title: 'Lock the app with a PIN',
+          subtitle: 'Asks for your PIN when you open the app',
           value: prefs.lockEnabled,
           onChanged: (on) async {
             if (on) {
@@ -465,9 +536,13 @@ class AppLockSettingsScreen extends StatelessWidget {
             }
           },
         ),
-        if (prefs.lockEnabled) ...[
-          SwitchListTile(
-            title: const Text('Unlock with fingerprint / face'),
+        ]),
+        if (prefs.lockEnabled)
+          SettingsGroup(children: [
+          SettingsSwitchTile(
+            icon: Icons.fingerprint_rounded,
+            color: Brand.green,
+            title: 'Unlock with fingerprint / face',
             value: prefs.biometric,
             onChanged: (on) async {
               if (on) {
@@ -481,9 +556,11 @@ class AppLockSettingsScreen extends StatelessWidget {
               prefs.setBiometric(on);
             },
           ),
-          ListTile(
-            title: const Text('Auto-lock'),
-            subtitle: Text(prefs.lockAfterMinutes == 0 ? 'Immediately' : 'After ${prefs.lockAfterMinutes} min away'),
+          SettingsTile(
+            icon: Icons.timer_rounded,
+            color: Brand.amber,
+            title: 'Auto-lock',
+            trailing: prefs.lockAfterMinutes == 0 ? 'Immediately' : (prefs.lockAfterMinutes == 60 ? 'After 1 hour' : 'After ${prefs.lockAfterMinutes} min'),
             onTap: () async {
               final v = await showDialog<int>(
                 context: context,
@@ -500,14 +577,21 @@ class AppLockSettingsScreen extends StatelessWidget {
               if (v != null) prefs.setLockAfter(v);
             },
           ),
-          ListTile(
-            title: const Text('Change PIN'),
+          SettingsTile(
+            icon: Icons.pin_rounded,
+            color: Brand.violet,
+            title: 'Change PIN',
             onTap: () async {
               final pin = await _askPin(context, 'New PIN');
               if (pin != null) await prefs.enableLock(pin);
             },
           ),
-        ],
+        ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+          child: Text('Choose a PIN you’ll remember: if it’s forgotten, the only way back in is to reinstall the app and log in again.',
+              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ),
       ]),
     );
   }
@@ -728,55 +812,62 @@ class _StorageScreenState extends State<StorageScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Data & storage')),
-      body: ListView(children: [
-        SwitchListTile(
-          secondary: const Icon(Icons.data_saver_on_rounded),
-          title: const Text('Data saver'),
-          subtitle: const Text('For slow or costly internet: photos and videos load only when you tap, smaller photo uploads, no link-preview pictures, lower video-call quality.'),
-          value: context.watch<AppPrefs>().dataSaver,
-          onChanged: (v) => context.read<AppPrefs>().setDataSaver(v),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.sd_storage_outlined),
-          title: const Text('Media cache'),
-          subtitle: Text(_size == null ? 'Calculating…' : fileSize(_size!)),
-          trailing: TextButton(onPressed: (_size ?? 0) == 0 ? null : _clear, child: const Text('Clear')),
-        ),
-        const Divider(),
-        ListTile(leading: const Icon(Icons.folder_open), title: const Text('Review downloaded copies by chat'), subtitle: const Text('Choose a chat to review files on this phone'), onTap: _reviewChat),
-        for (final (net, title, icon) in const [
-          ('wifi', 'When on Wi-Fi', Icons.wifi_rounded),
-          ('mobile', 'When using mobile data', Icons.signal_cellular_alt_rounded),
-        ]) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(children: [
-              Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 8),
-              Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
-            ]),
+      body: ListView(padding: const EdgeInsets.only(top: 4, bottom: 24), children: [
+        SettingsGroup(children: [
+          SettingsSwitchTile(
+            icon: Icons.data_saver_on_rounded,
+            color: Brand.green,
+            title: 'Data saver',
+            subtitle: 'For slow or costly internet: media loads when you tap, smaller uploads, lighter video calls',
+            value: context.watch<AppPrefs>().dataSaver,
+            onChanged: (v) => context.read<AppPrefs>().setDataSaver(v),
           ),
-          for (final (kind, label) in const [('photos', 'Photos'), ('videos', 'Videos'), ('files', 'Files')])
-            CheckboxListTile(
-              dense: true,
-              value: (net == 'wifi' ? context.watch<AppPrefs>().autoWifi : context.watch<AppPrefs>().autoMobile).contains(kind),
-              title: Text(label),
-              onChanged: (v) => context.read<AppPrefs>().setAutoDownload(net, kind, v ?? false),
-            ),
-        ],
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text('Voice messages always download. Videos over 100 MB and files over 50 MB wait for a tap.', style: TextStyle(fontSize: 12)),
+        ]),
+        SettingsGroup(title: 'On this phone', children: [
+          SettingsTile(
+            icon: Icons.sd_storage_rounded,
+            color: Brand.sky,
+            title: 'Media cache',
+            subtitle: _size == null ? 'Calculating…' : fileSize(_size!),
+            trailingWidget: TextButton(onPressed: (_size ?? 0) == 0 ? null : _clear, child: const Text('Clear')),
+          ),
+          SettingsTile(
+            icon: Icons.folder_open_rounded,
+            color: Brand.amber,
+            title: 'Review files by chat',
+            subtitle: 'See and delete what a chat saved on this phone',
+            onTap: _reviewChat,
+          ),
+        ]),
+        for (final (net, title, icon, color) in [
+          ('wifi', 'Download automatically on Wi-Fi', Icons.wifi_rounded, Brand.primary),
+          ('mobile', 'Download automatically on mobile data', Icons.signal_cellular_alt_rounded, Brand.violet),
+        ])
+          SettingsGroup(title: title, children: [
+            for (final (kind, label, kIcon) in const [('photos', 'Photos', Icons.photo_rounded), ('videos', 'Videos', Icons.videocam_rounded), ('files', 'Files', Icons.insert_drive_file_rounded)])
+              SettingsSwitchTile(
+                icon: kIcon,
+                color: color,
+                title: label,
+                value: (net == 'wifi' ? context.watch<AppPrefs>().autoWifi : context.watch<AppPrefs>().autoMobile).contains(kind),
+                onChanged: (v) => context.read<AppPrefs>().setAutoDownload(net, kind, v),
+              ),
+          ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+          child: Text('Voice messages always download. Videos over 100 MB and files over 50 MB wait for a tap.',
+              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.download_outlined),
-          title: const Text('Download my data'),
-          subtitle: const Text('Your profile, chats list and messages you sent, as a JSON file'),
-          trailing: _exporting ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
-          onTap: _exporting ? null : _export,
-        ),
+        SettingsGroup(title: 'Your data', children: [
+          SettingsTile(
+            icon: Icons.download_rounded,
+            color: Brand.green,
+            title: 'Download my data',
+            subtitle: 'Your profile, chat list and the messages you sent, as a file',
+            trailingWidget: _exporting ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+            onTap: _exporting ? null : _export,
+          ),
+        ]),
       ]),
     );
   }
