@@ -1,0 +1,16 @@
+name: Deploy wallet price display
+on:
+  push:
+    branches: [release/wallet-usd-quotes]
+permissions:
+  contents: read
+  actions: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "19fe2761f3f7764ccd048f34779a65b6a9a66f77"
+          gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main
