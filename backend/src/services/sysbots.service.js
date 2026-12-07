@@ -235,7 +235,7 @@ async function openTicket(userId) {
 
 function accountStatusButton() {
   const { publicUrl } = require('../config');
-  return { text: 'Check Account Status', url: `${publicUrl}/c/${BOTS.spam.username}?start=status` };
+  return { text: 'Check Account Status', url: `${publicUrl}/@${BOTS.spam.username}?start=status` };
 }
 
 function asksAboutAccountLimits(text) {

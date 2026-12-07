@@ -170,7 +170,7 @@ async function recordClick(userId, idRaw) {
 function readUrl(raw) {
   const url = String(raw || '').trim();
   const at = /^@([A-Za-z][A-Za-z0-9_]{3,31})$/.exec(url);
-  if (at) return `${require('../config').publicUrl}/c/${at[1]}`; // eslint-disable-line global-require
+  if (at) return `${require('../config').publicUrl}/@${at[1]}`; // eslint-disable-line global-require
   try {
     if (!/^https?:$/.test(new URL(url).protocol)) throw new Error('x');
   } catch (_) {

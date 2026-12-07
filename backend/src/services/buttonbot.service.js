@@ -114,7 +114,7 @@ function parseButtons(raw) {
       }
       let url = target;
       const at = /^@([A-Za-z][A-Za-z0-9_]{2,31})$/.exec(url);
-      if (at) url = `${config.publicUrl}/c/${at[1]}`;
+      if (at) url = `${config.publicUrl}/@${at[1]}`;
       else if (/^www\./i.test(url) || /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(url)) url = `https://${url}`;
       if (!/^(https?:\/\/[^\s/]+\.[^\s]+|https?:\/\/[^\s/]+:\d+\/\S*|tg:\/\/\S+|hushavia:\/\/\S+)$/i.test(url) && !at) {
         return { error: `“${target}” isn’t a link. Links start with https:// (or use @name, or copy:text)` };

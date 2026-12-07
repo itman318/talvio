@@ -117,7 +117,7 @@ async function edit(chatId, messageId, text, markup = null) {
 
 const kb = (rows) => ({ inline_keyboard: rows });
 const btn = (text, data) => ({ text, callback_data: data });
-const link = (username) => `${config.publicUrl}/c/${username}`;
+const link = (username) => `${config.publicUrl}/@${username}`;
 
 const HELP = [
   '🛠 **BotForge** — I build and manage your Hushavia bots.',

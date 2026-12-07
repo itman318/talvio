@@ -231,7 +231,7 @@ test('helper bots: support requests in a chat, team replies come back; account s
   const welcome = await last(s.id, ids.support);
   assert.match(welcome.text, /Hushavia Support/);
   const accountLink = welcome.reply_markup.inline_keyboard.flat().find((b) => b.text === 'Check Account Status');
-  assert.equal(new URL(accountLink.url).pathname, '/c/HushaviaSpamBot');
+  assert.equal(new URL(accountLink.url).pathname, '/@HushaviaSpamBot');
   assert.equal(new URL(accountLink.url).searchParams.get('start'), 'status');
   await messages.sendMessage(U.id, s.id, { text: 'Mera account limited hai' });
   let suggestion;
