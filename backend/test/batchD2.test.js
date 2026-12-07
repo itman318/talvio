@@ -728,8 +728,10 @@ test('@HushaviaWalletBot: money news in a chat, balance, history, prices', async
   assert.match(await last(), /You received 250 coins/);
   await ask('/balance', /250 coins/);
   await ask('/history', /250 · From Hushavia/);
-  await ask('/price btc', /Bitcoin\*\* \(BTC\): \$101,235 · Rs 28,300,000 🟢 \+2\.3%/);
-  await ask('/eth', /Ethereum\*\* \(ETH\): \$3,500.*🔴 -1\.2%/);
+  await ask('/price btc', /Bitcoin\*\* \(BTC\): US\$101,235 🟢 \+2\.3%/);
+  await ask('/eth', /Ethereum\*\* \(ETH\): US\$3,500.*🔴 -1\.2%/);
+  await ask('/prices', /Prices now/);
+  assert.doesNotMatch(await last(), /\b(?:Rs|PKR)\b/);
   await ask('/price shiba', /Which coin/);
   await ask('/deposit', /not open yet/);
   walletbot.setFetcher(async () => { throw new Error('down'); });

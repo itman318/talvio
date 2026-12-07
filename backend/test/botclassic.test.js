@@ -228,7 +228,22 @@ test('helper bots: support requests in a chat, team replies come back; account s
   const s = await chats.getOrCreatePrivate(U.id, ids.support);
   await messages.sendMessage(U.id, s.id, { text: '/start' });
   await flush(400);
-  assert.match((await last(s.id, ids.support)).text, /Hushavia Support/);
+  const welcome = await last(s.id, ids.support);
+  assert.match(welcome.text, /Hushavia Support/);
+  const accountLink = welcome.reply_markup.inline_keyboard.flat().find((b) => b.text === 'Check Account Status');
+  assert.equal(new URL(accountLink.url).pathname, '/c/HushaviaSpamBot');
+  assert.equal(new URL(accountLink.url).searchParams.get('start'), 'status');
+  await messages.sendMessage(U.id, s.id, { text: 'Mera account limited hai' });
+  let suggestion;
+  for (let i = 0; i < 40; i += 1) {
+    await flush(100);
+    suggestion = await last(s.id, ids.support);
+    if (suggestion.text.includes('messaging limits')) break;
+  }
+  assert.match(suggestion.text, /messaging limits/);
+  const actions = suggestion.reply_markup.inline_keyboard.flat();
+  assert.ok(actions.some((b) => b.url === accountLink.url));
+  assert.ok(actions.some((b) => b.callback_data === 'faq:send'));
   await messages.sendMessage(U.id, s.id, { text: 'My voice messages do not play' });
   let t = null;
   for (let i = 0; i < 40 && !t; i += 1) {

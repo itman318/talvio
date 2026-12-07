@@ -233,6 +233,17 @@ async function openTicket(userId) {
   );
 }
 
+function accountStatusButton() {
+  const { publicUrl } = require('../config');
+  return { text: 'Check Account Status', url: `${publicUrl}/c/${BOTS.spam.username}?start=status` };
+}
+
+function asksAboutAccountLimits(text) {
+  const subject = /\b(account|acct|messaging|sending|messages?)\b|اکاؤنٹ|اکاونٹ/i;
+  const limit = /\b(limit(?:ed|s|ation)?|restrict(?:ed|ions?)?|suspend(?:ed)?|ban(?:ned)?|pabandi)\b|پابندی|محدود/i;
+  return subject.test(text) && limit.test(text);
+}
+
 const SUPPORT_HELP = [
   '👋 Hi! This is Hushavia Support.',
   '',
@@ -291,7 +302,7 @@ async function supportMessage(userId, chatId, row) {
   const text = String(row.text || '').trim();
   const cmd = /^\/(\w+)/.exec(text);
   const c = cmd ? cmd[1].toLowerCase() : null;
-  if (c === 'start' || c === 'help') return say('support', chatId, SUPPORT_HELP, [[btn('📝 New request', 'new'), btn('📋 My requests', 'status')]]);
+  if (c === 'start' || c === 'help') return say('support', chatId, SUPPORT_HELP, [[btn('📝 New request', 'new'), btn('📋 My requests', 'status')], [accountStatusButton()]]);
   if (c === 'status') return supportStatus(userId, chatId);
   if (c === 'new') {
     await selectInput(userId, 'support');
@@ -321,10 +332,15 @@ async function supportMessage(userId, chatId, row) {
   const current = selection ? selection.ticket_id && { id: selection.ticket_id } : await openTicket(userId);
   // a brand-new question (not after "New request", not a reply): first offer matching FAQ answers
   if (!current && !selection && text) {
-    const found = await suggestAnswers(text);
-    if (found.length) {
+    const accountLimit = asksAboutAccountLimits(text);
+    const found = accountLimit ? [] : await suggestAnswers(text);
+    if (accountLimit || found.length) {
       pendingQuestion.set(Number(userId), { text, mediaId, at: Date.now() });
       if (pendingQuestion.size > 2000) for (const [k, q] of pendingQuestion) if (Date.now() - q.at > 3600000) pendingQuestion.delete(k);
+      if (accountLimit) {
+        return say('support', chatId, 'Open Account Status to check your messaging limits or ask for a review. You can also send this question to our support team.',
+          [[accountStatusButton()], [btn('💬 Send to the team', 'faq:send')]]);
+      }
       const body = found.map((f) => `**${f.q}**\n${f.a}`).join('\n\n');
       return say('support', chatId, `💡 This might answer it:\n\n${body}`,
         [[btn('✅ That answers it', 'faq:ok'), btn('💬 Send to the team', 'faq:send')]]);
