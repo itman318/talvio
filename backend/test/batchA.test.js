@@ -185,7 +185,14 @@ test('invite links with limits/expiry and join requests', async () => {
 
 test('ownership transfer by owner and by admin panel', async () => {
   await rejects(chats.transferOwnershipByOwner(B.id, group.id, C.id), 'not_owner');
-  await chats.transferOwnershipByOwner(A.id, group.id, B.id);
+  // guarded: two-step verification on, its password now, a device logged in for a day
+  await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: 'x' }), 'password_required');
+  await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [A.id, crypto.hashPassword('owner-secret-1')]);
+  await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: 'wrong' }), 'password_invalid');
+  const fresh = await db.one('SELECT id FROM sessions WHERE user_id = $1 ORDER BY id DESC LIMIT 1', [A.id]);
+  if (fresh) await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: 'owner-secret-1', sessionId: fresh.id }), 'session_too_new');
+  assert.equal((await chats.getMembers(A.id, group.id)).find((x) => x.role === 'owner').user.id, A.id);
+  await chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: 'owner-secret-1' });
   let m = await chats.getMembers(A.id, group.id);
   assert.equal(m.find((x) => x.role === 'owner').user.id, B.id);
   assert.equal(m.find((x) => x.user.id === A.id).role, 'admin');

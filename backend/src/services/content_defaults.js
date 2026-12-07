@@ -445,6 +445,9 @@ A: Turn on Two-step verification and a Passkey, lock the app with a PIN or finge
 Q: I got a "New login" alert I don't recognise. What do I do?
 A: Tap "🚫 Not me — log it out" under the alert in the @HushaviaCodes chat: that device is logged out at once. Then turn on Two-step verification (Settings → Privacy & security), check Settings → Devices, and never share a login code — Hushavia never asks for it.
 
+Q: How do I give my group or channel to someone else?
+A: Open it → Manage → Admins, tap the person → Transfer ownership. For safety you need two-step verification turned on, you type its password, and the device must have been logged in for at least 24 hours. You stay as an admin and can't undo it yourself.
+
 Q: How do I block or report someone?
 A: Open their profile and tap Block, or Report. You can also report any message from its menu. Blocked people cannot message or call you.
 

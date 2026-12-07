@@ -2137,8 +2137,8 @@ class ChatStore extends ChangeNotifier {
     if (members.containsKey(chatId)) await loadMembers(chatId);
   }
 
-  Future<void> transferOwnership(int chatId, int userId) async {
-    await api.put('/chats/$chatId/owner', {'user_id': userId});
+  Future<void> transferOwnership(int chatId, int userId, {required String password}) async {
+    await api.put('/chats/$chatId/owner', {'user_id': userId, 'password': password});
     await refreshChat(chatId);
     await loadMembers(chatId);
   }

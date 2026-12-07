@@ -26,6 +26,7 @@ import 'user_profile_screen.dart';
 import 'group_admin_screens.dart';
 import '../widgets/undo_bar.dart';
 import 'chat_screen.dart';
+import 'settings_screens.dart' show TwoStepScreen;
 import '../theme/brand.dart';
 import '../widgets/premium.dart';
 
@@ -292,11 +293,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         await _run(() => _store.restrictMember(chat.id, m.user.id, minutes), minutes == 0 ? '${m.user.name} can write again' : '${m.user.name} is muted');
         break;
       case 'owner':
-        if (await confirm(context, 'Make ${m.user.name} the owner?',
-            'They get full control of “${chat.title}”. You will stay as an admin and cannot undo this yourself.',
-            ok: 'Transfer', danger: true)) {
-          await _run(() => _store.transferOwnership(chat.id, m.user.id), '${m.user.name} is now the owner');
-        }
+        await _transferOwnership(chat, m);
         break;
       case 'remove':
         if (await confirm(context, 'Remove ${m.user.name}?', 'They will be removed from “${chat.title}”.', ok: 'Remove', danger: true)) {
@@ -413,6 +410,60 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         name: pick.user.name, channel: chat.isChannel, allowed: chat.isOwner ? null : {for (final k in adminRightLabels.keys) k: chat.can(k)});
     if (r == null) return;
     await _run(() => _store.setRole(chat.id, pick.user.id, 'admin', rights: r.$1, title: r.$2), '${pick.user.name} is now ${r.$2.isEmpty ? 'an admin' : r.$2}');
+  }
+
+  /// Giving the group/channel away: a clear warning, then the two-step password (the server also
+  /// requires this device to have been logged in for a day). Without two-step verification on, the
+  /// owner is sent to turn it on first.
+  Future<void> _transferOwnership(Chat chat, GroupMember m) async {
+    final what = chat.isChannel ? 'channel' : 'group';
+    final ok = await confirm(
+      context,
+      'Make ${m.user.name} the owner?',
+      'They get full control of “${chat.title}”: they can remove you, change everything and delete the $what. You stay as an admin, and you can’t undo this yourself.',
+      ok: 'Continue',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    final twoStepOn = await context.read<AppServices>().api.get('/me/password').then((r) => (r as Map)['enabled'] == true).catchError((_) => true);
+    if (!mounted) return;
+    if (!twoStepOn) {
+      final go = await confirm(context, 'Turn on two-step verification first',
+          'To keep your $what safe, ownership can only be given away with your two-step password. It takes a minute to set up.',
+          ok: 'Set it up');
+      if (go && mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const TwoStepScreen()));
+      return;
+    }
+    final pw = TextEditingController();
+    final password = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.key_rounded),
+        title: const Text('Enter your two-step password'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('To give “${chat.title}” to ${m.user.name}.', style: TextStyle(color: Brand.muted)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: pw,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Password'),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, pw.text),
+            child: const Text('Transfer'),
+          ),
+        ],
+      ),
+    );
+    pw.dispose();
+    if (password == null || password.isEmpty || !mounted) return;
+    await _run(() => _store.transferOwnership(chat.id, m.user.id, password: password), '${m.user.name} is now the owner');
   }
 
   // ------------------------------------------------------------------ channel dashboard

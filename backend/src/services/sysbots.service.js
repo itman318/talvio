@@ -169,6 +169,13 @@ async function sendLoginCode(userId, code, ip, device = null) {
 }
 
 /** "New login" in the Codes chat, with a one-tap "Not me — log it out". */
+/** A security message in the user's @HushaviaCodes chat (never a login code). */
+async function sendSecurityNotice(userId, text) {
+  const me = await ensureOne('login');
+  const chat = await require('./chat.service').getOrCreatePrivate(userId, me); // eslint-disable-line global-require
+  await lazy.messages().sendMessage(me, chat.id, { type: 'text', text }, { meta: { security_notice: true }, skipRateLimit: true });
+}
+
 async function sendNewLogin(userId, sessionId, device, ip) {
   const me = await ensureOne('login');
   const chat = await require('./chat.service').getOrCreatePrivate(userId, me); // eslint-disable-line global-require
@@ -516,4 +523,4 @@ async function onCallback(botId, userId, chatId, data, messageId = null) {
   return null;
 }
 
-module.exports = { ensure, ensureOne, say, which, onMessage, onCallback, sendLoginCode, sendNewLogin, suggestAnswers, BOTS, TAG };
+module.exports = { ensure, ensureOne, say, which, onMessage, onCallback, sendLoginCode, sendNewLogin, sendSecurityNotice, suggestAnswers, BOTS, TAG };

@@ -5,7 +5,8 @@ const bus = require('../bus');
 const settings = require('./settings.service');
 const userService = require('./user.service');
 const v = require('../utils/validate');
-const { inviteCode } = require('../utils/crypto');
+const { inviteCode, verifyPassword } = require('../utils/crypto');
+const rateLimit = require('../utils/rateLimit');
 const { badRequest, forbidden, notFound, conflict } = require('../utils/errors');
 const { isReservedName } = require('../utils/reserved_names');
 
@@ -1207,11 +1208,42 @@ async function transferOwnership(chatId, fromUserId, toUserIdRaw, { byAdmin = fa
   return { ok: true };
 }
 
-async function transferOwnershipByOwner(userId, chatIdRaw, toUserIdRaw) {
+const OWNER_TRANSFER_MIN_SESSION_HOURS = 24;
+
+/**
+ * Giving a group or channel away can't be undone, so it is guarded like a bank transfer:
+ *  1. the owner must have two-step verification on (and no reset of it pending),
+ *  2. must type that password now,
+ *  3. from a device logged in for at least 24 hours (a stolen login code alone isn't enough),
+ * and the owner gets a security notice in @HushaviaCodes afterwards.
+ */
+async function transferOwnershipByOwner(userId, chatIdRaw, toUserIdRaw, { password, sessionId } = {}) {
   const chat = await requireMember(chatIdRaw, userId);
   if (!isMulti(chat)) throw badRequest('not_a_group', 'Only groups and channels have owners');
   if (chat.my_role !== 'owner') throw forbidden('not_owner', 'Only the owner can transfer ownership');
-  return transferOwnership(chat.id, userId, toUserIdRaw);
+  const what = chat.type === 'channel' ? 'channel' : 'group';
+  const me = await db.one('SELECT password_hash, password_reset_after FROM users WHERE id = $1', [userId]);
+  if (!me || !me.password_hash) {
+    throw forbidden('password_required', `To keep your ${what} safe, turn on two-step verification first (Settings → Privacy & security → Two-step verification), then try again.`);
+  }
+  if (me.password_reset_after) {
+    throw forbidden('password_reset_pending', 'A reset of your two-step password is pending. Cancel it in Settings → Two-step verification, or wait until it finishes.');
+  }
+  if (sessionId) {
+    const s = await db.one('SELECT created_at FROM sessions WHERE id = $1', [sessionId]);
+    if (s && Date.now() - new Date(s.created_at).getTime() < OWNER_TRANSFER_MIN_SESSION_HOURS * 3600 * 1000) {
+      throw forbidden('session_too_new', `For safety, ownership can only be given away from a device that has been logged in for at least ${OWNER_TRANSFER_MIN_SESSION_HOURS} hours.`);
+    }
+  }
+  rateLimit.enforce(`owner:pwd:${userId}`, 5, 60 * 60 * 1000, 'Too many wrong passwords. Try again in an hour.');
+  if (!verifyPassword(String(password || ''), me.password_hash)) throw badRequest('password_invalid', 'Wrong two-step password');
+  const res = await transferOwnership(chat.id, userId, toUserIdRaw);
+  try {
+    const to = await db.one('SELECT first_name, last_name FROM users WHERE id = $1', [v.id(toUserIdRaw, 'user_id')]);
+    const name = to ? `${to.first_name || ''} ${to.last_name || ''}`.trim() : 'another member';
+    await require('./sysbots.service').sendSecurityNotice(userId, `🔑 **Ownership transferred**\n\nYou gave “${chat.title}” to ${name}. You are now an admin there.\n\nWasn’t you? Change your two-step password at once and log out other devices (Settings → Devices), then write to @HushaviaSupportBot.`); // eslint-disable-line global-require
+  } catch (_) { /* the transfer itself is done */ }
+  return res;
 }
 
 // ------------------------------------------------------------------ channels & public usernames

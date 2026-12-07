@@ -295,7 +295,7 @@ router.post('/chats/:id/join-requests/:userId/approve', h(async (req, res) => {
 router.post('/chats/:id/join-requests/:userId/decline', h(async (req, res) => {
   res.json(await chatService.resolveJoinRequest(req.userId, req.params.id, req.params.userId, false));
 }));
-router.put('/chats/:id/owner', h(async (req, res) => res.json(await chatService.transferOwnershipByOwner(req.userId, req.params.id, req.body.user_id))));
+router.put('/chats/:id/owner', h(async (req, res) => res.json(await chatService.transferOwnershipByOwner(req.userId, req.params.id, req.body.user_id, { password: req.body.password, sessionId: req.sessionId }))));
 router.get('/chats/:id/pins', h(async (req, res) => res.json(await messageService.listPins(req.userId, req.params.id))));
 router.post('/chats/:id/pins', h(async (req, res) => res.json(await messageService.pinMessage(req.userId, req.params.id, req.body.message_id))));
 router.delete('/chats/:id/pins/:messageId', h(async (req, res) => res.json(await messageService.unpinMessage(req.userId, req.params.id, req.params.messageId))));
