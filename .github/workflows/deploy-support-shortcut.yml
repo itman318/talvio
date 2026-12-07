@@ -1,0 +1,16 @@
+name: Deploy Support shortcut
+on:
+  push:
+    branches: [release/support-account-status]
+permissions:
+  contents: read
+  actions: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "43a97c40dee334fe1990c690c09132c97bb8ba4e"
+          gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main
