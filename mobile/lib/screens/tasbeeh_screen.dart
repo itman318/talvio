@@ -10,13 +10,13 @@ class TasbeehScreen extends StatefulWidget {
   State<TasbeehScreen> createState() => _TasbeehScreenState();
 }
 
-const _dhikr = <(String, String, int)>[
-  ('سُبْحَانَ ٱللَّٰهِ', 'SubhanAllah', 33),
-  ('ٱلْحَمْدُ لِلَّٰهِ', 'Alhamdulillah', 33),
-  ('ٱللَّٰهُ أَكْبَرُ', 'Allahu Akbar', 34),
-  ('لَا إِلَٰهَ إِلَّا ٱللَّٰهُ', 'La ilaha illallah', 100),
-  ('أَسْتَغْفِرُ ٱللَّٰهَ', 'Astaghfirullah', 100),
-  ('ٱللَّٰهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ', 'Durood', 100),
+const _dhikr = <(String, String, int, String)>[
+  ('سُبْحَانَ ٱللَّٰهِ', 'SubhanAllah', 33, 'Glory be to God'),
+  ('ٱلْحَمْدُ لِلَّٰهِ', 'Alhamdulillah', 33, 'Praise be to God'),
+  ('ٱللَّٰهُ أَكْبَرُ', 'Allahu Akbar', 34, 'God is greatest'),
+  ('لَا إِلَٰهَ إِلَّا ٱللَّٰهُ', 'La ilaha illallah', 100, 'There is no god but God'),
+  ('أَسْتَغْفِرُ ٱللَّٰهَ', 'Astaghfirullah', 100, 'I seek God’s forgiveness'),
+  ('ٱللَّٰهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ', 'Durood', 100, 'Blessings upon the Prophet'),
 ];
 
 class _TasbeehScreenState extends State<TasbeehScreen> {
@@ -102,13 +102,13 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: _dhikr.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => ChoiceChip(label: Text(_dhikr[i].$2), selected: i == _pick, onSelected: (_) => _choose(i)),
+              itemBuilder: (_, i) => ChoiceChip(label: Text(_dhikr[i].$4), selected: i == _pick, onSelected: (_) => _choose(i)),
             ),
           ),
           const SizedBox(height: 24),
           Text(d.$1, textDirection: TextDirection.rtl, style: TextStyle(fontSize: 32, color: green, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('${d.$2} · ${d.$3} times', style: TextStyle(color: Theme.of(context).hintColor)),
+          Text('${d.$4} · ${d.$3} times', style: TextStyle(color: Theme.of(context).hintColor)),
           Expanded(
             child: Center(
               child: GestureDetector(

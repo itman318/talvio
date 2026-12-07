@@ -115,7 +115,7 @@ List<_Item> _settingsItems(BuildContext context, AuthState auth, AppUser me, Str
                   icon: Icons.storefront_rounded,
                   title: 'Hushavia Business',
                   text: 'Greet new customers automatically, reply when you’re away or closed, set working hours and answer fast with saved quick replies.')),
-      _Item(extra, Icons.mosque_rounded, const Color(0xFF13A07E), 'Prayer times', subtitle: 'Qibla, Jummah, Suhoor & Iftar reminders', keywords: 'namaz salah qibla ramadan jummah', onTap: () => go(const PrayerScreen())),
+      _Item(extra, Icons.mosque_rounded, const Color(0xFF13A07E), 'Prayer times', subtitle: 'Prayer direction, Friday prayer and fasting reminders', keywords: 'namaz salah qibla ramadan jummah', onTap: () => go(const PrayerScreen())),
       _Item(extra, Icons.radio_button_checked_rounded, const Color(0xFF0B7A5A), 'Tasbeeh', subtitle: 'Count your dhikr', keywords: 'tasbih zikr dhikr counter', onTap: () => go(const TasbeehScreen())),
       if (auth.feature('bots')) _Item(extra, Icons.smart_toy_rounded, const Color(0xFF5B49D6), 'My bots', subtitle: 'Create bots and get their keys', keywords: 'bot api botforge', onTap: () => go(const MyBotsScreen())),
       _Item(help, Icons.support_agent_rounded, Brand.sky, 'Help & support', subtitle: support.isNotEmpty ? 'Or message @$support' : null, keywords: 'contact', onTap: () => go(const SupportListScreen())),

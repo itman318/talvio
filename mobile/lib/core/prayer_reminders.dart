@@ -64,8 +64,8 @@ class PrayerReminders {
           plan.add((t.maghrib, 'Iftar time', 'Iftar now — ${_hm(t.maghrib)}. Have a blessed Ramadan!'));
         }
         if (p.jummahReminder && day.weekday == DateTime.friday) {
-          plan.add((t.dhuhr.subtract(const Duration(hours: 1)), 'Jummah Mubarak 🕌',
-              'Jummah prayer at ${_hm(t.dhuhr)}. Don’t forget Surah Al-Kahf and durood.'));
+          plan.add((t.dhuhr.subtract(const Duration(hours: 1)), 'Friday prayer 🕌',
+              'Friday prayer at ${_hm(t.dhuhr)}. Remember to read Al-Kahf and send blessings upon the Prophet.'));
         }
         for (final (at, title, body) in plan) {
           if (!at.isAfter(now)) continue;
