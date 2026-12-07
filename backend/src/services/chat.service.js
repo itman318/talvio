@@ -399,7 +399,7 @@ async function filterAddable(adderId, ids) {
 }
 
 async function createGroup(ownerId, body) {
-  const title = v.str(body.title, { field: 'title', min: 1, max: 128, required: true });
+  const title = v.name(body.title, { field: 'title', min: 1, max: 128, required: true });
   const description = v.str(body.description, { field: 'description', max: 255 }) || '';
   const candidates = v.idList(body.member_ids || [], 'member_ids', 200).filter((id) => id !== ownerId);
   const { ok, skipped } = await filterAddable(ownerId, candidates);
@@ -454,7 +454,7 @@ async function updateGroup(userId, chatIdRaw, body) {
   const chat = await requireMember(chatIdRaw, userId);
   requireRight(chat, 'change_info');
   await updateExtras(userId, chat, body);
-  const title = v.str(body.title, { field: 'title', min: 1, max: 128 });
+  const title = v.name(body.title, { field: 'title', min: 1, max: 128 });
   const description = v.str(body.description, { field: 'description', max: 255 });
   const signatures = body.signatures === undefined ? null : v.bool(body.signatures, 'signatures');
   let slow = null;
@@ -1271,7 +1271,7 @@ async function usernameTaken(name, { exceptUserId = 0, exceptChatId = 0 } = {}) 
 
 async function createChannel(ownerId, body) {
   await settings.requireFeature('feature_channels', 'Channels');
-  const title = v.str(body.title, { field: 'title', min: 1, max: 128, required: true });
+  const title = v.name(body.title, { field: 'title', min: 1, max: 128, required: true });
   const description = v.str(body.description, { field: 'description', max: 255 }) || '';
   const signatures = body.signatures === true;
   let username = null;

@@ -8,6 +8,7 @@ test('initials come from the first and last word', () => {
   assert.strictEqual(letters.initials('Mr Ms'), 'MM');
   assert.strictEqual(letters.initials('ali'), 'A');
   assert.strictEqual(letters.initials('  '), '?');
+  assert.strictEqual(letters.initials('OutlookFX ✅'), 'O');
 });
 
 test('nothing that could break the picture gets in', () => {

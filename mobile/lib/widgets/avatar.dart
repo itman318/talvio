@@ -21,8 +21,9 @@ class Avatar extends StatelessWidget {
   final bool round;
 
   String get _initials {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty && !p.startsWith('@')).toList();
-    if (parts.isEmpty) return '?';
+    // only words that start with a letter or digit: "OutlookFX ✅" → "O", not "O✅"
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty && !p.startsWith('@') && RegExp(r'^[\p{L}\p{N}]', unicode: true).hasMatch(p)).toList();
+    if (parts.isEmpty) return name.trim().isEmpty ? '?' : name.trim().characters.first;
     final first = parts.first.characters.first;
     final second = parts.length > 1 ? parts[1].characters.first : '';
     return (first + second).toUpperCase();

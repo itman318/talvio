@@ -20,7 +20,7 @@ const MAX = 500;
 
 /** "Mr Ms" → "MM", "ali" → "A"; letters only from the first and last word. */
 function initials(name) {
-  const parts = String(name || '').trim().split(/\s+/).filter((p) => p && !p.startsWith('@'));
+  const parts = String(name || '').trim().split(/\s+/).filter((p) => p && !p.startsWith('@') && /^[\p{L}\p{N}]/u.test(p));
   if (!parts.length) return '?';
   const first = [...parts[0]][0] || '';
   const last = parts.length > 1 ? [...parts[parts.length - 1]][0] || '' : '';

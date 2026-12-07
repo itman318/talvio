@@ -387,7 +387,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
       assert(list.length === 3, `expected 3 members, got ${list.length}`);
     });
     await step('promote B to admin', () => api.put(`/api/chats/${g.id}/members/${B.me.id}/role`, { role: 'admin' }, A.access_token));
-    await step('rename group', () => api.patch(`/api/chats/${g.id}`, { title: 'Dev Team ✅' }, A.access_token));
+    await step('rename group', () => api.patch(`/api/chats/${g.id}`, { title: 'Dev Team 🚀' }, A.access_token));
+    await step('a name with a fake verified mark is refused', async () => {
+      const r = await fetch(`${BASE}/api/chats/${g.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${A.access_token}` }, body: JSON.stringify({ title: 'Dev Team ✅' }) });
+      const j = await r.json();
+      assert(r.status === 400 && j.error && j.error.code === 'fake_badge', `expected fake_badge, got ${r.status} ${JSON.stringify(j).slice(0, 120)}`);
+    });
     await step('mention + group message', () => api.post(`/api/chats/${g.id}/messages`, { text: '@ali_e2e please check the build' }, C.access_token));
     const poll = await step('poll', async () => {
       const r = await api.post(`/api/chats/${g.id}/messages`, { type: 'poll', poll: { question: 'Launch when?', options: ['Today', 'Tomorrow'] } }, A.access_token);

@@ -1479,7 +1479,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final box = anchorCtx?.findRenderObject();
     if (box is RenderBox && box.hasSize && box.attached) anchor = box.localToGlobal(Offset.zero) & box.size;
     final when = m.editedAt ?? m.createdAt;
-    final header = '${m.editedAt != null ? 'edited' : (chat.isChannel ? 'posted' : (mine ? 'sent' : 'received'))} ${chatListTime(when) == messageTime(when) ? 'today' : chatListTime(when)} at ${messageTime(when)}';
+    final verb = m.editedAt != null ? 'Edited' : (chat.isChannel ? 'Posted' : (mine ? 'Sent' : 'Received'));
+    final views = chat.isChannel && m.views > 0 ? ' · ${compactNumber(m.views)} view${m.views == 1 ? '' : 's'}' : '';
+    final header = '$verb ${chatListTime(when) == messageTime(when) ? 'today' : chatListTime(when)} at ${messageTime(when)}$views';
     if (!mounted) return;
     final a = await showMessageMenu(
       context,
@@ -1491,6 +1493,40 @@ class _ChatScreenState extends State<ChatScreen> {
       items: items,
     );
     if (!mounted || a == null) return;
+    if (a == 'react_more') {
+      // every reaction this chat allows, in a sheet
+      final allowed = ChatStore.reactionEmojis.where((e) => chat.allowedReactions == null || chat.allowedReactions!.contains(e)).toList();
+      final e = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Wrap(alignment: WrapAlignment.center, children: [
+              for (final r in allowed)
+                InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => Navigator.pop(ctx, r),
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: r == m.myReaction ? Brand.primary.withValues(alpha: 0.16) : null),
+                    child: Text(r, style: const TextStyle(fontSize: 28)),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      );
+      if (e == null || !mounted) return;
+      if (m.myReaction != e) showReactionBurst(context, e);
+      _store.react(m, e).catchError((err) {
+        if (mounted) showError(context, err);
+      });
+      return;
+    }
     if (a.startsWith('react:')) {
       final e = a.substring(6);
       if (m.myReaction != e) showReactionBurst(context, e);

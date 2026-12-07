@@ -56,6 +56,17 @@ function str(value, { field, max, min = 0, trim = true, required = false } = {})
   return v;
 }
 
+// check marks look like the verified badge, which only Hushavia gives — not allowed in names
+const FAKE_BADGE = /[\u2705\u2611\u2714\u2713\u{1F5F8}\u{1F197}]/u;
+/** A display name (person, group, channel) — like str(), but without look-alike verified marks. */
+function name(value, opts = {}) {
+  const out = str(value, opts);
+  if (out && FAKE_BADGE.test(out)) {
+    throw badRequest('fake_badge', 'Names can’t contain check marks such as ✅ — they look like the verified badge, which only Hushavia gives.');
+  }
+  return out;
+}
+
 function id(value, field = 'id') {
   const n = typeof value === 'number' ? value : parseInt(value, 10);
   if (!Number.isSafeInteger(n) || n <= 0 || (typeof value === 'string' && !/^\d+$/.test(value))) {
@@ -99,6 +110,7 @@ module.exports = {
   tryNormalizePhone,
   validateUsername,
   str,
+  name,
   id,
   optionalId,
   idList,

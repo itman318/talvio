@@ -26,7 +26,8 @@ const MEDIA_KINDS_FOR_TYPE = {
 const MAX_TEXT = 4096;
 const MAX_CAPTION = 1024;
 const BROADCAST_VIEWER = 0; // serialize as a stranger would see it (privacy-safe for fan-out)
-const REACTIONS = ['👍', '❤️', '🔥', '😂', '😮', '😢', '👏', '🙏', '🎉', '👎'];
+// the first eight show in the quick bar; the rest behind its “+”
+const REACTIONS = ['👍', '❤️', '🔥', '😂', '😮', '😢', '👏', '🙏', '🎉', '👎', '😍', '🥰', '🤩', '😁', '🤣', '🥳', '😎', '😇', '🤔', '🤯', '😱', '😡', '😴', '👀', '🙌', '💪', '🤝', '👌', '💯', '⚡', '🏆', '🚀', '🎯', '💜', '💔', '🍾'];
 
 const VISIBLE_SQL = `m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.user_id = $USER AND h.message_id = m.id)`;

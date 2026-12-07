@@ -63,6 +63,7 @@ class _MessageMenu extends StatelessWidget {
   static const _rowH = 44.0;
   static const _pillH = 50.0;
   static const _gap = 6.0;
+  static const _quickH = 76.0;
 
   @override
   Widget build(BuildContext context) {
@@ -74,9 +75,19 @@ class _MessageMenu extends StatelessWidget {
     final topLimit = mq.padding.top + 8;
     final bottomLimit = size.height - mq.padding.bottom - mq.viewInsets.bottom - 8;
 
+    // the most used actions sit as buttons in one row on top; the rest is a short list under them
+    const quickKeys = {'reply', 'copy', 'forward', 'pin', 'unpin'};
+    var quick = items.where((i) => quickKeys.contains(i.value)).take(4).toList();
+    if (quick.length < 2) quick = const [];
+    final rest = items.where((i) => !quick.contains(i)).toList();
+
+    // eight reactions in the bar (yours always among them), the rest behind “+”
+    var bar = reactions.take(8).toList();
+    if (myReaction != null && reactions.contains(myReaction) && !bar.contains(myReaction)) bar = [...bar.take(7), myReaction!];
+    final more = reactions.length > bar.length;
     final hasReact = reactions.isNotEmpty;
-    final pillW = (reactions.length * 44.0 + 12).clamp(0.0, size.width - 24);
-    final listH = items.length * _rowH + (header == null ? 0 : 30) + 10;
+    final pillW = ((bar.length + (more ? 1 : 0)) * 44.0 + 12).clamp(0.0, size.width - 24);
+    final listH = rest.length * _rowH + (quick.isEmpty ? 0 : _quickH) + (header == null ? 0 : 30) + 10;
     final blockH = (hasReact ? _pillH + _gap : 0) + listH;
 
     // Right next to the message: below it if there's room, else above it, else on the roomier side
@@ -129,7 +140,19 @@ class _MessageMenu extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           children: [
-            for (var i = 0; i < reactions.length; i++) _Reaction(emoji: reactions[i], selected: reactions[i] == myReaction, delay: i, animation: animation),
+            for (var i = 0; i < bar.length; i++) _Reaction(emoji: bar[i], selected: bar[i] == myReaction, delay: i, animation: animation),
+            if (more)
+              InkWell(
+                borderRadius: BorderRadius.circular(21),
+                onTap: () => Navigator.pop(context, 'react_more'),
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Brand.primary.withValues(alpha: dark ? 0.22 : 0.10)),
+                  child: Icon(Icons.add_rounded, size: 22, color: Brand.primary),
+                ),
+              ),
           ],
         ),
       ),
@@ -146,7 +169,36 @@ class _MessageMenu extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final it in items)
+            if (quick.isNotEmpty) ...[
+              SizedBox(
+                height: _quickH - 9,
+                child: Row(children: [
+                  for (final it in quick)
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => Navigator.pop(context, it.value),
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(color: fg.withValues(alpha: dark ? 0.08 : 0.05), borderRadius: BorderRadius.circular(13)),
+                            child: Icon(it.icon, size: 20, color: fg.withValues(alpha: 0.75)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(it.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1),
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: fg.withValues(alpha: 0.8))),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+              Divider(height: 9, thickness: 1, color: fg.withValues(alpha: 0.07)),
+            ],
+            for (final it in rest)
               InkWell(
                 onTap: () => Navigator.pop(context, it.value),
                 child: SizedBox(

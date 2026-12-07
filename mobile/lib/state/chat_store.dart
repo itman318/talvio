@@ -1727,7 +1727,8 @@ class ChatStore extends ChangeNotifier {
 
 
   // ------------------------------------------------------------------ reactions
-  static const reactionEmojis = ['👍', '❤️', '🔥', '😂', '😮', '😢', '👏', '🙏', '🎉', '👎'];
+  // the same list as the server; the first eight show in the menu's quick bar, the rest behind “+”
+  static const reactionEmojis = ['👍', '❤️', '🔥', '😂', '😮', '😢', '👏', '🙏', '🎉', '👎', '😍', '🥰', '🤩', '😁', '🤣', '🥳', '😎', '😇', '🤔', '🤯', '😱', '😡', '😴', '👀', '🙌', '💪', '🤝', '👌', '💯', '⚡', '🏆', '🚀', '🎯', '💜', '💔', '🍾'];
 
   Message? _findMessage(int chatId, int messageId) {
     final list = _messages[chatId];
