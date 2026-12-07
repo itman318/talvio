@@ -144,7 +144,7 @@ Authenticated routes need `Authorization: Bearer <access_token>`.
 | `PATCH /api/chats/:id` `{slow_mode_sec, join_approval}` | Slow mode (0/10/30/60/300/900/3600 s), approve new members |
 | `GET/POST /api/chats/:id/invites`, `DELETE …/invites/:code` | Extra invite links with expiry / usage limit |
 | `GET /api/chats/:id/join-requests`, `POST …/:userId/approve\|decline` | Join requests |
-| `PUT /api/chats/:id/owner` `{user_id}` | Transfer ownership |
+| `PUT /api/chats/:id/owner` `{user_id, password}` | Transfer ownership from a session at least 24 hours old using the current owner’s two-step password |
 | `GET /api/me/export` | Download my data (JSON) |
 | `POST /api/appeals` `{appeal_token, message}` | Banned user appeals (token comes with the `account_banned` error at login) |
 | `GET /api/pages/:slug` (`terms`, `privacy`, `faq`, `about`) — also as HTML at `/p/:slug` | Legal pages & FAQ |

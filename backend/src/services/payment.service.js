@@ -69,7 +69,7 @@ async function perks() {
     { key: 'uploads', title: `Upload files up to ${s.premium_upload_mb} MB`, text: `Instead of ${s.max_upload_mb} MB` },
     { key: 'folders', title: `${PREMIUM_FOLDERS} chat folders`, text: `Instead of ${FREE_FOLDERS}` },
     { key: 'no_ads', title: 'No sponsored messages', text: 'No ads in channels' },
-    { key: 'stickers', title: 'Premium sticker packs', text: 'Hushi (16 stickers: Salam, Eid Mubarak, Good morning…) and animated Tavi' },
+    { key: 'stickers', title: 'Premium sticker packs', text: 'Hushi (16 stickers for greetings, holidays and more) and animated Tavi' },
     { key: 'themes', title: '8 exclusive chat themes', text: 'Emerald Palace, Royal Velvet, Cyber Pulse, Sakura, Aurora Gold and more' },
     { key: 'animated_avatar', title: 'Animated profile photo', text: 'A GIF that moves on your profile' },
     { key: 'plus_status', title: 'Glowing Plus statuses', text: '16 rare emoji statuses (🦄 🐉 🪐 💠…) that glow next to your name' },

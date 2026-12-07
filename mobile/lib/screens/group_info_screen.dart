@@ -434,7 +434,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       if (go && mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const TwoStepScreen()));
       return;
     }
-    final pw = TextEditingController();
+    var enteredPassword = '';
     final password = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -444,7 +444,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           Text('To give “${chat.title}” to ${m.user.name}.', style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 12),
           TextField(
-            controller: pw,
+            onChanged: (value) => enteredPassword = value,
             obscureText: true,
             autofocus: true,
             decoration: const InputDecoration(labelText: 'Password'),
@@ -455,13 +455,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
-            onPressed: () => Navigator.pop(ctx, pw.text),
+            onPressed: () => Navigator.pop(ctx, enteredPassword),
             child: const Text('Transfer'),
           ),
         ],
       ),
     );
-    pw.dispose();
     if (password == null || password.isEmpty || !mounted) return;
     await _run(() => _store.transferOwnership(chat.id, m.user.id, password: password), '${m.user.name} is now the owner');
   }

@@ -1187,8 +1187,14 @@ async function resolveJoinRequest(userId, chatIdRaw, targetIdRaw, approve) {
 async function transferOwnership(chatId, fromUserId, toUserIdRaw, { byAdmin = false } = {}) {
   const toUserId = v.id(toUserIdRaw, 'user_id');
   const outcome = await db.tx(async (c) => {
+    await c.query('SELECT id FROM chats WHERE id = $1 FOR UPDATE', [chatId]);
+    if (!byAdmin) {
+      const owner = await requireMember(chatId, fromUserId, c);
+      if (owner.my_role !== 'owner') throw forbidden('not_owner', 'Only the owner can transfer ownership');
+      if (toUserId === fromUserId) throw badRequest('invalid_input', 'Choose another member to take ownership');
+    }
     const target = await c.query(
-      'SELECT m.role, u.is_bot, u.status FROM chat_members m JOIN users u ON u.id = m.user_id WHERE m.chat_id = $1 AND m.user_id = $2',
+      'SELECT m.role, u.is_bot, u.status FROM chat_members m JOIN users u ON u.id = m.user_id WHERE m.chat_id = $1 AND m.user_id = $2 FOR UPDATE OF m, u',
       [chatId, toUserId],
     );
     if (!target.rows[0]) throw notFound('member_not_found', 'This user is not a member');
@@ -1229,14 +1235,22 @@ async function transferOwnershipByOwner(userId, chatIdRaw, toUserIdRaw, { passwo
   if (me.password_reset_after) {
     throw forbidden('password_reset_pending', 'A reset of your two-step password is pending. Cancel it in Settings → Two-step verification, or wait until it finishes.');
   }
-  if (sessionId) {
-    const s = await db.one('SELECT created_at FROM sessions WHERE id = $1', [sessionId]);
-    if (s && Date.now() - new Date(s.created_at).getTime() < OWNER_TRANSFER_MIN_SESSION_HOURS * 3600 * 1000) {
-      throw forbidden('session_too_new', `For safety, ownership can only be given away from a device that has been logged in for at least ${OWNER_TRANSFER_MIN_SESSION_HOURS} hours.`);
-    }
+  const session = await db.one(
+    `SELECT created_at <= now() - ($3 * interval '1 hour') AS eligible FROM sessions
+     WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()`,
+    [sessionId || null, userId, OWNER_TRANSFER_MIN_SESSION_HOURS],
+  );
+  if (!session || !session.eligible) {
+    throw forbidden('session_too_new', `For safety, use an active device that has been logged in for at least ${OWNER_TRANSFER_MIN_SESSION_HOURS} hours.`);
   }
-  rateLimit.enforce(`owner:pwd:${userId}`, 5, 60 * 60 * 1000, 'Too many wrong passwords. Try again in an hour.');
-  if (!verifyPassword(String(password || ''), me.password_hash)) throw badRequest('password_invalid', 'Wrong two-step password');
+  const attemptKey = `owner:pwd:${userId}`;
+  if (rateLimit.blocked(attemptKey, 5)) {
+    rateLimit.enforce(attemptKey, 5, 3600000, 'Too many wrong passwords. Try again in an hour.');
+  }
+  if (!verifyPassword(String(password || ''), me.password_hash)) {
+    rateLimit.hit(attemptKey, 5, 3600000);
+    throw badRequest('password_invalid', 'Wrong two-step password');
+  }
   const res = await transferOwnership(chat.id, userId, toUserIdRaw);
   try {
     const to = await db.one('SELECT first_name, last_name FROM users WHERE id = $1', [v.id(toUserIdRaw, 'user_id')]);

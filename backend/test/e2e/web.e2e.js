@@ -31,7 +31,7 @@ async function login(phone, first) {
   const friend = await login('+923007770002', 'Hina');
   await call('POST', `/contacts/${friend.id}`, {}, me.token);
   const chat = await call('POST', '/chats/private', { user_id: me.id }, friend.token);
-  await call('POST', `/chats/${chat.id}/messages`, { text: 'Web pe aa gaye?' }, friend.token);
+  await call('POST', `/chats/${chat.id}/messages`, { text: 'Are you on the web app?' }, friend.token);
 
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -54,10 +54,10 @@ async function login(phone, first) {
 
   await page.waitForSelector('.tile:has-text("Hina")', { timeout: 30000 });
   await page.click('.tile:has-text("Hina")');
-  await page.waitForSelector('.bubble:has-text("Web pe aa gaye?")', { timeout: 15000 });
-  await page.fill('textarea', 'Haan, web se likh raha hoon');
+  await page.waitForSelector('.bubble:has-text("Are you on the web app?")', { timeout: 15000 });
+  await page.fill('textarea', 'Yes, I’m messaging from the web.');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('.row.mine .bubble:has-text("Haan, web se likh raha hoon")', { timeout: 15000 });
+  await page.waitForSelector('.row.mine .bubble:has-text("Yes, I’m messaging from the web.")', { timeout: 15000 });
 
   // live delivery over the real Socket.IO connection
   await call('POST', `/chats/${chat.id}/messages`, { text: 'Live message 🔴' }, friend.token);
@@ -94,7 +94,7 @@ async function login(phone, first) {
 
   const r = await call('GET', `/chats/${chat.id}/messages`, null, friend.token);
   const list = Array.isArray(r) ? r : r.messages || [];
-  if (!list.some((m) => m.text === 'Haan, web se likh raha hoon')) throw new Error('message sent from web did not reach the other user');
+  if (!list.some((m) => m.text === 'Yes, I’m messaging from the web.')) throw new Error('message sent from web did not reach the other user');
 
   // second browser: log in with an email code
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
