@@ -2112,9 +2112,7 @@ class _ChatScreenState extends State<ChatScreen> {
               icon: Icon(chat.voiceChat != null ? Icons.phone_in_talk_rounded : Icons.add_call, color: chat.voiceChat != null ? Brand.accent : null),
               onPressed: () => _chatMenu('voice_chat', chat),
             ),
-          PopupMenuButton<String>(popUpAnimationStyle: context.select<AppPrefs, bool>((p) => p.softLilac)
-              ? AnimationStyle.noAnimation
-              : const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
+          PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
             onSelected: (a) => _chatMenu(a, chat),
             itemBuilder: (_) => [
               if (chat.peer != null && !chat.isSavedMessages && !chat.peer!.deleted && !chat.isBot && auth.feature('calls') && auth.feature('video_calls'))

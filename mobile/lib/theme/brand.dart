@@ -68,19 +68,14 @@ class Brand {
   static final _lightTheme = _theme(Brightness.light);
   static final _darkTheme = _theme(Brightness.dark);
 
-  static final _lilacLight = _theme(Brightness.light, softLilac: true);
-  static final _lilacDark = _theme(Brightness.dark, softLilac: true);
+  static ThemeData light() => _lightTheme;
+  static ThemeData dark() => _darkTheme;
 
-  static ThemeData light({bool softLilac = false}) => softLilac ? _lilacLight : _lightTheme;
-  static ThemeData dark({bool softLilac = false}) => softLilac ? _lilacDark : _darkTheme;
-
-  static ThemeData _theme(Brightness b, {bool softLilac = false}) {
+  static ThemeData _theme(Brightness b) {
     final dark = b == Brightness.dark;
-    final bg = softLilac
-        ? (dark ? const Color(0xFF1B1822) : const Color(0xFFFBF9FD))
-        : dark ? const Color(0xFF191820) : const Color(0xFFF8F9FC);
+    final bg = dark ? const Color(0xFF191820) : const Color(0xFFF8F9FC);
     final surface = dark ? const Color(0xFF23212B) : Colors.white;
-    final classicScheme = ColorScheme.fromSeed(seedColor: primary, brightness: b).copyWith(
+    final scheme = ColorScheme.fromSeed(seedColor: primary, brightness: b).copyWith(
       primary: dark ? primaryLight : primary,
       onPrimary: dark ? ink : Colors.white,
       secondary: accent,
@@ -95,15 +90,6 @@ class Brand {
       outline: dark ? const Color(0xFF3A4060) : const Color(0xFFD5D9E4),
       outlineVariant: dark ? const Color(0xFF39353F) : const Color(0xFFE6E1E9),
     );
-    final scheme = softLilac ? classicScheme.copyWith(
-      primary: dark ? const Color(0xFFD4B8FA) : const Color(0xFF7045A9),
-      surfaceContainer: bg,
-      surfaceContainerHigh: dark ? const Color(0xFF322B3D) : const Color(0xFFF4EFF8),
-      surfaceContainerHighest: dark ? const Color(0xFF3E344A) : const Color(0xFFEDE6F5),
-      onSurface: dark ? const Color(0xFFF5EFFA) : const Color(0xFF27222D),
-      onSurfaceVariant: dark ? const Color(0xFFC7BBCF) : const Color(0xFF64596C),
-      outlineVariant: dark ? const Color(0xFF42394B) : const Color(0xFFE8E1EC),
-    ) : classicScheme;
     final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: b, fontFamily: font);
     final text = base.textTheme.apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface).copyWith(
           headlineSmall: base.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.6, color: scheme.onSurface),
@@ -159,7 +145,6 @@ class Brand {
         trackHeight: 3.5,
       ),
       appBarTheme: AppBarTheme(
-        toolbarHeight: softLilac ? 52 : null,
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -169,8 +154,8 @@ class Brand {
         titleTextStyle: TextStyle(fontFamily: font, fontSize: 21, fontWeight: FontWeight.w700, color: scheme.onSurface, letterSpacing: -0.5),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: softLilac ? scheme.primary : primary,
-        foregroundColor: softLilac ? scheme.onPrimary : Colors.white,
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
         elevation: 2,
         highlightElevation: 4,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),

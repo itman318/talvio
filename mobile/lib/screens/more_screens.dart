@@ -424,19 +424,6 @@ class AppearanceScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Appearance')),
       body: ListView(padding: const EdgeInsets.only(top: 4, bottom: 24), children: [
-        SettingsGroup(title: 'App style', children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: true, label: Text('Soft Lilac')),
-                ButtonSegment(value: false, label: Text('Original')),
-              ],
-              selected: {prefs.softLilac},
-              onSelectionChanged: (value) => prefs.setSoftLilac(value.single),
-            ),
-          ),
-        ]),
         SettingsGroup(title: 'Theme', children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
