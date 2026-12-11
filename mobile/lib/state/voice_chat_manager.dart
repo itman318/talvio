@@ -289,6 +289,26 @@ class VoiceChatManager extends ChangeNotifier {
     }
   }
 
+  /// Plays someone's sound (and picture) only while the room allows it: a person an admin
+  /// muted, or made a listener, stays silent here even if their app keeps sending.
+  Future<void> _gate(int userId) async {
+    final pc = _peers[userId];
+    if (pc == null) return;
+    VcParticipant? p;
+    for (final x in participants) {
+      if (x.user.id == userId) p = x;
+    }
+    final hear = p != null && p.canSpeak && !p.muted;
+    final see = p != null && p.canSpeak && p.video;
+    try {
+      for (final r in await pc.getReceivers()) {
+        final t = r.track;
+        if (t == null) continue;
+        t.enabled = t.kind == 'video' ? see : hear;
+      }
+    } catch (_) {}
+  }
+
   // ------------------------------------------------------------------ room state & signalling
   void _applyState(Object? raw) {
     if (raw is! Map) return;
@@ -314,6 +334,9 @@ class VoiceChatManager extends ChangeNotifier {
         r.srcObject = null;
         r.dispose();
       }
+    }
+    for (final id in _peers.keys.toList()) {
+      _gate(id);
     }
     notifyListeners();
   }
@@ -361,6 +384,7 @@ class VoiceChatManager extends ChangeNotifier {
       await _fillVideo(pc);
     }
     pc.onTrack = (RTCTrackEvent e) async {
+      await _gate(userId); // nobody is heard or seen unless the room lets them speak
       if (e.track.kind != 'video') return; // audio plays by itself
       var r = renderers[userId];
       if (r == null) {
@@ -381,7 +405,7 @@ class VoiceChatManager extends ChangeNotifier {
       if (c.candidate == null) return;
       _send(userId, {'kind': 'ice', 'candidate': {'candidate': c.candidate, 'sdpMid': c.sdpMid, 'sdpMLineIndex': c.sdpMLineIndex}});
     };
-    // remote audio plays by itself once the track arrives
+    // remote audio plays by itself once the track arrives (if _gate lets it)
     return pc;
   }
 

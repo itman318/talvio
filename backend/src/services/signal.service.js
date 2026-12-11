@@ -47,6 +47,114 @@ function previewText(meta) {
   return `${s.side === 'sell' ? '🔴' : '🟢'} ${String(s.side).toUpperCase()} ${s.symbol}`;
 }
 
+// ------------------------------------------------------------------ numbers shown on the card
+/** "3,692.5" → 3692.5; "1,0850" → 1.085; anything else → null. */
+function num(raw) {
+  let t = String(raw === null || raw === undefined ? '' : raw).trim().replace(/\s+/g, '');
+  if (!t) return null;
+  t = t.replace(/,(?=\d{3}(?:\D|$))/g, '').replace(/,/g, '.');
+  if (!/^\d+(?:\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * The entry as a range, low to high. Posters write "3692-90" meaning 3692 down to 3690: a short
+ * second number replaces the last digits of the first. Returns { low, high, text } or null.
+ */
+function entryRange(raw) {
+  const t = String(raw === null || raw === undefined ? '' : raw).trim();
+  const one = num(t);
+  if (one !== null) return { low: one, high: one, text: fmt(one, t) };
+  const m = t.match(/^([\d.,]+)\s*(?:-|–|—|~|\/|to)\s*([\d.,]+)$/i);
+  if (!m) return null;
+  let [, a, b] = m;
+  // shorthand: "3692-90" → 3690, "1.0850-45" → 1.0845 (only when the digits it replaces have no point)
+  if (b.length < a.length && !b.includes('.') && !b.includes(',') && !a.slice(a.length - b.length).match(/[.,]/)) {
+    b = a.slice(0, a.length - b.length) + b;
+  }
+  const x = num(a);
+  const y = num(b);
+  if (x === null || y === null) return null;
+  const [low, high] = x <= y ? [x, y] : [y, x];
+  const [lowRaw, highRaw] = x <= y ? [a, b] : [b, a];
+  return { low, high, text: low === high ? fmt(low, lowRaw) : `${fmt(low, lowRaw)} – ${fmt(high, highRaw)}` };
+}
+
+/** Writes a number with as many decimals as the poster used. */
+function fmt(n, like) {
+  const d = String(like || '').replace(/,(?=\d{3}(?:\D|$))/g, '').replace(/,/g, '.').split('.')[1];
+  return n.toFixed(d ? Math.min(d.length, 8) : 0);
+}
+
+const FX = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'SGD', 'HKD', 'NOK', 'SEK', 'DKK', 'ZAR', 'MXN', 'TRY', 'PLN', 'CNH', 'HUF', 'CZK'];
+
+/** One pip for the symbol, or null when the market counts in points (indices, crypto, stocks). */
+function pipSize(symbol) {
+  const s = String(symbol || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (s.startsWith('XAU') || s === 'GOLD') return 0.1; // gold: $0.10 a pip, as most signal channels count it
+  if (s.startsWith('XAG') || s === 'SILVER') return 0.01;
+  if (s.length === 6 && FX.includes(s.slice(0, 3)) && FX.includes(s.slice(3))) return s.endsWith('JPY') ? 0.01 : 0.0001;
+  return null;
+}
+
+const round1 = (x) => Math.round(x * 10) / 10;
+
+/**
+ * What the card shows on top of what was posted: the entry low to high, and the result once a target,
+ * the stop loss or breakeven settled it. Moves are measured from the middle of the entry.
+ *   { entry_text, entry_low, entry_high, closed_at, outcome: { exit, pips | points, rr, final } | null }
+ */
+function summary(s) {
+  if (!s || typeof s !== 'object') return null;
+  const range = entryRange(s.entry);
+  const out = {
+    entry_text: range ? range.text : String(s.entry || ''),
+    entry_low: range ? range.low : null,
+    entry_high: range ? range.high : null,
+    closed_at: s.status === 'closed' ? s.closed_at || s.updated_at || null : null,
+    outcome: null,
+  };
+  const sl = num(s.sl);
+  const tps = Array.isArray(s.tps) ? s.tps : [];
+  let lastHit = -1;
+  tps.forEach((t, i) => { if (t && t.hit) lastHit = i; });
+  if (!range) return out;
+  const mid = (range.low + range.high) / 2;
+  let exit = null;
+  if (s.status === 'closed' && s.result === 'be') exit = mid;
+  else if (s.status === 'closed' && s.result === 'loss') exit = sl;
+  else if (lastHit >= 0 && s.result !== 'cancelled') exit = num(tps[lastHit].price);
+  if (exit === null) return out;
+  const dir = s.side === 'sell' ? -1 : 1;
+  const move = (exit - mid) * dir;
+  const pip = pipSize(s.symbol);
+  const risk = sl === null ? 0 : Math.abs(mid - sl);
+  out.outcome = {
+    exit,
+    final: s.status === 'closed',
+    ...(pip ? { pips: round1(move / pip) } : { points: Number(move.toFixed(8)) }),
+    rr: risk > 0 ? Math.round((move / risk) * 100) / 100 : null,
+  };
+  return out;
+}
+
+/** The stored card plus its summary, as apps receive it. */
+function decorate(meta) {
+  if (!meta || !meta.signal || typeof meta.signal !== 'object') return meta;
+  return { ...meta, signal: { ...meta.signal, summary: summary(meta.signal) } };
+}
+
+/** "+250 pips · 1:2.9" for update lines. */
+function resultLine(sum) {
+  const o = sum && sum.outcome;
+  if (!o) return '';
+  const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '');
+  const amount = o.pips !== undefined ? `${sign(o.pips)}${Math.abs(o.pips)} pips` : `${sign(o.points)}${Math.abs(o.points)} points`;
+  const rr = o.rr === null ? '' : o.rr > 0 ? ` · R:R 1:${round1(o.rr)}` : o.rr < 0 ? ` · −${round1(Math.abs(o.rr))}R` : '';
+  return amount + rr;
+}
+
 const LABEL = { win: 'closed in profit ✅', loss: 'stop loss hit ❌', be: 'closed at breakeven ➖', cancelled: 'cancelled' };
 
 /** Marks what happened to a signal; may also post a short reply so followers get a notification. */
@@ -60,6 +168,7 @@ async function update(userId, messageIdRaw, body = {}) {
   const s = JSON.parse(JSON.stringify(m.meta.signal));
   if (action !== 'reopen' && s.status === 'closed') throw badRequest('signal_closed', 'This signal is already closed');
   let note;
+  let event = action;
   if (action === 'tp') {
     const i = Number(body.index);
     if (!Number.isInteger(i) || i < 0 || i >= s.tps.length) throw badRequest('invalid_input', 'Pick a take profit');
@@ -72,23 +181,45 @@ async function update(userId, messageIdRaw, body = {}) {
     s.sl_hit = true;
     s.status = 'closed';
     s.result = s.tps.some((t) => t.hit) ? 'win' : 'loss';
+    if (s.result === 'win') event = 'sl_after_tp';
     note = s.result === 'win' ? `Stopped out after ${s.tps.filter((t) => t.hit).length} target(s) — closed in profit ✅` : `❌ Stop loss hit (${s.sl})`;
   } else if (action === 'reopen') {
     s.tps = s.tps.map((t) => ({ ...t, hit: false }));
     s.sl_hit = false;
     s.status = 'open';
     s.result = null;
+    s.closed_at = null;
   } else {
     s.status = 'closed';
     s.result = { be: 'be', close: 'win', cancel: 'cancelled' }[action];
     note = `Signal ${LABEL[s.result]}`;
   }
   s.updated_at = new Date().toISOString();
+  if (s.status === 'closed' && !s.closed_at) s.closed_at = s.updated_at;
   const row = await db.one(`UPDATE messages SET meta = jsonb_set(meta, '{signal}', $2::jsonb) WHERE id = $1 RETURNING *`, [m.id, JSON.stringify(s)]);
   const [message] = await messages().serializeRows(0, [row]);
   bus.emit('message:edited', { chatId: m.chat_id, message, memberIds: await chats().memberIds(m.chat_id) });
   if (body.announce === true && note) {
-    await messages().sendMessage(userId, m.chat_id, { type: 'text', text: `${s.side.toUpperCase()} ${s.symbol}: ${note}`, reply_to_id: m.id }).catch(() => null);
+    // a styled update in the app (meta.signal_update); the text is what notifications and older apps show
+    const sum = summary(s);
+    const result = resultLine(sum);
+    const idx = action === 'tp' ? Number(body.index) : null;
+    const signalUpdate = {
+      message_id: Number(m.id),
+      side: s.side,
+      symbol: s.symbol,
+      event, // tp | sl | sl_after_tp | be | close | cancel
+      index: idx,
+      price: action === 'tp' ? s.tps[idx].price : action === 'sl' ? s.sl : null,
+      targets: s.tps.length,
+      hit: s.tps.filter((t) => t.hit).length,
+      status: s.status,
+      result: s.result,
+      outcome: sum && sum.outcome,
+    };
+    await messages().sendMessage(userId, m.chat_id,
+      { type: 'text', text: `${s.side.toUpperCase()} ${s.symbol}: ${note}${result ? ` · ${result}` : ''}`, reply_to_id: m.id },
+      { meta: { signal_update: signalUpdate } }).catch(() => null);
   }
   return message;
 }
@@ -122,4 +253,4 @@ async function stats(userId, chatIdRaw) {
   return out;
 }
 
-module.exports = { parse, previewText, update, stats };
+module.exports = { parse, previewText, update, stats, summary, decorate, entryRange, pipSize };

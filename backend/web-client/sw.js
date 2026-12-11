@@ -1,5 +1,5 @@
 /* Service worker: caches the app shell so the desktop app opens instantly (API calls always go to the network). */
-const CACHE = 'hushavia-web-v14';
+const CACHE = 'hushavia-web-v15';
 const SHELL = ['./', 'index.html', 'web.css', 'app.js', 'qr.js', 'icon.svg', 'manifest.webmanifest'];
 const BASE = self.registration.scope;
 const SHELL_URLS = new Set(SHELL.map((file) => new URL(file, BASE).href));

@@ -61,6 +61,13 @@ function canManage(chat) {
   return chatService.ADMIN_ROLES.includes(chat.my_role) && chatService.hasRight(chat, 'manage_voice_chats');
 }
 
+/** An admin muted this member in the group: they may listen to a voice chat, not talk in it. */
+function restrictedIn(chat) {
+  return !!(chat.my_restricted_until && new Date(chat.my_restricted_until) > new Date());
+}
+
+const MAX_SIGNAL_BYTES = 64 * 1024;
+
 async function start(userId, chatIdRaw, body = {}) {
   const chat = await chatService.requireMember(chatIdRaw, userId);
   if (!chatService.isMulti(chat)) throw badRequest('invalid_input', 'Voice chats are for groups and channels');
@@ -85,7 +92,8 @@ async function join(userId, chatIdRaw, body = {}, sessionId = null) {
   const n = await db.one('SELECT count(*)::int AS n FROM voice_chat_participants WHERE voice_chat_id = $1 AND left_at IS NULL AND user_id <> $2', [vc.id, userId]);
   if (n.n >= MAX_PARTICIPANTS) throw forbidden('voice_chat_full', `This voice chat is full (${MAX_PARTICIPANTS} people)`);
   // channels: subscribers listen; admins speak
-  const canSpeak = chat.type === 'group' || canManage(chat);
+  // a member an admin muted in the group joins as a listener
+  const canSpeak = (chat.type === 'group' && !restrictedIn(chat)) || canManage(chat);
   await db.query(
     `INSERT INTO voice_chat_participants (voice_chat_id, user_id, session_id, muted, can_speak)
      VALUES ($1, $2, $3, TRUE, $4)
@@ -151,6 +159,7 @@ async function update(userId, chatIdRaw, body = {}) {
   if (body.muted !== undefined) {
     const muted = v.bool(body.muted, 'muted');
     if (targetId === userId && !muted && !target.can_speak) throw forbidden('cannot_speak', 'Raise your hand — an admin will let you speak');
+    if (targetId === userId && !muted && restrictedIn(chat)) throw forbidden('restricted', 'An admin muted you in this group');
     if (targetId !== userId && !muted) throw forbidden('not_allowed', 'Only they can unmute themselves');
     set('muted', muted);
   }
@@ -159,6 +168,7 @@ async function update(userId, chatIdRaw, body = {}) {
     if (targetId !== userId && on) throw forbidden('not_allowed', 'Only they can turn their camera on');
     if (on && targetId === userId) {
       if (!target.can_speak) throw forbidden('cannot_speak', 'Raise your hand — an admin will let you speak');
+      if (restrictedIn(chat)) throw forbidden('restricted', 'An admin muted you in this group');
       const n = await db.one('SELECT count(*)::int AS n FROM voice_chat_participants WHERE voice_chat_id = $1 AND left_at IS NULL AND video AND user_id <> $2', [vc.id, userId]);
       if (n.n >= MAX_VIDEO) throw forbidden('video_full', `Up to ${MAX_VIDEO} cameras can be on at once`);
     }
@@ -190,8 +200,13 @@ async function relay(userId, p = {}) {
   const to = v.id(p.to, 'to');
   const vc = await active(chatId);
   if (!vc) return { ok: false };
+  if (p.data === undefined || p.data === null || typeof p.data !== 'object') return { ok: false };
+  if (Buffer.byteLength(JSON.stringify(p.data)) > MAX_SIGNAL_BYTES) return { ok: false };
   const [a, b] = await Promise.all([myRow(vc.id, userId), myRow(vc.id, to)]);
   if (!a || !b) return { ok: false };
+  // both must still be in the group / channel (someone removed keeps no connection to the room)
+  const members = await db.one('SELECT count(*)::int AS n FROM chat_members WHERE chat_id = $1 AND user_id = ANY($2::bigint[])', [chatId, [userId, to]]);
+  if (!members || members.n < 2) return { ok: false };
   bus.emit('rt:emit', { event: 'vc:signal', payload: { chat_id: chatId, from: userId, data: p.data }, userIds: [to] });
   return { ok: true };
 }
@@ -203,12 +218,44 @@ async function speaking(userId, p = {}) {
   const vc = await active(chatId);
   if (!vc) return { ok: true };
   const list = await participants(vc.id);
-  if (!list.some((x) => x.user_id === userId)) return { ok: true };
+  const mine = list.find((x) => x.user_id === userId);
+  if (!mine) return { ok: true };
+  // a muted person or a listener never shows as speaking
+  if (p.speaking && (mine.muted || !mine.can_speak)) return { ok: true };
   bus.emit('rt:emit', {
     event: 'vc:speaking',
     payload: { chat_id: chatId, user_id: userId, speaking: !!p.speaking },
     userIds: list.map((x) => x.user_id).filter((id) => id !== userId),
   });
+  return { ok: true };
+}
+
+/** Someone was removed from (or left) the group / channel: they are out of its voice chat at once. */
+async function removeParticipant(chatId, userId) {
+  const vc = await active(chatId);
+  if (!vc) return { ok: true };
+  const r = await db.one(
+    'UPDATE voice_chat_participants SET left_at = now(), hand_raised = FALSE, video = FALSE, muted = TRUE WHERE voice_chat_id = $1 AND user_id = $2 AND left_at IS NULL RETURNING user_id',
+    [vc.id, userId],
+  );
+  if (!r) return { ok: true };
+  bus.emit('rt:emit', { event: 'vc:update', payload: { chat_id: chatId, voice_chat: null, removed: true }, userIds: [userId] });
+  const left = await participants(vc.id);
+  if (!left.length) return endVc(vc, userId);
+  await broadcast(vc, { left: userId });
+  return { ok: true };
+}
+
+/** An admin muted a member in the group: in a live voice chat they become a listener. */
+async function silence(chatId, userId) {
+  const vc = await active(chatId);
+  if (!vc) return { ok: true };
+  const r = await db.one(
+    `UPDATE voice_chat_participants SET muted = TRUE, can_speak = FALSE, video = FALSE, hand_raised = FALSE
+     WHERE voice_chat_id = $1 AND user_id = $2 AND left_at IS NULL RETURNING user_id`,
+    [vc.id, userId],
+  );
+  if (r) await broadcast(vc);
   return { ok: true };
 }
 
@@ -222,4 +269,4 @@ async function leaveBySession(sessionId) {
   for (const r of rows) await leave(r.user_id, r.chat_id).catch(() => {});
 }
 
-module.exports = { MAX_VIDEO, start, join, leave, end, update, get, relay, speaking, leaveBySession, MAX_PARTICIPANTS };
+module.exports = { MAX_VIDEO, start, join, leave, end, update, get, relay, speaking, leaveBySession, removeParticipant, silence, MAX_PARTICIPANTS };

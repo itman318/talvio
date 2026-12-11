@@ -235,7 +235,9 @@ async function serializeRows(viewerId, rows) {
       played: PLAYABLE.includes(m.type) ? (playMap.get(m.id) || 0) > 0 : undefined,
       silent: !!m.silent,
       mentions: mentionRows.filter((x) => x.message_id === m.id).map((x) => x.user_id),
-      meta: m.meta || null,
+      // signal cards also carry what the card shows: the entry low to high, the result, when it closed
+      // eslint-disable-next-line global-require
+      meta: m.type === 'signal' ? require('./signal.service').decorate(m.meta) || null : m.meta || null,
       tips: m.coin_tips || 0, // coins tipped to this channel post
       view_once: !!(m.meta && m.meta.view_once),
       opened_by: m.meta && m.meta.view_once ? onceRows.filter((x) => x.message_id === m.id).map((x) => x.user_id).slice(0, 200) : undefined,

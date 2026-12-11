@@ -190,6 +190,15 @@ async function getAccessible(userId, mediaIdRaw) {
        )
        OR EXISTS (SELECT 1 FROM stories s WHERE (s.media_id = m.id OR s.music_media_id = m.id) AND ${storyVisible})
        OR EXISTS (SELECT 1 FROM stories s JOIN story_highlight_items hi ON hi.story_id = s.id WHERE (s.media_id = m.id OR s.music_media_id = m.id) AND ${highlightVisible})
+       -- a reply / reaction / mention in a chat keeps showing its story's picture after the 24 hours
+       -- (until the story's owner deletes it), for the people in that chat with the story's owner
+       OR EXISTS (
+         SELECT 1 FROM stories s
+         JOIN messages msg ON (msg.meta->'story'->>'id') = s.id::text AND msg.meta->'story' IS NOT NULL
+         JOIN chat_members cm ON cm.chat_id = msg.chat_id AND cm.user_id = $2
+         JOIN chat_members co ON co.chat_id = msg.chat_id AND co.user_id = s.user_id
+         WHERE s.media_id = m.id AND s.deleted_at IS NULL AND msg.deleted_at IS NULL AND msg.id > cm.cleared_before_id
+       )
        OR EXISTS (
          SELECT 1 FROM secret_messages sm JOIN secret_chats sc ON sc.id = sm.secret_chat_id
          WHERE sm.media_id = m.id AND sc.status = 'active' AND (sc.initiator_id = $2 OR sc.peer_id = $2)

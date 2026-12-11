@@ -710,8 +710,12 @@ class _ChatScreenState extends State<ChatScreen> {
             onPressed: () async {
               try {
                 final r = await api.post('/ads/${ad['id']}/click') as Map;
-                final uri = Uri.tryParse('${r['url'] ?? ad['url'] ?? ''}');
-                if (uri != null && uri.hasScheme) launchUrl(uri, mode: LaunchMode.externalApplication);
+                var link = '${r['url'] ?? ad['url'] ?? ''}'.trim();
+                if (RegExp(r'^@[A-Za-z0-9_]{3,64}$').hasMatch(link)) link = publicChatLink(link.substring(1));
+                // a channel, group or bot of ours opens right here in the app
+                if (context.mounted && await openChatLink(context, link)) return;
+                final uri = Uri.tryParse(link);
+                if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) launchUrl(uri, mode: LaunchMode.externalApplication);
               } catch (_) {}
             },
             child: Text('${ad['button_text']}'),
@@ -2266,6 +2270,30 @@ class _ChatScreenState extends State<ChatScreen> {
               opacity: _placing ? 0 : 1,
               duration: Duration(milliseconds: _placing ? 0 : 140),
               child: _messageList(chat, messages, store),
+            ),
+          ),
+          // messages scrolling up under the status bar and the floating header fade out instead of
+          // showing through behind the clock and the frosted capsule (like the message bar below)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: (_topH > MediaQuery.paddingOf(context).top + _headerH ? _topH : MediaQuery.paddingOf(context).top + _headerH) + 18,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, 0.78, 1],
+                    colors: [
+                      ChatColors.of(context).background,
+                      ChatColors.of(context).background.withValues(alpha: 0.92),
+                      ChatColors.of(context).background.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           Positioned(
