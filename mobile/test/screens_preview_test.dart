@@ -338,6 +338,31 @@ void main() {
           b(priv, sig(81, 1, {'symbol': 'EURUSD', 'side': 'buy', 'entry': '1.0840', 'sl': '1.0815', 'status': 'open', 'tps': [{'price': '1.0870', 'hit': false}, {'price': '1.0900', 'hit': false}]})),
           b(priv, sig(82, 2, {'symbol': 'BTC/USDT', 'side': 'buy', 'entry': '97,500', 'sl': '95,900', 'status': 'closed', 'result': 'loss', 'sl_hit': true, 'tps': [{'price': '99,000', 'hit': false}]})),
         ];
+    // a channel's signal as the server sends it now: entry low to high, result, close time, and the
+    // TP update drawn as a small card; the poll and quotes in the app's violet
+    final fx = Chat.fromJson({'id': 7, 'type': 'channel', 'title': 'OutlookFX', 'is_verified': true});
+    Message cm(Map<String, dynamic> j) => Message.fromJson({'chat_id': 7, 'sender_id': null, ...j});
+    List<Widget> channelSigRows() => [
+          DateChip(date: day),
+          b(fx, cm({'id': 90, 'type': 'poll', 'created_at': day.toIso8601String(),
+            'poll': {'id': 2, 'question': 'Are you happy with our signals?', 'total_voters': 2, 'anonymous': true, 'my_votes': [0], 'options': [{'text': 'Yes', 'votes': 2}, {'text': 'No', 'votes': 0}]}})),
+          b(fx, cm({'id': 91, 'type': 'signal', 'text': '', 'created_at': day.add(const Duration(minutes: 24)).toIso8601String(), 'meta': {'signal': {
+            'symbol': 'XAUUSD', 'side': 'buy', 'entry': '3692-90', 'sl': '3684', 'status': 'closed', 'result': 'win',
+            'tps': [{'price': '3699', 'hit': true}, {'price': '3708', 'hit': true}, {'price': '3716', 'hit': true}],
+            'summary': {'entry_text': '3690 – 3692', 'closed_at': day.add(const Duration(minutes: 50)).toUtc().toIso8601String(),
+              'outcome': {'exit': 3716, 'final': true, 'pips': 250, 'rr': 3.57}}}}})),
+          b(fx, cm({'id': 92, 'type': 'text', 'text': 'BUY XAUUSD: 🎯 TP3 hit (3716) — all targets reached ✅ · +250 pips · R:R 1:3.6',
+            'created_at': day.add(const Duration(minutes: 50)).toIso8601String(),
+            'reply_to': {'id': 91, 'sender_id': null, 'sender_name': '', 'type': 'signal', 'text': '🟢 BUY XAUUSD'},
+            'meta': {'signal_update': {'message_id': 91, 'side': 'buy', 'symbol': 'XAUUSD', 'event': 'tp', 'index': 2, 'price': '3716', 'targets': 3, 'hit': 3,
+              'status': 'closed', 'result': 'win', 'outcome': {'exit': 3716, 'final': true, 'pips': 250, 'rr': 3.57}}}})),
+          b(fx, cm({'id': 93, 'type': 'text', 'text': 'SELL XAUUSD: ❌ Stop loss hit (3760) · −90 pips · −1R', 'created_at': day.add(const Duration(minutes: 70)).toIso8601String(),
+            'reply_to': {'id': 80, 'sender_id': null, 'sender_name': '', 'type': 'signal', 'text': '🔴 SELL XAUUSD'},
+            'meta': {'signal_update': {'message_id': 80, 'side': 'sell', 'symbol': 'XAUUSD', 'event': 'sl', 'index': null, 'price': '3760', 'targets': 3, 'hit': 0,
+              'status': 'closed', 'result': 'loss', 'outcome': {'exit': 3760, 'final': true, 'pips': -90, 'rr': -1}}}})),
+        ];
+    await show(Builder(builder: (c) => bubbles(fx, channelSigRows())), 'chat-channel-signal');
+    await show(Builder(builder: (c) => bubbles(fx, channelSigRows())), 'chat-channel-signal-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(priv, sigRows())), 'chat-signal');
     await show(Builder(builder: (c) => bubbles(priv, sigRows())), 'chat-signal-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(priv, fmtRows())), 'chat-formatting');
