@@ -179,7 +179,9 @@ class SettingsTile extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: subtitle == null ? 12 : 10),
-        child: Row(children: [
+        // the row's own width, not the screen's: in a narrow pane (tablet, desktop, a dialog) a share of
+        // the screen width was wider than the row and overflowed
+        child: LayoutBuilder(builder: (context, box) => Row(children: [
           Container(
             width: 36,
             height: 36,
@@ -202,12 +204,12 @@ class SettingsTile extends StatelessWidget {
           // to get only half the row and wrapped ("Last seen &\nonline") next to a short value
           if (trailing != null)
             ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.38),
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.38),
               child: Padding(padding: const EdgeInsets.only(left: 10), child: Text(trailing!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant))),
             ),
           if (trailingWidget != null) Padding(padding: const EdgeInsets.only(left: 8), child: trailingWidget!),
           if (onTap != null && !danger && trailingWidget == null) Icon(Icons.chevron_right_rounded, size: 21, color: scheme.onSurfaceVariant.withValues(alpha: 0.45)),
-        ]),
+        ])),
       ),
     );
   }

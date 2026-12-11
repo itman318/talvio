@@ -54,4 +54,12 @@ void main() {
     expect((await E2E.decrypt(b, m0))!['t'], 'first');
     expect(await E2E.decrypt(b, m0), isNull); // a repeat is ignored
   });
+
+  test('the key check shows 8 emoji, the same on both phones', () async {
+    final (a, b) = await _pair();
+    final ka = await E2E.derive(chatId: 7, isInitiator: true, myPrivate: a.myPrivate, myPublic: a.myPublic, theirPublic: b.myPublic);
+    final kb = await E2E.derive(chatId: 7, isInitiator: false, myPrivate: b.myPrivate, myPublic: b.myPublic, theirPublic: a.myPublic);
+    expect(E2E.fingerprintEmoji(ka.fingerprint), hasLength(8));
+    expect(E2E.fingerprintEmoji(ka.fingerprint), E2E.fingerprintEmoji(kb.fingerprint));
+  });
 }

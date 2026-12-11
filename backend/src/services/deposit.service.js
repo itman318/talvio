@@ -143,7 +143,9 @@ async function scan() {
     // after a pause (a restart, the network away) every block is still read — a deposit made meanwhile must not be missed
     if (safe - last > GIVE_UP) last = safe - GIVE_UP;
     // addresses made from an earlier receiving key are still watched: people keep an address they once copied
-    const watched = await db.many(`SELECT user_id, address FROM coin_deposit_addresses WHERE watch_until > now() ORDER BY watch_until DESC LIMIT 5000`);
+    // every watched address (logsTo asks the network 200 at a time): a cap here let deposits to the
+    // addresses past it go unseen while last_block moved on
+    const watched = await db.many(`SELECT user_id, address FROM coin_deposit_addresses WHERE watch_until > now() ORDER BY watch_until DESC`);
     const byAddress = new Map(watched.map((w) => [w.address, w.user_id]));
     const results = [];
     let at = last;

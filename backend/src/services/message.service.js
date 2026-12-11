@@ -1073,7 +1073,7 @@ async function forwardMessages(userId, body = {}) {
         mediaId: r.media_id,
         fwdUserId: from.type === 'channel' ? null : fwdLink.get(r.forwarded_from_user_id || r.sender_id) ? r.forwarded_from_user_id || r.sender_id : null,
         fwdName: r.forwarded_from_name || fromName,
-        meta: ['location', 'voice', 'sticker'].includes(r.type) ? r.meta : null, // voice keeps its waveform, stickers their pack / Tavi pose
+        meta: forwardMeta(r), // voice keeps its waveform, stickers their pack / Tavi pose, GIFs their link…
         savedSourceChat: chat.private_key === userId + ':' + userId ? from.id : null,
         savedSourceTitle: chat.private_key === userId + ':' + userId ? (from.title || privateSourceTitle) : null,
         forwardSourceId: r.forward_source_id || r.id,
@@ -1083,6 +1083,20 @@ async function forwardMessages(userId, body = {}) {
     }
   }
   return { forwarded: count };
+}
+
+/**
+ * What a forwarded copy keeps of the original's meta. Types whose content lives in meta (GIF link,
+ * contact card, crypto card…) keep it, or the copy arrives as an empty bubble. A crypto card's
+ * "paid" mark belongs to the original chat, so the copy starts unpaid.
+ */
+function forwardMeta(r) {
+  if (!r.meta || !['location', 'voice', 'sticker', 'gif', 'contact', 'crypto'].includes(r.type)) return null;
+  if (r.type === 'crypto' && r.meta.crypto) {
+    const { paid_tx, paid_by, paid_at, ...card } = r.meta.crypto; // eslint-disable-line camelcase, no-unused-vars
+    return { ...r.meta, crypto: card };
+  }
+  return r.meta;
 }
 
 /** A forwarded bot message keeps its link (and copy) buttons; buttons that talk to the bot are dropped. */
@@ -1413,7 +1427,8 @@ async function editMessage(userId, messageIdRaw, body = {}) {
     // admins whose posts need approval can't change them afterwards either
     throw forbidden('no_right', 'You need the “publish posts” right to edit channel posts');
   }
-  if ((m.sender_id !== userId && !channelAdmin) || ['system', 'poll', 'location', 'call'].includes(m.type) || m.forwarded_from_name) {
+  // stickers, gift / giveaway cards and crypto cards have no text of their own to edit
+  if ((m.sender_id !== userId && !channelAdmin) || ['system', 'poll', 'location', 'call', 'sticker', 'gift', 'giveaway', 'crypto'].includes(m.type) || m.forwarded_from_name) {
     throw forbidden('cannot_edit', 'You can only edit your own messages');
   }
   const text = cleanText(body.text);

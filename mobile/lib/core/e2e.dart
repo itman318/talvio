@@ -173,7 +173,9 @@ class E2E {
     '🎸', '🎧', '🎮', '🎲', '🚗', '🚀', '✈️', '⛵', '🏠', '⏰', '💡', '🔑', '🎁', '📚', '✏️', '❤️',
   ];
 
-  static List<String> fingerprintEmoji(String fpB64) => base64Decode(fpB64).take(4).map((b) => _emoji[b % 64]).toList();
+  /// 8 emoji (48 bits). 4 were only 24 bits: someone relaying the keys could try key pairs until both
+  /// phones showed the same 4 emoji. The hex code (128 bits) stays the full check.
+  static List<String> fingerprintEmoji(String fpB64) => base64Decode(fpB64).take(8).map((b) => _emoji[b % 64]).toList();
 
   static List<String> fingerprintHex(String fpB64) {
     final hex = base64Decode(fpB64).take(16).map((b) => b.toRadixString(16).padLeft(2, '0')).join();

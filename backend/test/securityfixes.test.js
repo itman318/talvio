@@ -5,6 +5,9 @@
  *  1. OTP dev mode never returns the login code on a live server (except OTP_DEV_ALLOW test addresses)
  *  2. the admin 2FA policy only leaves /me and /me/... open (not /media, /messages/...)
  *  4. a gift sent twice at the same moment with the same client_id is paid for once
+ *  5. forwarded GIFs, contacts and crypto cards keep their content
+ *  plus: shared wallet addresses only for a private-chat partner, no edits on stickers / cards
+ *  (paid channels, shop orders and the deposit scanner are tested in batchD2.test.js)
  * WARNING: the test database is wiped first.
  */
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://chat:chat@127.0.0.1:5432/chatapp_test';
@@ -119,4 +122,45 @@ test('gifts: the same gift sent twice at once (same client_id) is paid for once'
   const c = await plus.sendGift(G.id, body);
   assert.equal(c.repeated, true);
   assert.equal(await bal(G), 950);
+});
+
+test('forwarding keeps the content of GIFs, contacts and crypto cards (a crypto card starts unpaid)', async () => {
+  const messages = require('../src/services/message.service');
+  await settings.update({ feature_gifs: true, feature_wallet: true });
+  const A = await signup('+923270000011', 'Asma');
+  const B = await signup('+923270000012', 'Babar');
+  const from = await chats.getOrCreatePrivate(A.id, B.id);
+  const fromId = from.id || from.chat.id;
+  const notes = await chats.getOrCreatePrivate(A.id, A.id);
+  const notesId = notes.id || notes.chat.id;
+  const gif = await messages.sendMessage(A.id, fromId, { type: 'gif', gif: { url: 'https://media.tenor.com/abc/x.gif', width: 220, height: 160 } });
+  const contact = await messages.sendMessage(A.id, fromId, { type: 'contact', contact: { name: 'Bina', phone: '+923007000002' } });
+  const req = await messages.sendMessage(A.id, fromId, {
+    type: 'crypto',
+    crypto: { kind: 'request', network: 'tron', symbol: 'USDT', amount: '5000000', decimals: 6, to: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE', contract: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' },
+  });
+  await db.query(`UPDATE messages SET meta = jsonb_set(meta, '{crypto,paid_tx}', '"abc"') WHERE id = $1`, [req.id]);
+  await messages.forwardMessages(A.id, { from_chat_id: fromId, message_ids: [gif.id, contact.id, req.id], to_chat_ids: [notesId] });
+  const copies = await db.many(`SELECT type, meta FROM messages WHERE chat_id = $1 AND type IN ('gif', 'contact', 'crypto') ORDER BY id`, [notesId]);
+  assert.deepEqual(copies.map((m) => m.type), ['gif', 'contact', 'crypto']);
+  assert.equal(copies[0].meta.gif.url, 'https://media.tenor.com/abc/x.gif');
+  assert.equal(copies[1].meta.contact.name, 'Bina');
+  assert.equal(copies[2].meta.crypto.amount, '5000000');
+  assert.equal(copies[2].meta.crypto.paid_tx, undefined);
+});
+
+test('shared wallet addresses: only for someone you have a private chat with; stickers and cards can’t be edited', async () => {
+  const wallet = require('../src/services/wallet.service');
+  const messages = require('../src/services/message.service');
+  await settings.update({ feature_wallet: true });
+  const X = await signup('+923270000021', 'Xara');
+  const Y = await signup('+923270000022', 'Yusuf');
+  const tron = 'TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH';
+  await wallet.setMine(X.id, { share: true, tron });
+  assert.equal((await wallet.getFor(Y.id, X.id)).tron, null);
+  const pc = await chats.getOrCreatePrivate(Y.id, X.id);
+  assert.equal((await wallet.getFor(Y.id, X.id)).tron, tron);
+
+  const sticker = await messages.sendMessage(X.id, pc.id || pc.chat.id, { type: 'sticker', anim: 'hi' });
+  await assert.rejects(messages.editMessage(X.id, sticker.id, { text: 'now with words' }), (e) => e.code === 'cannot_edit');
 });

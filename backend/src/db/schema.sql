@@ -1547,6 +1547,9 @@ ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS price_text VARCHAR(40);
 ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS qty INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS note VARCHAR(300) NOT NULL DEFAULT '';
 ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS chat_id BIGINT REFERENCES chats(id) ON DELETE SET NULL;
+-- coins paid for an order wait here until the seller marks it packed (the buyer can cancel until then);
+-- older orders (FALSE) were paid to the seller straight away
+ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS coins_held BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS history JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS catalog_orders_seller_idx ON catalog_orders (seller_id, created_at DESC);
