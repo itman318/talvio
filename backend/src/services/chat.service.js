@@ -1072,7 +1072,8 @@ async function joinChat(userId, chat) {
       `INSERT INTO chat_members (chat_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING`,
       [chat.id, userId],
     );
-    await logEvent(chat.id, userId, 'member_joined', userId);
+    // where they came from, for the stats: an invite link (which one), a request an admin approved, or the public link / search
+    await logEvent(chat.id, userId, 'member_joined', userId, { via: chat.via_invite ? `invite:${chat.via_invite}` : chat.admin_ok ? 'approved' : 'public' });
     if (chat.type === 'group') {
       if (!chat.join_captcha && await raidShield(chat.id)) chat.join_captcha = true;
       if (chat.join_captcha) {
@@ -1410,7 +1411,24 @@ async function chatStats(userId, chatIdRaw) {
      ORDER BY m.views_count DESC, m.id DESC LIMIT 10`,
     [chat.id],
   );
-  return { ...totals, joins_30d: growth, top_posts: top };
+  // where new members came from (30 days): each invite link by its name, approved requests, the public link / search, added by admins
+  const via = await db.many(
+    `SELECT CASE WHEN e.action = 'member_added' THEN 'added' ELSE COALESCE(e.details->>'via', 'public') END AS via, count(*)::int AS n
+       FROM chat_events e
+      WHERE e.chat_id = $1 AND e.action IN ('member_joined', 'member_added') AND e.created_at > now() - interval '30 days'
+      GROUP BY 1 ORDER BY 2 DESC`,
+    [chat.id],
+  );
+  const codes = via.filter((r) => r.via.startsWith('invite:')).map((r) => r.via.slice(7));
+  const names = codes.length ? await db.many('SELECT code, name FROM chat_invites WHERE chat_id = $1 AND code = ANY($2::text[])', [chat.id, codes]) : [];
+  const nameOf = new Map(names.map((r) => [r.code, r.name]));
+  const label = { public: 'Public link & search', approved: 'Approved join requests', added: 'Added by admins' };
+  const sources = via.map((r) => {
+    if (!r.via.startsWith('invite:')) return { kind: r.via, label: label[r.via] || 'Other', count: r.n };
+    const code = r.via.slice(7);
+    return { kind: 'invite', code, label: nameOf.get(code) || 'Invite link', count: r.n };
+  });
+  return { ...totals, joins_30d: growth, top_posts: top, sources_30d: sources };
 }
 
 /** Admins give members a short tag ("Mentor", "VIP", "Trader") shown next to their name in the group. */

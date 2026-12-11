@@ -367,6 +367,40 @@ class _ChatStatsScreenState extends State<ChatStatsScreen> {
     });
   }
 
+  /// One bar per source: invite links by their name, the public link, approved requests, added by admins.
+  List<Widget> _sources(List<Map> list) {
+    final total = list.fold<int>(0, (a, r) => a + ((r['count'] as num?)?.toInt() ?? 0));
+    IconData icon(String k) => switch (k) { 'invite' => Icons.link_rounded, 'approved' => Icons.how_to_reg_rounded, 'added' => Icons.person_add_alt_1_rounded, _ => Icons.public_rounded };
+    return [
+      for (final r in list)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(children: [
+            Icon(icon('${r['kind']}'), size: 18, color: Brand.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text('${r['label']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+                  Text('${r['count']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ]),
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: total == 0 ? 0 : ((r['count'] as num?)?.toDouble() ?? 0) / total,
+                    minHeight: 6,
+                    backgroundColor: Brand.primary.withValues(alpha: 0.12),
+                    color: Brand.primary,
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+    ];
+  }
+
   Widget _tile(String label, dynamic value, IconData icon, Color color) => Expanded(
         child: Container(
           margin: const EdgeInsets.all(4),
@@ -417,6 +451,12 @@ class _ChatStatsScreenState extends State<ChatStatsScreen> {
                 Text('New ${members.toLowerCase()} — last 30 days', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 SizedBox(height: 120, child: _Bars(points: (s['joins_30d'] as List).map((p) => n((p as Map)['count'])).toList())),
+                if ((s['sources_30d'] as List?)?.isNotEmpty ?? false) ...[
+                  const SizedBox(height: 20),
+                  Text('Where new ${members.toLowerCase()} came from · 30 days', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  ..._sources(List<Map>.from(s['sources_30d'] as List)),
+                ],
                 const SizedBox(height: 20),
                 const Text('Top posts · 30 days', style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),

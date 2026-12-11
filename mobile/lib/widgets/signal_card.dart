@@ -33,8 +33,9 @@ class SignalCard extends StatelessWidget {
     final side = sell ? _sell : _buy;
     final tps = (s['tps'] as List? ?? const []).map((t) => Map<String, dynamic>.from(t as Map)).toList();
     final closed = s['status'] == 'closed';
-    final ink = dark ? const Color(0xFFF1EEF6) : const Color(0xFF23212B);
-    final soft = dark ? const Color(0xFFA9A4B8) : const Color(0xFF6D6879);
+    // inside my own (coloured) bubble the card is a light glass panel with white text
+    final ink = isMine ? Colors.white : dark ? const Color(0xFFF1EEF6) : const Color(0xFF23212B);
+    final soft = isMine ? Colors.white.withValues(alpha: 0.72) : dark ? const Color(0xFFA9A4B8) : const Color(0xFF6D6879);
     final store = context.read<ChatStore>();
     final canManage = message.id > 0 && (message.senderId == store.myId || chat.isAdmin);
 
@@ -72,9 +73,9 @@ class SignalCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
         decoration: BoxDecoration(
-          color: dark ? const Color(0xFF211F2B) : Colors.white,
+          color: isMine ? Colors.white.withValues(alpha: 0.13) : dark ? const Color(0xFF211F2B) : Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: side.withValues(alpha: 0.35)),
+          border: Border.all(color: isMine ? Colors.white.withValues(alpha: 0.25) : side.withValues(alpha: 0.35)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
@@ -96,10 +97,10 @@ class SignalCard extends StatelessWidget {
           const SizedBox(height: 6),
           row('Entry', '${s['entry']}'),
           row('Stop loss', '${s['sl']}',
-              color: _sell, struck: s['sl_hit'] == true, mark: s['sl_hit'] == true ? const Icon(Icons.cancel_rounded, color: _sell, size: 18) : null),
+              color: isMine ? const Color(0xFFFFB3B6) : _sell, struck: s['sl_hit'] == true, mark: s['sl_hit'] == true ? const Icon(Icons.cancel_rounded, color: _sell, size: 18) : null),
           for (var i = 0; i < tps.length; i++)
             row('TP${i + 1}', '${tps[i]['price']}',
-                color: tps[i]['hit'] == true ? _buy : ink,
+                color: tps[i]['hit'] == true ? (isMine ? const Color(0xFF9CF2C4) : _buy) : ink,
                 mark: tps[i]['hit'] == true ? const Icon(Icons.check_circle_rounded, color: _buy, size: 18) : null),
           if (canManage && !closed)
             Padding(

@@ -142,6 +142,8 @@ test('channels: create, public username, join, admin-only posting, anonymity, vi
   assert.equal(stats.views_total, 3);
   assert.equal(stats.top_posts[0].id, post.id);
   assert.equal(stats.joins_30d.length, 30);
+  // both joined through the public link
+  assert.deepEqual(stats.sources_30d.map((x) => [x.kind, x.count]), [['public', 2]]);
   await rejects(chats.chatStats(B.id, channel.id), 'not_admin');
 
   await chats.leaveChat(C.id, channel.id);
