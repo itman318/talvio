@@ -966,6 +966,16 @@ async function clearHistory(userId, chatIdRaw, body = {}) {
     if (self) throw badRequest('invalid_input', 'There is no other side in this chat');
     if (isMulti(chat) && !hasRight(chat, 'delete_messages')) throw forbidden('no_rights', 'Only admins who can delete messages can clear the history for everyone');
   }
+  if (forEveryone && chat.type === 'channel') {
+    // a channel's posts are deleted outright: people who subscribe later must not see them either
+    const gone = await db.many(
+      `UPDATE messages SET deleted_at = now(), text = '', media_id = NULL, meta = NULL
+        WHERE chat_id = $1 AND deleted_at IS NULL AND NOT (type = 'system' AND meta->>'event' = 'channel_created') RETURNING id`,
+      [chat.id],
+    );
+    await db.query('DELETE FROM pinned_messages WHERE chat_id = $1', [chat.id]);
+    if (gone.length) bus.emit('message:deleted', { chatId: chat.id, messageIds: gone.map((r) => r.id), userIds: await memberIds(chat.id) });
+  }
   await db.query(
     `UPDATE chat_members SET cleared_before_id = COALESCE((SELECT max(id) FROM messages WHERE chat_id = $1), 0)
      WHERE chat_id = $1 ${forEveryone ? '' : 'AND user_id = $2'}`,

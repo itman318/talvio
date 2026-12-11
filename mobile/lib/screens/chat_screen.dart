@@ -1480,7 +1480,9 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<bool?> _askClearHistory(Chat chat) {
     final canBoth = chat.type == 'private' && !chat.isSavedMessages && chat.peer != null && !chat.isBot;
     final canAll = chat.isMulti && chat.can('delete_messages');
-    var both = false;
+    // in a channel the admins' own copy is the channel: clearing it only for yourself just hides the
+    // posts from you while subscribers still see them, so "for everyone" is ticked from the start
+    var both = chat.isChannel && canAll;
     return showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -1489,8 +1491,14 @@ class _ChatScreenState extends State<ChatScreen> {
           title: const Text('Clear history?'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(both
-                ? (canBoth ? 'All messages will be removed for you and ${chat.peer!.name}.' : 'All messages will be removed for every member.')
-                : 'All messages will be removed for you only.'),
+                ? (canBoth
+                    ? 'All messages will be removed for you and ${chat.peer!.name}.'
+                    : chat.isChannel
+                        ? 'All posts will be deleted for every subscriber, including people who join later.'
+                        : 'All messages will be removed for every member.')
+                : chat.isChannel && canAll
+                    ? 'Posts will be hidden for you only — subscribers will still see them.'
+                    : 'All messages will be removed for you only.'),
             if (canBoth || canAll) ...[
               const SizedBox(height: 8),
               CheckboxListTile(
@@ -1498,7 +1506,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 controlAffinity: ListTileControlAffinity.leading,
                 value: both,
                 onChanged: (v) => setD(() => both = v == true),
-                title: Text(canBoth ? 'Also clear for ${chat.peer!.name}' : 'Clear for all members'),
+                title: Text(canBoth ? 'Also clear for ${chat.peer!.name}' : chat.isChannel ? 'Delete for all subscribers' : 'Clear for all members'),
               ),
             ],
           ]),

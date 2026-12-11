@@ -112,3 +112,17 @@ test('win rate counts wins against losses; breakeven and cancelled stay apart', 
   assert.equal(s.win_rate, 50);
   assert.equal(s.recent[0].result, 'cancelled');
 });
+
+test('clearing a channel for everyone deletes its posts (new subscribers don’t see them); for me only hides them for me', async () => {
+  const ch = await chats.createChannel(A.id, { title: 'Gold Signals' });
+  const id = (ch.chat || ch).id;
+  const p1 = await messages.sendMessage(A.id, id, { text: 'Welcome' });
+  await messages.sendMessage(A.id, id, { text: 'Post two' });
+  // for me only: the posts stay
+  await chats.clearHistory(A.id, id);
+  assert.equal((await db.one('SELECT deleted_at FROM messages WHERE id = $1', [p1.id])).deleted_at, null);
+  // for everyone: deleted, but the "channel created" line stays
+  await chats.clearHistory(A.id, id, { for_everyone: true });
+  const left = await db.many('SELECT type, meta FROM messages WHERE chat_id = $1 AND deleted_at IS NULL', [id]);
+  assert.deepEqual(left.map((m) => m.meta && m.meta.event), ['channel_created']);
+});
