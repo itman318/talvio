@@ -30,6 +30,7 @@ import 'package:chatapp/screens/premium_screens.dart';
 import 'package:chatapp/state/auth_state.dart';
 import 'package:chatapp/state/chat_store.dart';
 import 'package:chatapp/theme/brand.dart';
+import 'package:chatapp/theme/soft_theme.dart';
 import 'package:chatapp/widgets/coin_cards.dart';
 import 'package:chatapp/widgets/album_view.dart';
 import 'package:chatapp/widgets/extras.dart';
@@ -204,8 +205,8 @@ void main() {
       });
     }
 
-    Future<void> show(Widget screen, String name, {bool dark = false, bool me = false, Future<void> Function()? then, ChatStore? store}) async {
-      final base = dark ? Brand.dark() : Brand.light();
+    Future<void> show(Widget screen, String name, {bool dark = false, bool me = false, Future<void> Function()? then, ChatStore? store, bool soft = false}) async {
+      final base = soft ? (dark ? SoftTheme.dark() : SoftTheme.light()) : (dark ? Brand.dark() : Brand.light());
       await tester.pumpWidget(RepaintBoundary(
         key: shot,
         child: MultiProvider(
@@ -391,6 +392,19 @@ void main() {
     ]) {
       await show(w, name, me: true, store: live(), then: settle);
       if (const {'group-info', 'privacy'}.contains(name)) await show(w, '$name-dark', me: true, dark: true, store: live(), then: settle);
+    }
+
+    // ---- draft "Cloud" (soft) theme: the same screens in SoftTheme, light and dark (soft-*.png)
+    for (final dk in [false, true]) {
+      final sfx = dk ? '-dark' : '';
+      await show(chatList(), 'soft-chat-list$sfx', me: true, dark: dk, soft: true);
+      await show(Builder(builder: (c) => bubbles(priv, privRows())), 'soft-chat-private$sfx', dark: dk, soft: true);
+      await show(const SettingsScreen(), 'soft-settings$sfx', me: true, dark: dk, soft: true);
+      await show(const MyProfileScreen(), 'soft-profile$sfx', me: true, dark: dk, soft: true);
+      await show(const AppearanceScreen(), 'soft-appearance$sfx', me: true, dark: dk, soft: true, store: live(), then: settle);
+      await show(const PrivacyScreen(), 'soft-privacy$sfx', me: true, dark: dk, soft: true, store: live(), then: settle);
+      await show(const GroupInfoScreen(chatId: 21), 'soft-group-info$sfx', me: true, dark: dk, soft: true, store: live(), then: settle);
+      await show(const CoinsScreen(), 'soft-coins$sfx', dark: dk, soft: true);
     }
 
     await show(launcher((c) => sendGiftFlow(c, 5, 'Emma')), 'gift-picker', then: open);
