@@ -106,7 +106,7 @@ class _PrayerStripState extends State<PrayerStrip> {
         next ??= ('Fajr', tomorrow.fajr);
         final friday = next.$2.weekday == DateTime.friday && next.$1 == 'Dhuhr';
         icon = '🕌';
-        label = '${friday ? 'Jummah' : next.$1} ${_hm(next.$2)}';
+        label = '${friday ? 'Friday prayer' : next.$1} ${_hm(next.$2)}';
         when = _inTime(next.$2.difference(now));
       }
     }

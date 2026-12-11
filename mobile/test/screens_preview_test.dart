@@ -312,7 +312,7 @@ void main() {
           b(priv, t(4, 2, 'ok', min: 2), last: false),
           b(priv, t(5, 2, 'Check this: https://hushavia.com/plan and **bold**, _italic_, `code`', min: 2), first: false),
           b(priv, t(6, 1, 'Done ✅', min: 3, reply: {'id': 5, 'sender_id': 2, 'sender_name': 'Emma Wilson', 'type': 'text', 'text': 'Check this: https://hushavia.com/plan'})),
-          b(priv, t(7, 2, 'یہ پیغام اردو میں ہے، وقت الگ سطر پر رہے گا', min: 4)),
+          b(priv, t(7, 2, 'I’ll bring the notes as well. See you tomorrow!', min: 4)),
           b(priv, t(8, 1, 'Great news!', min: 5, reactions: [{'emoji': '❤️', 'count': 1}, {'emoji': '👍', 'count': 1}])),
           b(priv, t(9, 2, 'Forwarded text with a longer line to see wrapping in the bubble', min: 6, fwd: 'Global Sports')),
           b(priv, t(10, 1, '🎉', min: 7)),
@@ -338,8 +338,8 @@ void main() {
           b(group, t(5, 4, 'I will bring dessert', min: 3, sender: sara, reply: {'id': 2, 'sender_id': 3, 'sender_name': 'Daniel Brooks', 'type': 'text', 'text': 'Dinner at 8'})),
           AlbumBubble(chat: group, isMine: false, senderName: 'Daniel Brooks', sender: ali, showAvatar: true, items: [for (var i = 0; i < 4; i++) t(40 + i, 3, '', min: 5, album: 'a3', type: 'image', sender: ali)]),
           b(group, Message.fromJson({'id': 60, 'chat_id': 5, 'sender_id': 1, 'type': 'poll', 'created_at': day.add(const Duration(minutes: 4)).toIso8601String(),
-            'poll': {'id': 1, 'question': 'Kis din milna hai?', 'total_voters': 5, 'anonymous': false, 'my_votes': [0], 'options': [{'text': 'Saturday', 'votes': 3}, {'text': 'Sunday', 'votes': 2}]}})),
-          AlbumBubble(chat: group, isMine: true, items: [for (var i = 0; i < 2; i++) t(50 + i, 1, i == 0 ? 'Yeh dekho' : '', min: 6, album: 'a4', type: 'image')]),
+            'poll': {'id': 1, 'question': 'Which day should we meet?', 'total_voters': 5, 'anonymous': false, 'my_votes': [0], 'options': [{'text': 'Saturday', 'votes': 3}, {'text': 'Sunday', 'votes': 2}]}})),
+          AlbumBubble(chat: group, isMine: true, items: [for (var i = 0; i < 2; i++) t(50 + i, 1, i == 0 ? 'Take a look!' : '', min: 6, album: 'a4', type: 'image')]),
         ];
     await show(Builder(builder: (c) => bubbles(group, groupRows())), 'chat-group');
     await show(Builder(builder: (c) => bubbles(group, groupRows())), 'chat-group-dark', dark: true);

@@ -2842,7 +2842,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (canSend && !chat.isSavedMessages) ...[
             const SizedBox(height: 14),
             Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-              for (final g in ['👋 Hi!', 'Hello 🙂', 'Salam 🤝'])
+              for (final g in ['👋 Hi!', 'Hello 🙂', 'Nice to meet you 🤝'])
                 ActionChip(
                   label: Text.rich(TextSpan(children: taliSpans(g, const TextStyle(fontWeight: FontWeight.w700)))),
                   onPressed: () => _store.sendText(chatId, g),
