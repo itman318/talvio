@@ -2272,6 +2272,30 @@ class _ChatScreenState extends State<ChatScreen> {
               child: _messageList(chat, messages, store),
             ),
           ),
+          // messages scrolling up under the status bar and the floating header fade out instead of
+          // showing through behind the clock and the frosted capsule (like the message bar below)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: (_topH > MediaQuery.paddingOf(context).top + _headerH ? _topH : MediaQuery.paddingOf(context).top + _headerH) + 18,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, 0.78, 1],
+                    colors: [
+                      ChatColors.of(context).background,
+                      ChatColors.of(context).background.withValues(alpha: 0.92),
+                      ChatColors.of(context).background.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
           Positioned(
             top: 0,
             left: 0,

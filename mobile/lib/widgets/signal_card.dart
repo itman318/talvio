@@ -12,6 +12,51 @@ import 'premium.dart';
 const _buy = Color(0xFF17A061);
 const _sell = Color(0xFFE0464E);
 
+/// "3692-90" → "3690 – 3692": the entry low to high. The server sends this in summary.entry_text;
+/// this copy covers a card that is still on its way.
+String signalEntryText(Map<String, dynamic> s) {
+  final sum = s['summary'];
+  if (sum is Map && sum['entry_text'] is String && (sum['entry_text'] as String).isNotEmpty) return sum['entry_text'] as String;
+  final raw = '${s['entry'] ?? ''}'.trim();
+  final m = RegExp(r'^([\d.]+)\s*(?:-|–|—|~|/|to)\s*([\d.]+)$', caseSensitive: false).firstMatch(raw);
+  if (m == null) return raw;
+  var a = m.group(1)!, b = m.group(2)!;
+  if (b.length < a.length && !b.contains('.') && !a.substring(a.length - b.length).contains('.')) b = a.substring(0, a.length - b.length) + b;
+  final x = double.tryParse(a), y = double.tryParse(b);
+  if (x == null || y == null) return raw;
+  if (x == y) return a;
+  return x < y ? '$a – $b' : '$b – $a';
+}
+
+String _signed(num v) => v > 0 ? '+${_n(v)}' : v < 0 ? '−${_n(v.abs())}' : '0';
+String _n(num v) => v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(v.abs() >= 10 ? 1 : 2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+/// "+250 pips" and "R:R 1:3.6" (or "−1R") from summary.outcome; null when there is no result yet.
+(String amount, String? rr, num sign)? signalResult(Object? outcome) {
+  if (outcome is! Map) return null;
+  final pips = outcome['pips'], points = outcome['points'], rr = outcome['rr'];
+  final v = (pips ?? points) as num?;
+  if (v == null) return null;
+  final amount = '${_signed(v)} ${pips != null ? 'pips' : 'points'}';
+  String? ratio;
+  if (rr is num && rr > 0) ratio = 'R:R 1:${_n((rr * 10).round() / 10)}';
+  if (rr is num && rr < 0) ratio = '−${_n((rr.abs() * 10).round() / 10)}R';
+  return (amount, ratio, v);
+}
+
+String _when(DateTime t) {
+  final now = DateTime.now();
+  final today = t.year == now.year && t.month == now.month && t.day == now.day;
+  return today ? messageTime(t) : '${shortDate(t)}, ${messageTime(t)}';
+}
+
+String _span(Duration d) {
+  if (d.inMinutes < 1) return 'under a minute';
+  if (d.inHours < 1) return '${d.inMinutes}m';
+  if (d.inDays < 1) return d.inMinutes % 60 == 0 ? '${d.inHours}h' : '${d.inHours}h ${d.inMinutes % 60}m';
+  return d.inHours % 24 == 0 ? '${d.inDays}d' : '${d.inDays}d ${d.inHours % 24}h';
+}
+
 /// A trade signal: Buy / Sell, symbol, entry, stop loss, take profits and what happened to it.
 /// The poster (or an admin) taps it to mark a TP / the SL / breakeven / closed / cancelled.
 class SignalCard extends StatelessWidget {
@@ -37,6 +82,11 @@ class SignalCard extends StatelessWidget {
     final side = sell ? _sell : _buy;
     final tps = (s['tps'] as List? ?? const []).map((t) => Map<String, dynamic>.from(t as Map)).toList();
     final closed = s['status'] == 'closed';
+    final summary = s['summary'] is Map ? Map<String, dynamic>.from(s['summary'] as Map) : null;
+    final outcome = summary?['outcome'] is Map ? Map<String, dynamic>.from(summary!['outcome'] as Map) : null;
+    final result = signalResult(outcome);
+    final closedRaw = summary?['closed_at'] ?? (closed ? s['closed_at'] ?? s['updated_at'] : null);
+    final closedAt = closedRaw is String ? DateTime.tryParse(closedRaw)?.toLocal() : null;
     // inside my own (coloured) bubble the card is a light glass panel with white text
     final ink = isMine ? Colors.white : dark ? const Color(0xFFF1EEF6) : const Color(0xFF23212B);
     final soft = isMine ? Colors.white.withValues(alpha: 0.72) : dark ? const Color(0xFFA9A4B8) : const Color(0xFF6D6879);
@@ -99,13 +149,52 @@ class SignalCard extends StatelessWidget {
           const SizedBox(height: 8),
           Divider(height: 1, color: soft.withValues(alpha: 0.2)),
           const SizedBox(height: 6),
-          row('Entry', '${s['entry']}'),
+          row('Entry', signalEntryText(s)),
           row('Stop loss', '${s['sl']}',
               color: isMine ? const Color(0xFFFFB3B6) : _sell, struck: s['sl_hit'] == true, mark: s['sl_hit'] == true ? const Icon(Icons.cancel_rounded, color: _sell, size: 18) : null),
           for (var i = 0; i < tps.length; i++)
             row('TP${i + 1}', '${tps[i]['price']}',
                 color: tps[i]['hit'] == true ? (isMine ? const Color(0xFF9CF2C4) : _buy) : ink,
                 mark: tps[i]['hit'] == true ? const Icon(Icons.check_circle_rounded, color: _buy, size: 18) : null),
+          if (result != null) ...[
+            const SizedBox(height: 6),
+            Divider(height: 1, color: soft.withValues(alpha: 0.2)),
+            const SizedBox(height: 6),
+            Row(children: [
+              SizedBox(
+                width: 74,
+                child: Text(outcome?['final'] == true ? 'Result' : 'So far', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: soft)),
+              ),
+              Expanded(
+                child: Text(result.$1,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: result.$3 > 0 ? (isMine ? const Color(0xFF9CF2C4) : _buy) : result.$3 < 0 ? (isMine ? const Color(0xFFFFB3B6) : _sell) : ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    )),
+              ),
+              if (result.$2 != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: (isMine ? Colors.white : ink).withValues(alpha: isMine ? 0.18 : 0.07), borderRadius: BorderRadius.circular(8)),
+                  child: Text(result.$2!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+            ]),
+          ],
+          const SizedBox(height: 8),
+          Row(children: [
+            Icon(Icons.schedule_rounded, size: 13, color: soft),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                closedAt == null
+                    ? 'Opened ${_when(message.createdAt)}'
+                    : 'Opened ${_when(message.createdAt)} · Closed ${_when(closedAt)} · ${_span(closedAt.difference(message.createdAt))}',
+                style: TextStyle(fontSize: 11.5, color: soft),
+              ),
+            ),
+          ]),
           if (canManage && !closed)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -326,6 +415,98 @@ class _SignalStatsTileState extends State<SignalStatsTile> {
               trailing: Text(switch (r['result']) { 'win' => 'Won', 'loss' => 'Lost', 'be' => 'Breakeven', _ => 'Cancelled' }),
             ),
           const SizedBox(height: 8),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A TP / SL / close update posted under a signal: drawn in the card's colours instead of a plain
+/// line of text. Tapping it jumps to the signal.
+class SignalUpdateView extends StatelessWidget {
+  const SignalUpdateView({super.key, required this.data, required this.isMine, this.onTap});
+  final Map<String, dynamic> data;
+  final bool isMine;
+  final VoidCallback? onTap;
+
+  static Map<String, dynamic>? of(Message m) {
+    final u = m.meta?['signal_update'];
+    return m.type == 'text' && u is Map ? Map<String, dynamic>.from(u) : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final mine = isMine && !softMineOf(context);
+    final ink = mine ? Colors.white : dark ? const Color(0xFFF1EEF6) : const Color(0xFF23212B);
+    final soft = mine ? Colors.white.withValues(alpha: 0.72) : dark ? const Color(0xFFA9A4B8) : const Color(0xFF6D6879);
+    final sell = data['side'] == 'sell';
+    final index = data['index'] is num ? (data['index'] as num).toInt() : null;
+    final hit = data['hit'] is num ? (data['hit'] as num).toInt() : 0;
+    final targets = data['targets'] is num ? (data['targets'] as num).toInt() : 0;
+    final price = data['price'] == null ? null : '${data['price']}';
+    final (IconData icon, Color tone, String title, String sub) = switch (data['event']) {
+      'tp' => (
+          Icons.flag_rounded,
+          _buy,
+          'TP${(index ?? 0) + 1} hit${price != null ? ' · $price' : ''}',
+          targets > 0 && hit >= targets ? 'All targets reached' : 'Target $hit of $targets reached',
+        ),
+      'sl' => (Icons.cancel_rounded, _sell, 'Stop loss hit${price != null ? ' · $price' : ''}', 'Signal closed'),
+      'sl_after_tp' => (Icons.verified_rounded, _buy, 'Stopped out after $hit target${hit == 1 ? '' : 's'}', 'Closed in profit'),
+      'be' => (Icons.horizontal_rule_rounded, Brand.amber, 'Closed at breakeven', 'No profit, no loss'),
+      'close' => (Icons.verified_rounded, _buy, 'Closed in profit', 'Signal closed'),
+      'cancel' => (Icons.block_rounded, soft, 'Signal cancelled', 'The entry was never reached'),
+      _ => (Icons.insights_rounded, Brand.primary, 'Signal updated', ''),
+    };
+    final result = signalResult(data['outcome']);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 260,
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: mine ? Colors.white.withValues(alpha: 0.13) : tone.withValues(alpha: dark ? 0.16 : 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: mine ? Colors.white.withValues(alpha: 0.25) : tone.withValues(alpha: 0.35)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(11)),
+            child: Icon(icon, color: Colors.white, size: 19),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                  decoration: BoxDecoration(color: sell ? _sell : _buy, borderRadius: BorderRadius.circular(6)),
+                  child: Text(sell ? 'SELL' : 'BUY', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5, letterSpacing: 0.5)),
+                ),
+                const SizedBox(width: 6),
+                Flexible(child: Text('${data['symbol'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft))),
+              ]),
+              const SizedBox(height: 4),
+              Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
+              if (sub.isNotEmpty) Text(sub, style: TextStyle(fontSize: 12.5, color: soft)),
+              if (result != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  [result.$1, if (result.$2 != null) result.$2!].join(' · '),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: result.$3 > 0 ? (mine ? const Color(0xFF9CF2C4) : _buy) : result.$3 < 0 ? (mine ? const Color(0xFFFFB3B6) : _sell) : ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ]),
+          ),
         ]),
       ),
     );

@@ -146,6 +146,7 @@
       case 'gift': return `🎁 Gift: ${(m.meta && m.meta.gift && m.meta.gift.name) || 'coins'}`;
       case 'giveaway': return '🎉 Giveaway';
       case 'crypto': return m.meta && m.meta.crypto && m.meta.crypto.invoice ? '🧾 Invoice' : '💸 Crypto';
+      case 'signal': { const sg = m.meta && m.meta.signal; return sg ? `${sg.side === 'sell' ? '🔴' : '🟢'} ${String(sg.side).toUpperCase()} ${sg.symbol}` : '📈 Trade signal'; }
       case 'call': {
         const c = (m.meta && m.meta.call) || {};
         if (c.status === 'missed' || c.status === 'busy') return '📞 Missed call';
@@ -865,10 +866,11 @@
     const mine = isMine(c, m);
     const showSender = c.type === 'group' && !mine && (!prev || prev.sender_id !== m.sender_id || prev.type === 'system');
     const body = [];
-    if (c.type === 'channel' && !m.thread_id) body.push(el('div', { class: 'who', style: 'color:var(--accent-dark)' }, c.title));
+    if (c.type === 'channel' && !m.thread_id) body.push(el('div', { class: 'who', style: 'color:var(--accent-dark)' }, c.title, c.is_verified ? el('span', { class: 'verified', title: 'Verified by Hushavia' }, ' ✔') : null));
     else if (showSender) body.push(el('div', { class: 'who', style: `color:${GRADS[(m.sender_id || 0) % GRADS.length][1]}` }, userName(m.sender)));
     if (m.forwarded_from) body.push(el('div', { class: 'fwd' }, `Forwarded from ${m.forwarded_from.name}`));
-    if (m.reply_to) {
+    const sigUpdate = m.type === 'text' && m.meta && m.meta.signal_update;
+    if (m.reply_to && !sigUpdate) {
       body.push(el('div', { class: 'reply', onclick: () => scrollToMessage(m.reply_to.id) },
         el('b', {}, m.reply_to.sender_name || c.title), m.reply_to.deleted ? 'Deleted message' : (m.reply_to.text || m.reply_to.type)));
     }
@@ -883,9 +885,10 @@
         : st.reaction ? (mine ? 'You reacted to their story' : 'Reacted to your story') : (mine ? 'You replied to their story' : 'Replied to your story');
       body.push(el('div', { class: 'reply' }, el('b', {}, `📖 ${label}`), st.caption || (st.kind === 'video' ? 'Video story' : 'Photo story')));
     }
+    if (sigUpdate) body.push(signalUpdateView(sigUpdate, m.reply_to && m.reply_to.id));
     if (album) body.push(albumView(album));
     else body.push(...mediaView(m));
-    const text = album ? album.map((x) => x.text).filter(Boolean).join('\n') : ['poll', 'location', 'call', 'sticker', 'contact'].includes(m.type) ? '' : m.text;
+    const text = album ? album.map((x) => x.text).filter(Boolean).join('\n') : ['poll', 'location', 'call', 'sticker', 'contact'].includes(m.type) || sigUpdate ? '' : m.text;
     const shown = text ? text.replace(/^(\s*)\[ \] /gm, '$1☐ ').replace(/^(\s*)\[[xX]\] /gm, '$1☑ ') : text;
     if (text) body.push(el('div', { class: `text${onlyTali(text) ? ' big-tali' : ''}` }, linkify(shown)));
     if (m.link_preview && m.type === 'text') {
@@ -1021,6 +1024,7 @@
           } catch (err) { toast(err.message); }
         } }, el('span', { class: 'ic' }, '📎'), el('span', {}, el('div', {}, md ? md.name : 'File'), el('div', { class: 'muted', style: 'font-size:12px' }, md ? fmtSize(md.size) : '')))];
       case 'poll': return [pollView(m)];
+      case 'signal': return [signalView(m)];
       case 'location': {
         const loc = (m.meta && m.meta.location) || {};
         const live = m.meta && m.meta.live;
@@ -1120,6 +1124,76 @@
       }
       default: return [];
     }
+  }
+
+  // ------------------------------------------------------------------ trade signals (same card as the app)
+  function signalEntry(sg) {
+    const sum = sg.summary;
+    if (sum && sum.entry_text) return sum.entry_text;
+    return String(sg.entry || '');
+  }
+  const signed = (v) => (v > 0 ? `+${num1(v)}` : v < 0 ? `−${num1(-v)}` : '0');
+  const num1 = (v) => (v % 1 === 0 ? String(v) : String(Math.round(v * 10) / 10));
+  /** ["+250 pips", "R:R 1:3.6", sign] or null */
+  function signalResult(o) {
+    if (!o) return null;
+    const v = o.pips !== undefined && o.pips !== null ? o.pips : o.points;
+    if (v === undefined || v === null) return null;
+    const amount = `${signed(v)} ${o.pips !== undefined && o.pips !== null ? 'pips' : 'points'}`;
+    const rr = typeof o.rr === 'number' ? (o.rr > 0 ? `R:R 1:${num1(o.rr)}` : o.rr < 0 ? `−${num1(-o.rr)}R` : null) : null;
+    return [amount, rr, v];
+  }
+  function whenOf(iso) {
+    const d = new Date(iso);
+    return d.toDateString() === new Date().toDateString() ? timeOf(iso) : `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${timeOf(iso)}`;
+  }
+  function spanOf(ms) {
+    const min = Math.floor(ms / 60000);
+    if (min < 1) return 'under a minute';
+    if (min < 60) return `${min}m`;
+    const h = Math.floor(min / 60);
+    if (h < 24) return min % 60 ? `${h}h ${min % 60}m` : `${h}h`;
+    return h % 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${Math.floor(h / 24)}d`;
+  }
+  function signalView(m) {
+    const sg = (m.meta && m.meta.signal) || {};
+    const sum = sg.summary || {};
+    const sell = sg.side === 'sell';
+    const status = sg.status === 'closed'
+      ? ({ win: ['Won', 'win'], loss: ['Lost', 'loss'], be: ['Breakeven', 'be'], cancelled: ['Cancelled', 'off'] }[sg.result] || ['Closed', 'off'])
+      : sg.status === 'running' ? ['Running', 'run'] : ['Open', 'open'];
+    const row = (label, value, cls, mark) => el('div', { class: 'sig-row' }, el('span', { class: 'sig-l' }, label), el('b', { class: cls || '' }, value), mark ? el('span', { class: `sig-mark ${mark}` }, mark === 'hit' ? '✓' : '✕') : null);
+    const res = signalResult(sum.outcome);
+    const closedAt = sum.closed_at || (sg.status === 'closed' ? sg.closed_at || sg.updated_at : null);
+    return el('div', { class: `sig ${sell ? 'sell' : 'buy'}` },
+      el('div', { class: 'sig-head' }, el('span', { class: 'sig-side' }, sell ? 'SELL' : 'BUY'), el('b', { class: 'sig-sym' }, sg.symbol || ''), el('span', { class: `sig-status ${status[1]}` }, status[0])),
+      row('Entry', signalEntry(sg)),
+      row('Stop loss', String(sg.sl || ''), `loss${sg.sl_hit ? ' struck' : ''}`, sg.sl_hit ? 'miss' : null),
+      (sg.tps || []).map((t, i) => row(`TP${i + 1}`, String(t.price), t.hit ? 'win' : '', t.hit ? 'hit' : null)),
+      res ? el('div', { class: 'sig-row sig-res' }, el('span', { class: 'sig-l' }, sum.outcome.final ? 'Result' : 'So far'),
+        el('b', { class: res[2] > 0 ? 'win' : res[2] < 0 ? 'loss' : '' }, res[0]), res[1] ? el('span', { class: 'sig-rr' }, res[1]) : null) : null,
+      el('div', { class: 'sig-time' }, `🕒 Opened ${whenOf(m.created_at)}${closedAt ? ` · Closed ${whenOf(closedAt)} · ${spanOf(new Date(closedAt) - new Date(m.created_at))}` : ''}`));
+  }
+  function signalUpdateView(u, targetId) {
+    const hit = Number(u.hit || 0);
+    const targets = Number(u.targets || 0);
+    const at = u.price ? ` · ${u.price}` : '';
+    const [icon, tone, title, sub] = {
+      tp: ['⚑', 'win', `TP${Number(u.index || 0) + 1} hit${at}`, targets && hit >= targets ? 'All targets reached' : `Target ${hit} of ${targets} reached`],
+      sl: ['✕', 'loss', `Stop loss hit${at}`, 'Signal closed'],
+      sl_after_tp: ['✓', 'win', `Stopped out after ${hit} target${hit === 1 ? '' : 's'}`, 'Closed in profit'],
+      be: ['–', 'be', 'Closed at breakeven', 'No profit, no loss'],
+      close: ['✓', 'win', 'Closed in profit', 'Signal closed'],
+      cancel: ['⊘', 'off', 'Signal cancelled', 'The entry was never reached'],
+    }[u.event] || ['•', 'open', 'Signal updated', ''];
+    const res = signalResult(u.outcome);
+    return el('div', { class: `sig-up ${tone}`, onclick: targetId ? () => scrollToMessage(targetId) : null },
+      el('span', { class: 'sig-up-ic' }, icon),
+      el('div', {},
+        el('div', { class: 'sig-up-top' }, el('span', { class: `sig-side ${u.side === 'sell' ? 'sell' : 'buy'}` }, u.side === 'sell' ? 'SELL' : 'BUY'), ` ${u.symbol || ''}`),
+        el('b', {}, title),
+        sub ? el('div', { class: 'muted', style: 'font-size:12.5px' }, sub) : null,
+        res ? el('div', { class: `sig-up-res ${res[2] > 0 ? 'win' : res[2] < 0 ? 'loss' : ''}` }, [res[0], res[1]].filter(Boolean).join(' · ')) : null));
   }
 
   function pollView(m) {

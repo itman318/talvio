@@ -9,7 +9,7 @@
   --accent: #6D4AFF; --accent-dark: #5232E0; --rose: #E0417A; --mint: #10B39A; --ink: #151A2E;
   --chat-bg: #eef1f7; --dots: #e1e5ee;
   --mine: linear-gradient(135deg, #1B2138, #2A3152); --mine-text: #ffffff; --mine-meta: rgba(255,255,255,.62); --other: #ffffff;
-  --tint: rgba(239,90,60,.10); --hover: #f1f3f8; --active: #151A2E; --danger: #e5484d;
+  --tint: rgba(109,74,255,.10); --hover: #f1f3f8; --active: #151A2E; --danger: #e5484d;
   --shadow: 0 2px 10px rgba(27,33,56,.06); --grad: linear-gradient(135deg, #6D4AFF, #E0417A); --btn: #151A2E;
   color-scheme: light;
 }
@@ -17,13 +17,13 @@
   :root:not([data-theme="light"]) {
     --bg: #0b0d17; --panel: #131628; --side: #111426; --line: #222640; --text: #eceef6; --muted: #a3a8bc;
     --chat-bg: #0b0d17; --dots: #161a2c; --mine: #2a3052; --other: #171a2c; --hover: #1b1f36;
-    --active: #262b49; --accent-dark: #9A82FF; --tint: rgba(255,138,110,.12); --btn: #6D4AFF; color-scheme: dark;
+    --active: #262b49; --accent-dark: #9A82FF; --tint: rgba(154,130,255,.14); --btn: #6D4AFF; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
     --bg: #0b0d17; --panel: #131628; --side: #111426; --line: #222640; --text: #eceef6; --muted: #a3a8bc;
     --chat-bg: #0b0d17; --dots: #161a2c; --mine: #2a3052; --other: #171a2c; --hover: #1b1f36;
-    --active: #262b49; --accent-dark: #9A82FF; --tint: rgba(255,138,110,.12); --btn: #6D4AFF; color-scheme: dark;
+    --active: #262b49; --accent-dark: #9A82FF; --tint: rgba(154,130,255,.14); --btn: #6D4AFF; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -123,7 +123,7 @@ img.sticker { width: 160px; height: 160px; object-fit: contain; display: block; 
 .file .ic { width: 40px; height: 40px; border-radius: 14px; background: var(--grad); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
 .poll .opt { margin: 6px 0; cursor: pointer; }
 .poll .bar { height: 4px; background: var(--line); border-radius: 2px; margin-top: 3px; }
-.poll .bar i { display: block; height: 4px; background: var(--grad); border-radius: 2px; }
+.poll .bar i { display: block; height: 4px; background: var(--accent); border-radius: 2px; }
 .reacts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 .reacts span { background: var(--tint); border-radius: 12px; padding: 1px 8px; font-size: 12.5px; }
 .reacts span.mine { background: var(--grad); color: #fff; }
@@ -233,3 +233,39 @@ img.tali { width: 1.35em; height: 1.35em; vertical-align: -0.3em; margin: 0 1px;
 .btn.soft { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 .dlg .cap { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 6px; text-transform: uppercase; letter-spacing: .6px; }
 .dlg textarea { width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--hover); color: var(--text); font: inherit; resize: vertical; margin: 4px 0 8px; }
+
+/* trade signal card and its TP / SL updates (same look as the app) */
+.sig { --buy: #17A061; --sell: #E0464E; min-width: 240px; max-width: 300px; border: 1px solid color-mix(in srgb, var(--buy) 35%, transparent); border-radius: 16px; padding: 10px 14px 8px; background: var(--panel); margin-bottom: 4px; }
+.sig.sell { border-color: color-mix(in srgb, var(--sell) 35%, transparent); }
+.sig-head { display: flex; align-items: center; gap: 8px; padding-bottom: 7px; margin-bottom: 5px; border-bottom: 1px solid var(--line); }
+.sig-side { background: #17A061; color: #fff; font-weight: 800; font-size: 12px; letter-spacing: .5px; padding: 3px 8px; border-radius: 7px; }
+.sig.sell .sig-side, .sig-side.sell { background: #E0464E; }
+.sig-up .sig-side { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; }
+.sig-sym { flex: 1; font-size: 16px; font-weight: 800; }
+.sig-status { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 20px; background: var(--tint); color: var(--accent-dark); }
+.sig-status.win { background: rgba(23,160,97,.14); color: #17A061; }
+.sig-status.loss { background: rgba(224,70,78,.14); color: #E0464E; }
+.sig-status.be { background: rgba(245,181,68,.18); color: #B7791F; }
+.sig-status.off { background: var(--hover); color: var(--muted); }
+.sig-status.run { background: rgba(60,155,234,.14); color: #3C9BEA; }
+.sig-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.sig-l { width: 70px; color: var(--muted); font-weight: 600; font-size: 13px; flex: none; }
+.sig-row b { flex: 1; font-size: 15px; }
+.sig-row b.win, .sig-up-res.win { color: #17A061; }
+.sig-row b.loss, .sig-up-res.loss { color: #E0464E; }
+.sig-row b.struck { text-decoration: line-through; }
+.sig-mark { width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; background: #17A061; }
+.sig-mark.miss { background: #E0464E; }
+.sig-res { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 6px; }
+.sig-rr { font-size: 12px; font-weight: 700; background: var(--hover); border-radius: 8px; padding: 1px 7px; }
+.sig-time { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+.sig-up { display: flex; gap: 10px; align-items: flex-start; min-width: 230px; max-width: 300px; border-radius: 14px; padding: 9px 12px; margin-bottom: 4px; cursor: pointer; background: rgba(23,160,97,.08); border: 1px solid rgba(23,160,97,.35); }
+.sig-up.loss { background: rgba(224,70,78,.08); border-color: rgba(224,70,78,.35); }
+.sig-up.be { background: rgba(245,181,68,.10); border-color: rgba(245,181,68,.4); }
+.sig-up.off, .sig-up.open { background: var(--hover); border-color: var(--line); }
+.sig-up-ic { width: 32px; height: 32px; flex: none; border-radius: 10px; background: #17A061; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+.sig-up.loss .sig-up-ic { background: #E0464E; }
+.sig-up.be .sig-up-ic { background: #F5B544; }
+.sig-up.off .sig-up-ic, .sig-up.open .sig-up-ic { background: var(--muted); }
+.sig-up-top { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.sig-up-res { font-size: 13px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }

@@ -157,8 +157,13 @@ class MessageBubble extends StatelessWidget {
         ? MineInk.accent
         : isMine
             ? const Color(0xFFDCD3FF)
-            : (dark ? Color.lerp(colorForId(m.senderId ?? 0), Colors.white, 0.38)! : colorForId(m.senderId ?? 0));
-    final hasText = m.text.isNotEmpty && m.type != 'poll' && m.type != 'location';
+            // channel posts have no sender: they use the app's violet, not the colour of user #0
+            : _asChannel
+                ? (dark ? Brand.primaryLight : Brand.primary)
+                : (dark ? Color.lerp(colorForId(m.senderId ?? 0), Colors.white, 0.38)! : colorForId(m.senderId ?? 0));
+    // a TP / SL update under a trade signal is drawn as a small card, not as its fallback text
+    final signalUpdate = SignalUpdateView.of(m);
+    final hasText = m.text.isNotEmpty && m.type != 'poll' && m.type != 'location' && signalUpdate == null;
     final colors = ChatColors.of(context);
     final meta = soft ? const Color(0xFF8A85AD) : isMine ? Colors.white.withAlpha(150) : colors.meta;
     final textColor = soft ? MineInk.ink : isMine ? Colors.white : scheme.onSurface;
@@ -230,7 +235,15 @@ class MessageBubble extends StatelessWidget {
       if (_asChannel && !isMine)
         Padding(
           padding: const EdgeInsets.only(bottom: 2),
-          child: Text(chat.title, style: const TextStyle(color: Brand.primary, fontWeight: FontWeight.w600, fontSize: 13)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: Text(chat.title,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: accent, fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
+            // the real badge, only for channels Hushavia verified
+            if (chat.isVerified)
+              const Padding(padding: EdgeInsets.only(left: 3), child: Icon(Icons.verified_rounded, size: 14, color: Brand.sky)),
+          ]),
         ),
       if (showSender && !isMine && !_asChannel)
         Padding(
@@ -270,7 +283,7 @@ class MessageBubble extends StatelessWidget {
             ),
           ]),
         ),
-      if (m.replyTo != null)
+      if (m.replyTo != null && signalUpdate == null)
         GestureDetector(
           onTap: onReplyTap,
           child: ConstrainedBox(
@@ -311,6 +324,7 @@ class MessageBubble extends StatelessWidget {
         ),
       if (m.quote != null) _quoteBlock(m.quote!, accent, textColor),
       if (m.storyRef != null) _storyBlock(m.storyRef!, accent, textColor),
+      if (signalUpdate != null) SignalUpdateView(data: signalUpdate, isMine: isMine, onTap: m.replyTo != null ? onReplyTap : null),
       if (m.type != 'text' && !mediaOnly) _body(context, accent),
       if (mediaOnly)
         Stack(children: [
