@@ -29,5 +29,8 @@
   },
   "devDependencies": {
     "socket.io-client": "^4.8.1"
+  },
+  "overrides": {
+    "@firebase/util": "1.15.3"
   }
 }
