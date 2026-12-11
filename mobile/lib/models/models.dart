@@ -1153,8 +1153,66 @@ class Topic {
       );
 }
 
-/// **bold**, _italic_, ~strike~, `code`, ||spoiler|| (one line each, not nested).
-final formatRe = RegExp(r'\*\*([^\n]+?)\*\*|(?<![\w\\])_([^\n_]+?)_(?![\w])|(?<![\w~])~([^\n~]+?)~(?![\w~])|`([^`\n]+)`|\|\|([^\n]+?)\|\|');
+/// Inline marks (one line each; bold / italic / strike / underline / link text can hold other marks):
+/// **bold**, _italic_, ~strike~, `code`, ||spoiler||, ++underline++, [text](https://link).
+/// Groups: 1 bold, 2 italic, 3 strike, 4 code, 5 spoiler, 6 underline, 7 link text, 8 link address.
+final formatRe = RegExp(r'\*\*([^\n]+?)\*\*|(?<![\w\\])_([^\n_]+?)_(?![\w])|(?<![\w~])~([^\n~]+?)~(?![\w~])|`([^`\n]+)`|\|\|([^\n]+?)\|\||\+\+([^\n]+?)\+\+|\[([^\]\n]+)\]\((https?://[^\s)]+)\)');
+
+/// One block of a message: plain text, a quote (lines starting with ">") or a code block (``` fences).
+class MarkupBlock {
+  const MarkupBlock(this.kind, this.text, this.start);
+  final String kind; // text | quote | code
+  final String text;
+  final int start; // where the block starts in the message (keeps spoiler positions apart)
+}
+
+final _fence = RegExp(r'^\s*```[A-Za-z0-9_+-]*\s*$');
+
+/// True when the text has a quote or a code block (so the simple one-paragraph path is not enough).
+bool hasMarkupBlocks(String s) => s.startsWith('>') || s.contains('\n>') || s.contains('```');
+
+/// Splits a message into text / quote / code blocks.
+List<MarkupBlock> markupBlocks(String s) {
+  final lines = s.split('\n');
+  final out = <MarkupBlock>[];
+  final buf = <String>[];
+  var kind = 'text';
+  var start = 0, pos = 0;
+  void flush() {
+    if (buf.isNotEmpty) out.add(MarkupBlock(kind, buf.join('\n'), start));
+    buf.clear();
+  }
+
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (_fence.hasMatch(line)) {
+      // a code block only when a closing fence follows
+      final end = lines.indexWhere((l) => l.trim() == '```', i + 1);
+      if (end > i) {
+        flush();
+        out.add(MarkupBlock('code', lines.sublist(i + 1, end).join('\n'), pos));
+        for (var k = i; k <= end; k++) {
+          pos += lines[k].length + 1;
+        }
+        i = end;
+        kind = 'text';
+        start = pos;
+        continue;
+      }
+    }
+    final q = line.startsWith('>');
+    final k = q ? 'quote' : 'text';
+    if (k != kind) {
+      flush();
+      kind = k;
+      start = pos;
+    }
+    buf.add(q ? line.substring(line.startsWith('> ') ? 2 : 1) : line);
+    pos += line.length + 1;
+  }
+  flush();
+  return out;
+}
 
 /// Drops half-emoji left by a cut text (older servers cut previews in the middle of an emoji,
 /// and such a string draws as "�").
@@ -1185,10 +1243,17 @@ String wellFormed(String s) {
 }
 
 /// Text without the formatting marks (chat list, notifications, copy).
-String stripFormatting(String s) => s.replaceAllMapped(formatRe, (m) {
+String stripFormatting(String s) {
+  var t = hasMarkupBlocks(s) ? markupBlocks(s).map((b) => b.text).join('\n') : s;
+  // marks can sit inside each other (**_x_**): a few passes take them all off
+  for (var i = 0; i < 3 && formatRe.hasMatch(t); i++) {
+    t = t.replaceAllMapped(formatRe, (m) {
       if (m.group(5) != null) return '▒▒▒▒';
-      return m.group(1) ?? m.group(2) ?? m.group(3) ?? m.group(4) ?? '';
+      return m.group(1) ?? m.group(2) ?? m.group(3) ?? m.group(4) ?? m.group(6) ?? m.group(7) ?? '';
     });
+  }
+  return t;
+}
 
 /// Effect that fits a text by itself ("Happy birthday" → balloons), or null.
 String? autoEffectFor(String text) {

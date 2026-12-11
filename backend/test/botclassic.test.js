@@ -80,9 +80,12 @@ test.after(async () => {
 });
 
 test('formatting: HTML, MarkdownV2 and Markdown become Hushavia marks', () => {
-  assert.equal(classic.formatText('<b>Buy</b> <i>XAUUSD</i> &amp; <code>2350</code> <a href="https://t.co/x">chart</a><br>TP', 'HTML'), '**Buy** _XAUUSD_ & `2350` chart (https://t.co/x)\nTP');
+  assert.equal(classic.formatText('<b>Buy</b> <i>XAUUSD</i> &amp; <code>2350</code> <a href="https://t.co/x">chart</a><br>TP', 'HTML'), '**Buy** _XAUUSD_ & `2350` [chart](https://t.co/x)\nTP');
+  assert.equal(classic.formatText('<blockquote>Entry 2350\nSL 2340</blockquote>Go <u>now</u>', 'HTML'), '> Entry 2350\n> SL 2340\nGo ++now++');
+  assert.equal(classic.formatText('<a href="tg://user?id=1">him</a>', 'HTML'), 'him (tg://user?id=1)');
   assert.equal(classic.formatText('*Done* \\! SL\\: 2340 _now_', 'MarkdownV2'), '**Done** ! SL: 2340 _now_');
-  assert.equal(classic.formatText('*bold* [site](https://a.b)', 'Markdown'), '**bold** site (https://a.b)');
+  assert.equal(classic.formatText('*bold* [site](https://a.b)', 'Markdown'), '**bold** [site](https://a.b)');
+  assert.equal(classic.formatText('__under__ text', 'MarkdownV2'), '++under++ text');
   assert.equal(classic.formatText('plain *x*', undefined), 'plain *x*');
 });
 

@@ -173,9 +173,15 @@ function previewRaw(message) {
     case 'contact':
       return `👤 ${(message.meta && message.meta.contact && message.meta.contact.name) || 'Contact'}`;
     default:
-      // **bold** _italic_ ~strike~ `code` → plain; ||spoiler|| stays hidden
+      // **bold** _italic_ ~strike~ ++underline++ `code` [text](link) "> quote" ``` → plain; ||spoiler|| stays hidden
       return String(message.text || '')
+        .replace(/^\s*```[A-Za-z0-9_+-]*\s*$/gm, '')
+        .replace(/^> ?/gm, '')
+        .replace(/\n{2,}/g, '\n')
+        .trim()
         .replace(/\|\|([^\n]+?)\|\|/g, '▒▒▒▒')
+        .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
+        .replace(/\+\+([^\n]+?)\+\+/g, '$1')
         .replace(/\*\*([^\n]+?)\*\*/g, '$1')
         .replace(/`([^`\n]+)`/g, '$1')
         .replace(/(^|[^\w~])~([^\n~]+?)~(?![\w~])/g, '$1$2')

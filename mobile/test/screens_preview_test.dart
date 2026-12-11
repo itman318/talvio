@@ -30,6 +30,7 @@ import 'package:chatapp/screens/premium_screens.dart';
 import 'package:chatapp/state/auth_state.dart';
 import 'package:chatapp/state/chat_store.dart';
 import 'package:chatapp/theme/brand.dart';
+import 'package:chatapp/widgets/tali_emoji.dart';
 import 'package:chatapp/widgets/coin_cards.dart';
 import 'package:chatapp/widgets/album_view.dart';
 import 'package:chatapp/widgets/extras.dart';
@@ -320,6 +321,15 @@ void main() {
           AlbumBubble(chat: priv, isMine: true, items: [for (var i = 0; i < 3; i++) t(20 + i, 1, '', min: 8, album: 'a1', type: 'image')]),
           AlbumBubble(chat: priv, isMine: false, items: [for (var i = 0; i < 5; i++) t(30 + i, 2, i == 0 ? 'Trip photos 🌄' : '', min: 9, album: 'a2', type: 'image')]),
         ];
+    List<Widget> fmtRows() => [
+          DateChip(date: day),
+          b(priv, t(70, 2, '**Gold** analysis for today — ++H4++ chart\n\n> 🟢 **BUY SETUP**\n> **Entry:** 3640–3642\n> **SL:** 3634\n> **TP1:** 3650\n> **TP2:** 3660\n\nMore on [our website](https://hushavia.com) and _**bold italic**_ too.')),
+          b(priv, t(71, 1, 'Here is the code:\n```\nlot = balance * 0.01\nrisk = 1%\n```\n~old~ ++new++ `mono` ||spoiler||', min: 2)),
+          b(priv, t(72, 2, '> Line 1\n> Line 2\n> Line 3\n> Line 4\n> Line 5\n> Line 6\n> Line 7\n> Line 8\nA long quote folds.', min: 3)),
+        ];
+    await show(Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: TextField(maxLines: null, controller: EmojiTextController(text: '**Gold** ++sell++ _now_\n> **Entry:** 3750\n> SL 3760\nSee [chart](https://hushavia.com)\n```\nlot = 0.10\n```')))), 'composer-formatting');
+    await show(Builder(builder: (c) => bubbles(priv, fmtRows())), 'chat-formatting');
+    await show(Builder(builder: (c) => bubbles(priv, fmtRows())), 'chat-formatting-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(priv, privRows())), 'chat-private');
     await show(Builder(builder: (c) => bubbles(priv, privRows())), 'chat-private-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(priv, privRows())), 'chat-private-2', then: () async {

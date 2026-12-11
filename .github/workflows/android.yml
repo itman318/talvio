@@ -138,7 +138,7 @@ jobs:
           flutter test test/wallet_crypto_test.dart 2>&1 | tail -60 | tee ../ci-report/wallet-test.txt
 
       - name: Audio attachment and reply tests
-        run: flutter test test/audio_reply_test.dart
+        run: flutter test test/audio_reply_test.dart test/markup_test.dart
 
       - name: Login start-up and account switching tests
         run: flutter test test/auth_startup_test.dart test/chat_store_session_test.dart test/channel_admin_workflows_test.dart test/chat_cache_reconnect_test.dart

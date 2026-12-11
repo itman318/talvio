@@ -419,6 +419,74 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() {});
   }
 
+  /// Quote: puts "> " before each selected line (or takes it off when they all have it).
+  void _quoteSelection() {
+    final sel = _text.selection;
+    if (!sel.isValid || sel.isCollapsed) return;
+    final t = _text.text;
+    final from = t.lastIndexOf('\n', sel.start - 1) + 1;
+    var to = t.indexOf('\n', sel.end);
+    if (to < 0) to = t.length;
+    final lines = t.substring(from, to).split('\n');
+    final all = lines.every((l) => l.startsWith('>'));
+    final out = lines.map((l) => all ? l.substring(l.startsWith('> ') ? 2 : 1) : '> $l').join('\n');
+    _text.value = TextEditingValue(text: t.replaceRange(from, to, out), selection: TextSelection(baseOffset: from, extentOffset: from + out.length));
+    HapticFeedback.selectionClick();
+    setState(() {});
+  }
+
+  /// Code block: the selection between ``` lines.
+  void _codeBlockSelection() {
+    final sel = _text.selection;
+    if (!sel.isValid || sel.isCollapsed) return;
+    final t = _text.text;
+    final before = sel.textBefore(t), inner = sel.textInside(t), after = sel.textAfter(t);
+    final pre = before.isEmpty || before.endsWith('\n') ? '```\n' : '\n```\n';
+    final post = after.isEmpty || after.startsWith('\n') ? '\n```' : '\n```\n';
+    _text.value = TextEditingValue(
+      text: '$before$pre$inner$post$after',
+      selection: TextSelection(baseOffset: before.length + pre.length, extentOffset: before.length + pre.length + inner.length),
+    );
+    HapticFeedback.selectionClick();
+    setState(() {});
+  }
+
+  /// Link: the selected words open an address (asked for here).
+  Future<void> _linkSelection() async {
+    final sel = _text.selection;
+    if (!sel.isValid || sel.isCollapsed) return;
+    final t = _text.text;
+    final inner = sel.textInside(t).replaceAll('\n', ' ');
+    final ctl = TextEditingController(text: 'https://');
+    final url = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Add link'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(inner, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          TextField(controller: ctl, autofocus: true, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Link address')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('Add')),
+        ],
+      ),
+    );
+    ctl.dispose();
+    if (url == null || !mounted) return;
+    var u = url;
+    if (!u.startsWith('http://') && !u.startsWith('https://')) u = 'https://$u';
+    if (Uri.tryParse(u)?.host.contains('.') != true || u.contains(' ') || u.contains(')')) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That link address doesn’t look right')));
+      return;
+    }
+    final before = sel.textBefore(t), after = sel.textAfter(t);
+    final link = '[$inner]($u)';
+    _text.value = TextEditingValue(text: '$before$link$after', selection: TextSelection.collapsed(offset: before.length + link.length));
+    setState(() => _formatOpen = false);
+  }
+
   Widget _formatBar() {
     final dark = Theme.of(context).brightness == Brightness.dark;
     Widget b(String tip, Widget child, String mark) => Tooltip(
@@ -429,7 +497,10 @@ class _ChatScreenState extends State<ChatScreen> {
             child: SizedBox(width: 44, height: 38, child: Center(child: child)),
           ),
         );
-    const st = TextStyle(fontSize: 17);
+    Widget act(String tip, Widget child, VoidCallback onTap) => Tooltip(
+          message: tip,
+          child: InkWell(borderRadius: BorderRadius.circular(10), onTap: onTap, child: SizedBox(width: 44, height: 38, child: Center(child: child))),
+        );
     return Container(
       margin: const EdgeInsets.fromLTRB(4, 0, 4, 6),
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -439,13 +510,22 @@ class _ChatScreenState extends State<ChatScreen> {
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))],
       ),
       child: Row(children: [
-        b('Bold', const Text('B', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)), '**'),
-        b('Italic', const Text('I', style: TextStyle(fontSize: 17, fontStyle: FontStyle.italic, fontWeight: FontWeight.w600)), '_'),
-        b('Strikethrough', const Text('S', style: TextStyle(fontSize: 17, decoration: TextDecoration.lineThrough, fontWeight: FontWeight.w600)), '~'),
-        b('Monospace', const Text('</>', style: TextStyle(fontSize: 14, fontFamily: 'monospace', fontWeight: FontWeight.w700)), '`'),
-        b('Spoiler', const Icon(Icons.blur_on_rounded, size: 20), '||'),
-        const Spacer(),
-        Text('Format', style: st.copyWith(fontSize: 12.5, color: Brand.muted, fontWeight: FontWeight.w700)),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              b('Bold', const Text('B', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)), '**'),
+              b('Italic', const Text('I', style: TextStyle(fontSize: 17, fontStyle: FontStyle.italic, fontWeight: FontWeight.w600)), '_'),
+              b('Underline', const Text('U', style: TextStyle(fontSize: 17, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)), '++'),
+              b('Strikethrough', const Text('S', style: TextStyle(fontSize: 17, decoration: TextDecoration.lineThrough, fontWeight: FontWeight.w600)), '~'),
+              act('Quote', const Icon(Icons.format_quote_rounded, size: 21), _quoteSelection),
+              act('Link', const Icon(Icons.link_rounded, size: 21), _linkSelection),
+              b('Monospace', const Text('</>', style: TextStyle(fontSize: 14, fontFamily: 'monospace', fontWeight: FontWeight.w700)), '`'),
+              act('Code block', const Icon(Icons.data_object_rounded, size: 20), _codeBlockSelection),
+              b('Spoiler', const Icon(Icons.blur_on_rounded, size: 20), '||'),
+            ]),
+          ),
+        ),
         IconButton(
           tooltip: 'Close',
           visualDensity: VisualDensity.compact,

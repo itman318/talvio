@@ -46,17 +46,20 @@ function fromHtml(s) {
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<a\s+[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, url, text) => {
       const t = text.replace(/<[^>]+>/g, '');
-      return t.trim() === url.trim() ? url : `${t} (${url})`;
+      if (t.trim() === url.trim()) return url;
+      // a link behind words: Hushavia's own [words](address) mark (web addresses only)
+      return /^https?:\/\/[^\s)]+$/i.test(url.trim()) && !/[\]\n]/.test(t) ? `[${t}](${url.trim()})` : `${t} (${url})`;
     })
     .replace(/<\/?(b|strong)(\s[^>]*)?>/gi, '**')
     .replace(/<\/?(i|em)(\s[^>]*)?>/gi, '_')
+    .replace(/<\/?(u|ins)(\s[^>]*)?>/gi, '++')
     .replace(/<\/?(s|strike|del)(\s[^>]*)?>/gi, '~')
     .replace(/<tg-spoiler>|<\/tg-spoiler>|<span\s+class=["']tg-spoiler["']>/gi, '||')
-    .replace(/<pre[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi, (_, c) => c)
-    .replace(/<\/?pre[^>]*>/gi, '')
+    .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, q) => `${q.trim().split('\n').map((l) => `> ${l}`).join('\n')}\n`)
+    .replace(/<pre[^>]*>\s*(?:<code[^>]*>)?([\s\S]*?)(?:<\/code>)?\s*<\/pre>/gi, (_, c) => `\n\`\`\`\n${c.replace(/^\n+|\n+$/g, '')}\n\`\`\`\n`)
     .replace(/<code[^>]*>([^<\n]*)<\/code>/gi, '`$1`')
     .replace(/<[^>]+>/g, '');
-  out = decodeEntities(out);
+  out = decodeEntities(out).replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n');
   return out;
 }
 
@@ -65,10 +68,10 @@ function fromMarkdown(s, v2) {
   let t = String(s);
   if (v2) t = t.replace(/\\([\s\S])/g, (_, c) => `\u0000${keep.push(c) - 1}\u0000`);
   t = t
-    .replace(/```[a-zA-Z0-9_+-]*\n?([\s\S]*?)```/g, (_, c) => c)
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, url) => (text === url ? url : `${text} (${url})`))
-    .replace(/__([^_\n]+)__/g, '$1') // underline: no such mark in Hushavia
-    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1**$2**');
+    .replace(/```[a-zA-Z0-9_+-]*\n?([\s\S]*?)```/g, (_, c) => `\`\`\`\n${c.replace(/\n+$/, '')}\n\`\`\``)
+    .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_, text, url) => (text === url ? url : /^https?:\/\//i.test(url) ? `[${text}](${url})` : `${text} (${url})`));
+  t = v2 ? t.replace(/__([^_\n]+)__/g, '++$1++') : t;
+  t = t.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1**$2**');
   if (v2) t = t.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[Number(i)]);
   return t;
 }

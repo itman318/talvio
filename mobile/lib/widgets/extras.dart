@@ -3,6 +3,7 @@ import 'dart:async';
 import '../theme/chat_theme.dart';
 import 'tali_emoji.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../state/chat_store.dart';
 import '../core/prefs.dart';
@@ -144,22 +145,56 @@ class _MessageTextState extends State<MessageText> {
     final accent = Theme.of(context).brightness == Brightness.dark ? Brand.primaryLight : Brand.primaryDeep;
     final fg = base.color ?? Theme.of(context).colorScheme.onSurface;
     final spans = <InlineSpan>[];
+    if (!hasMarkupBlocks(text)) {
+      spans.addAll(_inline(text, base, accent, fg, 0));
+    } else {
+      final blocks = markupBlocks(text);
+      for (var i = 0; i < blocks.length; i++) {
+        final bl = blocks[i];
+        if (i > 0) spans.add(TextSpan(text: '\n', style: base));
+        if (bl.kind == 'text') {
+          spans.addAll(_inline(bl.text, base, accent, fg, bl.start));
+        } else if (bl.kind == 'quote') {
+          spans.add(WidgetSpan(child: _quote(bl, base, accent, fg)));
+        } else {
+          spans.add(WidgetSpan(child: _code(bl.text, base, fg)));
+        }
+      }
+    }
+    if (widget.trailing != null) spans.add(widget.trailing!);
+    return Text.rich(TextSpan(style: base, children: spans));
+  }
+
+  /// Inline marks; bold / italic / strike / underline hold other marks inside them.
+  List<InlineSpan> _inline(String text, TextStyle base, Color accent, Color fg, int off) {
+    final spans = <InlineSpan>[];
     var last = 0;
+    TextStyle deco(TextStyle st, TextDecoration d) =>
+        st.copyWith(decoration: st.decoration == null || st.decoration == TextDecoration.none ? d : TextDecoration.combine([st.decoration!, d]), decorationColor: st.color ?? fg);
     for (final m in formatRe.allMatches(text)) {
       if (m.start > last) spans.addAll(_linked(text.substring(last, m.start), base, accent));
       if (m.group(1) != null) {
-        spans.addAll(_linked(m.group(1)!, base.copyWith(fontWeight: FontWeight.w800), accent));
+        spans.addAll(_inline(m.group(1)!, base.copyWith(fontWeight: FontWeight.w800), accent, fg, off + m.start + 2));
       } else if (m.group(2) != null) {
-        spans.addAll(_linked(m.group(2)!, base.copyWith(fontStyle: FontStyle.italic), accent));
+        spans.addAll(_inline(m.group(2)!, base.copyWith(fontStyle: FontStyle.italic), accent, fg, off + m.start + 1));
       } else if (m.group(3) != null) {
-        spans.addAll(_linked(m.group(3)!, base.copyWith(decoration: TextDecoration.lineThrough, decorationColor: fg), accent));
+        spans.addAll(_inline(m.group(3)!, deco(base, TextDecoration.lineThrough), accent, fg, off + m.start + 1));
+      } else if (m.group(6) != null) {
+        spans.addAll(_inline(m.group(6)!, deco(base, TextDecoration.underline), accent, fg, off + m.start + 2));
       } else if (m.group(4) != null) {
         spans.add(TextSpan(
           text: m.group(4),
           style: base.copyWith(fontFamily: 'monospace', fontSize: (base.fontSize ?? 15) * 0.92, backgroundColor: fg.withValues(alpha: 0.1)),
         ));
+      } else if (m.group(7) != null) {
+        final url = m.group(8)!;
+        spans.add(TextSpan(
+          text: stripFormatting(m.group(7)!),
+          style: base.copyWith(color: accent, decoration: TextDecoration.underline, decorationColor: accent),
+          recognizer: widget.preview ? null : _tap(() => _openTextLink(url)),
+        ));
       } else {
-        final at = m.start;
+        final at = off + m.start;
         final shown = widget.preview || _shown.contains(at);
         spans.add(TextSpan(
           text: m.group(5),
@@ -177,8 +212,94 @@ class _MessageTextState extends State<MessageText> {
       last = m.end;
     }
     if (last < text.length) spans.addAll(_linked(text.substring(last), base, accent));
-    if (widget.trailing != null) spans.add(widget.trailing!);
-    return Text.rich(TextSpan(style: base, children: spans));
+    return spans;
+  }
+
+  /// A link behind other words: the address is shown first, so a harmless-looking word can't hide
+  /// where it really goes. Hushavia links open in the app.
+  Future<void> _openTextLink(String url) async {
+    final call = callCodeFromLink(url);
+    if (call != null) {
+      openCallLink(context, call);
+      return;
+    }
+    if (parseChatLink(url) != null) {
+      openChatLink(context, url);
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Open this link?'),
+        content: SelectableText(url),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Open')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  /// Lines starting with ">": a box with a bar on the left and a quote mark; long quotes fold to 6 lines.
+  Widget _quote(MarkupBlock b, TextStyle base, Color accent, Color fg) {
+    final lightText = fg.computeLuminance() > 0.55;
+    final bar = lightText ? fg.withValues(alpha: 0.85) : accent;
+    final long = '\n'.allMatches(b.text).length >= 6 || b.text.length > 420;
+    final open = widget.preview || _shown.contains(-1 - b.start);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      decoration: BoxDecoration(color: bar.withValues(alpha: lightText ? 0.16 : 0.09), borderRadius: BorderRadius.circular(8)),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(11, 6, 24, 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text.rich(TextSpan(style: base, children: _inline(b.text, base, accent, fg, b.start)), maxLines: long && !open ? 6 : null, overflow: long && !open ? TextOverflow.ellipsis : null),
+            if (long)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => open ? _shown.remove(-1 - b.start) : _shown.add(-1 - b.start)),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(open ? 'Show less' : 'Show more', style: base.copyWith(color: bar, fontWeight: FontWeight.w700, fontSize: (base.fontSize ?? 15) * 0.85)),
+                ),
+              ),
+          ]),
+        ),
+        Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 3, color: bar)),
+        Positioned(top: 4, right: 5, child: Icon(Icons.format_quote_rounded, size: 15, color: bar)),
+      ]),
+    );
+  }
+
+  /// ``` fenced lines: monospace box that scrolls sideways, with a copy button.
+  Widget _code(String code, TextStyle base, Color fg) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      decoration: BoxDecoration(color: fg.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
+      child: Stack(children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(10, 8, 34, 8),
+          child: Text(code, style: base.copyWith(fontFamily: 'monospace', fontSize: (base.fontSize ?? 15) * 0.88, height: 1.35)),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IconButton(
+            tooltip: 'Copy code',
+            visualDensity: VisualDensity.compact,
+            iconSize: 16,
+            icon: Icon(Icons.copy_rounded, color: fg.withValues(alpha: 0.6)),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: code));
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Code copied'), duration: Duration(seconds: 1)));
+            },
+          ),
+        ),
+      ]),
+    );
   }
 }
 
