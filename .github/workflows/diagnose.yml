@@ -22,7 +22,7 @@ jobs:
           mkdir -p /tmp/fa && cp backend/package.json /tmp/fa/ && cd /tmp/fa
           npm install --omit=dev --no-audit --no-fund --loglevel=verbose > /tmp/fa.log 2>&1 || true
           echo "installed: $(node -p "try{require('./node_modules/firebase-admin/package.json').version}catch(e){'NO'}")"
-          grep -n -B40 "reify failed optional dependency" /tmp/fa.log | grep -iE "error|ERR|stack|code|engine|script|gyp|signal|fail|warn" | grep -v "http fetch" | head -60
+          sed -n '/reify failed optional dependency/q;p' /tmp/fa.log | grep -v "http fetch" | tail -45
           grep -iE "EBADENGINE|notsup|ELIFECYCLE|errno|npm error" /tmp/fa.log | head -20
       - name: Run checks on the server
         env:
