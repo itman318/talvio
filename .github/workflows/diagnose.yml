@@ -24,7 +24,9 @@ jobs:
           echo "installed: $(node -p "try{require('./node_modules/firebase-admin/package.json').version}catch(e){'NO'}")"
           L=$(ls -t ~/.npm/_logs/*debug-0.log | head -1)
           grep -nE "firebase-admin|@firebase/util|database-types" "$L" | grep -viE "http (fetch|cache)|placeDep|fetch manifest" | head -25
-          n=$(grep -n "reify failed optional dependency" "$L" | head -1 | cut -d: -f1)
+          n=$(grep -n "reify failed optional dependency.*@firebase" "$L" | head -1 | cut -d: -f1)
+          grep -n "engines\|EBADENGINE\|notsup\|Unsupported\|checkEngine\|checkPlatform" "$L" | grep -i "firebase\|util" | head -10
+          node -p "JSON.stringify(require('child_process').execSync('npm view @firebase/util@1.15.3 engines os cpu scripts --json').toString())" 2>&1 | head -c 600; echo
           sed -n "$((n-30)),$((n))p" "$L" | grep -v "http fetch\|packumentCache" | cut -c1-300
           grep -iE "EBADENGINE|notsup|ELIFECYCLE|errno|npm error" /tmp/fa.log | head -20
       - name: Run checks on the server
