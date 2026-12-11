@@ -11,6 +11,7 @@ import '../theme/chat_theme.dart';
 class AppPrefs extends ChangeNotifier {
   SharedPreferences? _p;
 
+  bool softLilac = true;
   ThemeMode themeMode = ThemeMode.system;
   double textScale = 1.0;
   final Map<int, String> _drafts = {};
@@ -51,6 +52,7 @@ class AppPrefs extends ChangeNotifier {
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
     final p = _p!;
+    softLilac = p.getBool('soft_lilac') ?? true;
     themeMode = ThemeMode.values[(p.getInt('theme_mode') ?? 0).clamp(0, 2).toInt()];
     textScale = p.getDouble('text_scale') ?? 1.0;
     final drafts = p.getString('drafts');
@@ -95,6 +97,13 @@ class AppPrefs extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------------ appearance
+  void setSoftLilac(bool enabled) {
+    if (softLilac == enabled) return;
+    softLilac = enabled;
+    _p?.setBool('soft_lilac', enabled);
+    notifyListeners();
+  }
+
   void setThemeMode(ThemeMode m) {
     themeMode = m;
     _p?.setInt('theme_mode', m.index);
@@ -143,7 +152,9 @@ class AppPrefs extends ChangeNotifier {
       final own = _p?.getString('chat_look_$chatId');
       if (own != null) return ChatAppearance.fromJson(own);
     }
-    return ChatAppearance.fromJson(_p?.getString('chat_look'));
+    final saved = _p?.getString('chat_look');
+    if (saved == null && softLilac) return const ChatAppearance(themeId: 'soft_lilac', pattern: 'none');
+    return ChatAppearance.fromJson(saved);
   }
 
   bool hasOwnChatAppearance(int chatId) => _p?.containsKey('chat_look_$chatId') ?? false;

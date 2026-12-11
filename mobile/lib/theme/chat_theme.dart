@@ -25,6 +25,8 @@ const chatThemes = <ChatThemeDef>[
   // (the neutrals carry a faint touch of the brand violet, the texture dots are violet-grey: still Hushavia)
   ChatThemeDef('hush', 'Hushavia', [Color(0xFFEFECF8), Color(0xFFE6E7F2)], [Color(0xFF14121C), Color(0xFF171621)], Color(0xFFD8D3EA),
       Color(0xFF282438), [Color(0xFFEDE8FC), Color(0xFFE4DDFA)], [Color(0xFF4B3F7E), Color(0xFF43386F)]),
+  ChatThemeDef('soft_lilac', 'Soft Lilac', [Color(0xFFFAF8FD), Color(0xFFF4EFF9)], [Color(0xFF1B1822), Color(0xFF211D29)],
+      Color(0xFFE6DFEE), Color(0xFF35303F), [Color(0xFFEEE6FB), Color(0xFFE8DCF8)], [Color(0xFF514469), Color(0xFF493B63)]),
   // Sapphire — a clear indigo gradient for my messages, calm white cards for others.
   ChatThemeDef('classic', 'Sapphire', [Color(0xFFEEF1F8), Color(0xFFE7EBF5)], [Color(0xFF0A0D18), Color(0xFF0D1122)], Color(0xFFDDE3EF),
       Color(0xFF161B30), [Color(0xFF3442B8), Color(0xFF5A5CE6)], [Color(0xFF2F3CA6), Color(0xFF4D52D0)]),
