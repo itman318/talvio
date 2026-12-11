@@ -533,6 +533,10 @@ class Message {
         return '🎁 Gift: ${(meta?['gift'] as Map?)?['name'] ?? 'coins'}';
       case 'giveaway':
         return '🎉 Giveaway';
+      case 'signal':
+        final sg = meta?['signal'] as Map?;
+        if (sg == null) return '📈 Trade signal';
+        return '${sg['side'] == 'sell' ? '🔴' : '🟢'} ${'${sg['side']}'.toUpperCase()} ${sg['symbol']}';
       case 'crypto':
         final c = meta?['crypto'] as Map?;
         if (c == null) return '💸 Crypto';

@@ -328,6 +328,18 @@ void main() {
           b(priv, t(72, 2, '> Line 1\n> Line 2\n> Line 3\n> Line 4\n> Line 5\n> Line 6\n> Line 7\n> Line 8\nA long quote folds.', min: 3)),
         ];
     await show(Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: TextField(maxLines: null, controller: EmojiTextController(text: '**Gold** ++sell++ _now_\n> **Entry:** 3750\n> SL 3760\nSee [chart](https://hushavia.com)\n```\nlot = 0.10\n```')))), 'composer-formatting');
+    Message sig(int id, int from, Map<String, dynamic> signal, {String text = ''}) => Message.fromJson({
+          'id': id, 'chat_id': 5, 'sender_id': from, 'type': 'signal', 'text': text, 'meta': {'signal': signal},
+          'created_at': day.add(Duration(minutes: id)).toIso8601String(),
+        });
+    List<Widget> sigRows() => [
+          DateChip(date: day),
+          b(priv, sig(80, 2, {'symbol': 'XAUUSD', 'side': 'sell', 'entry': '3750-3752', 'sl': '3760', 'status': 'running', 'tps': [{'price': '3744', 'hit': true}, {'price': '3730', 'hit': false}, {'price': '3720', 'hit': false}]}, text: 'Wait for the **H1** close')),
+          b(priv, sig(81, 1, {'symbol': 'EURUSD', 'side': 'buy', 'entry': '1.0840', 'sl': '1.0815', 'status': 'open', 'tps': [{'price': '1.0870', 'hit': false}, {'price': '1.0900', 'hit': false}]})),
+          b(priv, sig(82, 2, {'symbol': 'BTC/USDT', 'side': 'buy', 'entry': '97,500', 'sl': '95,900', 'status': 'closed', 'result': 'loss', 'sl_hit': true, 'tps': [{'price': '99,000', 'hit': false}]})),
+        ];
+    await show(Builder(builder: (c) => bubbles(priv, sigRows())), 'chat-signal');
+    await show(Builder(builder: (c) => bubbles(priv, sigRows())), 'chat-signal-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(priv, fmtRows())), 'chat-formatting');
     await show(Builder(builder: (c) => bubbles(priv, fmtRows())), 'chat-formatting-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(priv, privRows())), 'chat-private');

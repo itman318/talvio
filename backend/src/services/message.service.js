@@ -13,7 +13,7 @@ const v = require('../utils/validate');
 const { AppError, badRequest, conflict, forbidden, notFound } = require('../utils/errors');
 
 const EFFECTS = ['confetti', 'hearts', 'balloons', 'fireworks'];
-const SEND_TYPES = ['text', 'image', 'video', 'voice', 'video_note', 'file', 'poll', 'location', 'sticker', 'gif', 'contact', 'crypto', 'gift', 'giveaway'];
+const SEND_TYPES = ['text', 'image', 'video', 'voice', 'video_note', 'file', 'poll', 'location', 'sticker', 'gif', 'contact', 'crypto', 'gift', 'giveaway', 'signal'];
 const SLOW_MODE_VALUES = [0, 10, 30, 60, 300, 900, 3600];
 const MENTION_RE = /(^|[^A-Za-z0-9_@])@([A-Za-z][A-Za-z0-9_]{3,31})/g;
 const MEDIA_KINDS_FOR_TYPE = {
@@ -451,6 +451,10 @@ async function prepareMessage(userId, chat, body, internal = {}) {
     out.mediaId = st.media_id;
     out.meta = { sticker: { id: st.id, pack_id: st.pack_id, emoji: st.emoji, pack_title: st.pack_title } };
     out.text = '';
+  } else if (type === 'signal') {
+    // trade signal card; the text under it is an optional note
+    out.meta = { signal: require('./signal.service').parse(body.signal) }; // eslint-disable-line global-require
+    if (text.length > MAX_CAPTION) throw badRequest('message_too_long', `At most ${MAX_CAPTION} characters`);
   } else if (type === 'crypto') {
     out.meta = await require('./wallet.service').cardMeta(body); // eslint-disable-line global-require
     out.text = '';
@@ -1091,7 +1095,7 @@ async function forwardMessages(userId, body = {}) {
  * "paid" mark belongs to the original chat, so the copy starts unpaid.
  */
 function forwardMeta(r) {
-  if (!r.meta || !['location', 'voice', 'sticker', 'gif', 'contact', 'crypto'].includes(r.type)) return null;
+  if (!r.meta || !['location', 'voice', 'sticker', 'gif', 'contact', 'crypto', 'signal'].includes(r.type)) return null;
   if (r.type === 'crypto' && r.meta.crypto) {
     const { paid_tx, paid_by, paid_at, ...card } = r.meta.crypto; // eslint-disable-line camelcase, no-unused-vars
     return { ...r.meta, crypto: card };

@@ -148,7 +148,11 @@ class _MessageTextState extends State<MessageText> {
     if (!hasMarkupBlocks(text)) {
       spans.addAll(_inline(text, base, accent, fg, 0));
     } else {
-      final blocks = markupBlocks(text);
+      // blank lines around a quote / code box: the box's own margin spaces it
+      final blocks = [
+        for (final bl in markupBlocks(text))
+          if (bl.kind != 'text') bl else if (bl.text.replaceAll('\n', '').trim().isNotEmpty) MarkupBlock('text', bl.text.replaceAll(RegExp(r'^\n+|\n+$'), ''), bl.start),
+      ];
       for (var i = 0; i < blocks.length; i++) {
         final bl = blocks[i];
         if (i > 0) spans.add(TextSpan(text: '\n', style: base));

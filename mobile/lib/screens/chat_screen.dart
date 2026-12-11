@@ -79,6 +79,7 @@ import '../core/chat_export.dart';
 import '../widgets/sticker_widgets.dart';
 import '../widgets/contact_card.dart';
 import '../widgets/emoji_status.dart';
+import '../widgets/signal_card.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.chatId, this.initial, this.quote, this.jumpTo});
@@ -996,6 +997,8 @@ class _ChatScreenState extends State<ChatScreen> {
       if (auth.feature('location')) ('location', Icons.location_on_rounded, 'Location', const [Color(0xFF4FD8A6), Color(0xFF10B37A)]),
       ('contact', Icons.person_rounded, 'Contact', const [Color(0xFF5FD0E6), Color(0xFF1597B8)]),
       ('checklist', Icons.checklist_rounded, 'Checklist', const [Color(0xFF6FCB8C), Color(0xFF2F9D5A)]),
+      if (!(_store.chatById(chatId)?.isChannel ?? false) || (_store.chatById(chatId)?.isAdmin ?? false))
+        ('signal', Icons.candlestick_chart_rounded, 'Signal', const [Color(0xFF3CCB86), Color(0xFF17A061)]),
       if (multi && auth.feature('polls')) ('poll', Icons.bar_chart_rounded, 'Poll', const [Color(0xFFF7D27E), Color(0xFFE0A43A)]),
       if (auth.feature('wallet') && !(_store.chatById(chatId)?.isChannel ?? false))
         ('crypto', Icons.account_balance_wallet_rounded, 'Crypto', const [Color(0xFF3FD8C0), Color(0xFF12B89C)]),
@@ -1085,6 +1088,11 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted) return;
       final c = _store.chatById(chatId) ?? _chat;
       await sendGiftFlow(context, chatId, c?.peer?.firstName ?? 'your friend');
+      return;
+    }
+    if (choice == 'signal') {
+      if (!mounted) return;
+      await composeSignal(context, chatId);
       return;
     }
     if (choice == 'giveaway') {

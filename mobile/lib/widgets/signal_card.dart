@@ -1,0 +1,328 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../models/models.dart';
+import '../state/chat_store.dart';
+import '../theme/brand.dart';
+import '../utils/format.dart';
+import 'premium.dart';
+
+const _buy = Color(0xFF17A061);
+const _sell = Color(0xFFE0464E);
+
+/// A trade signal: Buy / Sell, symbol, entry, stop loss, take profits and what happened to it.
+/// The poster (or an admin) taps it to mark a TP / the SL / breakeven / closed / cancelled.
+class SignalCard extends StatelessWidget {
+  const SignalCard({super.key, required this.message, required this.isMine, required this.chat});
+  final Message message;
+  final bool isMine;
+  final Chat chat;
+
+  static Map<String, dynamic>? of(Message m) {
+    final s = m.meta?['signal'];
+    return s is Map ? Map<String, dynamic>.from(s) : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = of(message);
+    if (s == null) return const SizedBox.shrink();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final sell = s['side'] == 'sell';
+    final side = sell ? _sell : _buy;
+    final tps = (s['tps'] as List? ?? const []).map((t) => Map<String, dynamic>.from(t as Map)).toList();
+    final closed = s['status'] == 'closed';
+    final ink = dark ? const Color(0xFFF1EEF6) : const Color(0xFF23212B);
+    final soft = dark ? const Color(0xFFA9A4B8) : const Color(0xFF6D6879);
+    final store = context.read<ChatStore>();
+    final canManage = message.id > 0 && (message.senderId == store.myId || chat.isAdmin);
+
+    Widget row(String label, String value, {Widget? mark, bool struck = false, Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            SizedBox(width: 74, child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: soft))),
+            Expanded(
+              child: Text(value,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: color ?? ink,
+                    decoration: struck ? TextDecoration.lineThrough : null,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  )),
+            ),
+            if (mark != null) mark,
+          ]),
+        );
+
+    final (statusText, statusColor) = switch ((s['status'], s['result'])) {
+      ('closed', 'win') => ('Won', _buy),
+      ('closed', 'loss') => ('Lost', _sell),
+      ('closed', 'be') => ('Breakeven', Brand.amber),
+      ('closed', 'cancelled') => ('Cancelled', soft),
+      ('running', _) => ('Running', Brand.sky),
+      _ => ('Open', Brand.primary),
+    };
+
+    return GestureDetector(
+      onTap: canManage ? () => _manage(context, s) : null,
+      child: Container(
+        width: 270,
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF211F2B) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: side.withValues(alpha: 0.35)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: side, borderRadius: BorderRadius.circular(8)),
+              child: Text(sell ? 'SELL' : 'BUY', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 0.6)),
+            ),
+            const SizedBox(width: 9),
+            Expanded(child: Text('${s['symbol']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink))),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+              child: Text(statusText, style: TextStyle(color: statusColor, fontWeight: FontWeight.w700, fontSize: 12)),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Divider(height: 1, color: soft.withValues(alpha: 0.2)),
+          const SizedBox(height: 6),
+          row('Entry', '${s['entry']}'),
+          row('Stop loss', '${s['sl']}',
+              color: _sell, struck: s['sl_hit'] == true, mark: s['sl_hit'] == true ? const Icon(Icons.cancel_rounded, color: _sell, size: 18) : null),
+          for (var i = 0; i < tps.length; i++)
+            row('TP${i + 1}', '${tps[i]['price']}',
+                color: tps[i]['hit'] == true ? _buy : ink,
+                mark: tps[i]['hit'] == true ? const Icon(Icons.check_circle_rounded, color: _buy, size: 18) : null),
+          if (canManage && !closed)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: [
+                Icon(Icons.touch_app_rounded, size: 14, color: soft),
+                const SizedBox(width: 4),
+                Text('Tap to mark a target or the stop loss', style: TextStyle(fontSize: 11.5, color: soft)),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _manage(BuildContext context, Map<String, dynamic> s) async {
+    final store = context.read<ChatStore>();
+    final tps = (s['tps'] as List? ?? const []).map((t) => Map<String, dynamic>.from(t as Map)).toList();
+    final closed = s['status'] == 'closed';
+    var announce = true;
+    final pick = await showModalBottomSheet<(String, int?)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text('${'${s['side']}'.toUpperCase()} ${s['symbol']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              ),
+              if (!closed) ...[
+                for (var i = 0; i < tps.length; i++)
+                  if (tps[i]['hit'] != true)
+                    ListTile(
+                      leading: const Icon(Icons.check_circle_rounded, color: _buy),
+                      title: Text('TP${i + 1} hit'),
+                      subtitle: Text('${tps[i]['price']}${i == tps.length - 1 ? ' · closes the signal as a win' : ''}'),
+                      onTap: () => Navigator.pop(ctx, ('tp', i)),
+                    ),
+                ListTile(
+                  leading: const Icon(Icons.cancel_rounded, color: _sell),
+                  title: const Text('Stop loss hit'),
+                  subtitle: Text(tps.any((t) => t['hit'] == true) ? 'Counts as a win — targets were already hit' : '${s['sl']}'),
+                  onTap: () => Navigator.pop(ctx, ('sl', null)),
+                ),
+                ListTile(leading: const Icon(Icons.verified_rounded, color: _buy), title: const Text('Closed in profit'), onTap: () => Navigator.pop(ctx, ('close', null))),
+                ListTile(leading: Icon(Icons.horizontal_rule_rounded, color: Brand.amber), title: const Text('Closed at breakeven'), onTap: () => Navigator.pop(ctx, ('be', null))),
+                ListTile(leading: const Icon(Icons.block_rounded), title: const Text('Cancel signal'), subtitle: const Text('The entry was never reached'), onTap: () => Navigator.pop(ctx, ('cancel', null))),
+                SwitchListTile(
+                  value: announce,
+                  onChanged: (v) => set(() => announce = v),
+                  title: const Text('Post an update in the chat'),
+                  subtitle: const Text('A short reply to the signal, so everyone gets notified'),
+                ),
+              ] else
+                ListTile(
+                  leading: const Icon(Icons.undo_rounded),
+                  title: const Text('Reopen signal'),
+                  subtitle: const Text('Clears the result if it was marked by mistake'),
+                  onTap: () => Navigator.pop(ctx, ('reopen', null)),
+                ),
+              const SizedBox(height: 8),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (pick == null || !context.mounted) return;
+    try {
+      await store.updateSignal(message, pick.$1, index: pick.$2, announce: announce && pick.$1 != 'reopen');
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+  }
+}
+
+/// The form for a new signal; posts it to [chatId].
+Future<void> composeSignal(BuildContext context, int chatId) async {
+  final store = context.read<ChatStore>();
+  final symbol = TextEditingController(text: 'XAUUSD');
+  final entry = TextEditingController();
+  final sl = TextEditingController();
+  final note = TextEditingController();
+  final tps = [TextEditingController(), TextEditingController(), TextEditingController()];
+  var side = 'buy';
+  final sent = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      InputDecoration dec(String label, {String? hint}) => InputDecoration(labelText: label, hintText: hint, isDense: true);
+      final numbers = <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\- ]'))];
+      return Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              const Text('New trade signal', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'buy', label: Text('Buy'), icon: Icon(Icons.trending_up_rounded)),
+                  ButtonSegment(value: 'sell', label: Text('Sell'), icon: Icon(Icons.trending_down_rounded)),
+                ],
+                selected: {side},
+                onSelectionChanged: (v) => set(() => side = v.first),
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? (side == 'sell' ? _sell : _buy) : Colors.transparent),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(controller: symbol, textCapitalization: TextCapitalization.characters, decoration: dec('Symbol', hint: 'XAUUSD, EURUSD, BTC/USDT')),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: TextField(controller: entry, inputFormatters: numbers, keyboardType: TextInputType.text, decoration: dec('Entry', hint: '3750-3752'))),
+                const SizedBox(width: 10),
+                Expanded(child: TextField(controller: sl, inputFormatters: numbers, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: dec('Stop loss'))),
+              ]),
+              const SizedBox(height: 10),
+              for (var i = 0; i < tps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: TextField(controller: tps[i], inputFormatters: numbers, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: dec('Take profit ${i + 1}')),
+                ),
+              if (tps.length < 6)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(onPressed: () => set(() => tps.add(TextEditingController())), icon: const Icon(Icons.add_rounded), label: const Text('Add a target')),
+                ),
+              TextField(controller: note, minLines: 1, maxLines: 4, maxLength: 1024, decoration: dec('Note (optional)', hint: 'Reason, timeframe, risk…')),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: () {
+                  if (symbol.text.trim().length < 2 || entry.text.trim().isEmpty || sl.text.trim().isEmpty || tps.every((t) => t.text.trim().isEmpty)) {
+                    showInfo(ctx, 'Fill in the symbol, entry, stop loss and at least one target');
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                child: const Text('Post signal'),
+              ),
+            ]),
+          ),
+        ),
+      );
+    }),
+  );
+  if (sent == true) {
+    final targets = tps.map((t) => t.text.trim()).where((t) => t.isNotEmpty).toList();
+    final card = {'symbol': symbol.text.trim().toUpperCase().replaceAll(' ', ''), 'side': side, 'entry': entry.text.trim(), 'sl': sl.text.trim(), 'tps': targets};
+    final shown = {
+      ...card,
+      'tps': [for (final t in targets) {'price': t, 'hit': false}],
+      'status': 'open',
+    };
+    await store.sendSpecial(chatId, 'signal', {'signal': card}, meta: {'signal': shown}, text: note.text.trim());
+  }
+  for (final c in [symbol, entry, sl, note, ...tps]) {
+    c.dispose();
+  }
+}
+
+/// A chat's signal record (win rate), shown on its info page once it has signals.
+class SignalStatsTile extends StatefulWidget {
+  const SignalStatsTile({super.key, required this.chatId});
+  final int chatId;
+
+  @override
+  State<SignalStatsTile> createState() => _SignalStatsTileState();
+}
+
+class _SignalStatsTileState extends State<SignalStatsTile> {
+  late final Future<Object?> _load = context.read<ChatStore>().api.get('/chats/${widget.chatId}/signals').then<Object?>((v) => v).catchError((_) => null);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Object?>(
+      future: _load,
+      builder: (context, snap) {
+        final d = snap.data;
+        if (d is! Map || ((d['total'] as num?) ?? 0) == 0) return const SizedBox.shrink();
+        final rate = d['win_rate'] as num?;
+        final parts = [
+          '${d['won']} won',
+          '${d['lost']} lost',
+          if (((d['breakeven'] as num?) ?? 0) > 0) '${d['breakeven']} breakeven',
+          if (((d['open'] as num?) ?? 0) > 0) '${d['open']} open',
+        ];
+        return SettingsGroup(title: 'Signals', children: [
+          SettingsTile(
+            icon: Icons.insights_rounded,
+            color: _buy,
+            title: rate == null ? 'No closed signals yet' : 'Win rate ${rate % 1 == 0 ? rate.toInt() : rate}%',
+            subtitle: parts.join(' · '),
+            onTap: () => _recent(context, d),
+          ),
+        ]);
+      },
+    );
+  }
+
+  void _recent(BuildContext context, Map d) {
+    final recent = (d['recent'] as List? ?? const []).map((r) => Map<String, dynamic>.from(r as Map)).toList();
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Latest closed signals', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+          if (recent.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('None yet')),
+          for (final r in recent)
+            ListTile(
+              dense: true,
+              leading: Icon(
+                switch (r['result']) { 'win' => Icons.check_circle_rounded, 'loss' => Icons.cancel_rounded, 'be' => Icons.horizontal_rule_rounded, _ => Icons.block_rounded },
+                color: switch (r['result']) { 'win' => _buy, 'loss' => _sell, 'be' => Brand.amber, _ => Brand.muted },
+              ),
+              title: Text('${'${r['side']}'.toUpperCase()} ${r['symbol']}'),
+              trailing: Text(switch (r['result']) { 'win' => 'Won', 'loss' => 'Lost', 'be' => 'Breakeven', _ => 'Cancelled' }),
+            ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+  }
+}

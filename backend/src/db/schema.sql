@@ -1356,7 +1356,7 @@ UPDATE chats c SET member_count = 0 WHERE c.member_count <> 0 AND NOT EXISTS (SE
 -- ------------------------------------------------------------------ coins: gifts, tips, paid channels, giveaways
 ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_type_check;
 ALTER TABLE messages ADD CONSTRAINT messages_type_check
-  CHECK (type IN ('text', 'image', 'video', 'voice', 'video_note', 'file', 'system', 'poll', 'location', 'call', 'sticker', 'gif', 'contact', 'crypto', 'gift', 'giveaway'));
+  CHECK (type IN ('text', 'image', 'video', 'voice', 'video_note', 'file', 'system', 'poll', 'location', 'call', 'sticker', 'gif', 'contact', 'crypto', 'gift', 'giveaway', 'signal'));
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS coin_tips INTEGER NOT NULL DEFAULT 0;
 -- (the list of coin kinds is set once, further down, with every kind — an older, shorter list here would reject rows already stored)
 ALTER TABLE chats ADD COLUMN IF NOT EXISTS sub_price INTEGER NOT NULL DEFAULT 0 CHECK (sub_price >= 0);
@@ -1620,3 +1620,6 @@ CREATE TABLE IF NOT EXISTS official_bot_input (
 );
 ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS appeal_restriction TEXT;
 ALTER TABLE media ADD COLUMN IF NOT EXISTS verification_proof BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- trade signal cards: find a chat's signals quickly for its win rate
+CREATE INDEX IF NOT EXISTS messages_signal_idx ON messages (chat_id, id) WHERE type = 'signal' AND deleted_at IS NULL;

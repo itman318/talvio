@@ -30,6 +30,7 @@ import 'contact_card.dart';
 import 'view_once.dart';
 import 'package:provider/provider.dart';
 import '../state/chat_store.dart';
+import 'signal_card.dart';
 
 class MessageBubble extends StatelessWidget {
   const MessageBubble({
@@ -132,6 +133,8 @@ class MessageBubble extends StatelessWidget {
         return GiftCard(message: m, isMine: isMine);
       case 'giveaway':
         return GiveawayCard(message: m);
+      case 'signal':
+        return SignalCard(message: m, isMine: isMine, chat: chat);
       case 'call':
         return CallLogBubble(message: m, isMine: isMine, peer: chat.peer, accent: accent);
       default:

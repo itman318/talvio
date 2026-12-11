@@ -29,6 +29,7 @@ import 'chat_screen.dart';
 import 'settings_screens.dart' show TwoStepScreen;
 import '../theme/brand.dart';
 import '../widgets/premium.dart';
+import '../widgets/signal_card.dart';
 
 class GroupInfoScreen extends StatefulWidget {
   const GroupInfoScreen({super.key, required this.chatId});
@@ -1408,6 +1409,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(chatId: chat.linkedChannelId!, initial: store.chatById(chat.linkedChannelId!)))),
               ),
           ]),
+          if (chat.isMulti) SignalStatsTile(chatId: chat.id),
           if (chat.isAdmin) _adminCard(chat),
           SettingsGroup(
             title: chat.isChannel && !chat.isAdmin

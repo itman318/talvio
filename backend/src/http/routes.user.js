@@ -403,6 +403,8 @@ router.post('/chats/:id/messages', h(async (req, res) => res.json(await messageS
 router.post('/chats/:id/messages/delete', h(async (req, res) => res.json(await messageService.deleteMessages(req.userId, req.params.id, req.body))));
 router.post('/chats/:id/read', h(async (req, res) => res.json(await messageService.markRead(req.userId, req.params.id, req.body.message_id))));
 router.post('/messages/:id/live', h(async (req, res) => res.json(await messageService.updateLiveLocation(req.userId, req.params.id, req.body))));
+router.post('/messages/:id/signal', h(async (req, res) => res.json(await require('../services/signal.service').update(req.userId, req.params.id, req.body)))); // eslint-disable-line global-require
+router.get('/chats/:id/signals', h(async (req, res) => res.json(await require('../services/signal.service').stats(req.userId, req.params.id)))); // eslint-disable-line global-require
 router.patch('/messages/:id', h(async (req, res) => res.json(await messageService.editMessage(req.userId, req.params.id, req.body))));
 router.post('/messages/forward', h(async (req, res) => res.json(await messageService.forwardMessages(req.userId, req.body))));
 // ---- live voice chats
