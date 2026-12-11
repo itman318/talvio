@@ -165,7 +165,7 @@ fi
 log "Updating the app"
 rm -rf /opt/hushavia/new && mkdir -p /opt/hushavia/new
 tar -xzf "$TARBALL" -C /opt/hushavia/new
-(cd /opt/hushavia/new && npm install --omit=dev --no-audit --no-fund --loglevel=error >/tmp/npm-install.log 2>&1) || { tail -20 /tmp/npm-install.log; exit 1; }
+(cd /opt/hushavia/new && npm install --omit=dev --no-audit --no-fund --loglevel=warn >/tmp/npm-install.log 2>&1) || { tail -20 /tmp/npm-install.log; exit 1; }
 # optional parts (push notifications, photo resizing, IP country) are skipped silently by npm when
 # they fail to install: check them, retry once loudly, and say so in the deploy log
 for mod in firebase-admin/app sharp geoip-lite; do
@@ -175,7 +175,7 @@ for mod in firebase-admin/app sharp geoip-lite; do
     grep -iE "$pkg|ERR|warn" /tmp/npm-install.log | head -8
     ver=$(cd /opt/hushavia/new && node -p "(require('./package.json').optionalDependencies||{})['$pkg']||'latest'")
     echo "retrying $pkg@$ver"
-    (cd /opt/hushavia/new && npm install "$pkg@$ver" --omit=dev --no-save --no-audit --no-fund --loglevel=warn 2>&1 | tail -15)
+    (cd /opt/hushavia/new && npm install "$pkg@$ver" --no-save --no-audit --no-fund --include=optional --foreground-scripts --loglevel=verbose 2>&1 | grep -iE "$pkg|ERR|warn|fetch.*(4[0-9][0-9]|5[0-9][0-9])|ETIMEDOUT|ECONN|EBADENGINE|EINTEGRITY" | tail -25)
     (cd /opt/hushavia/new && node -e "require('$mod')" >/dev/null 2>&1) && echo "module $mod: ok after retry" || echo "module $mod: STILL MISSING: $( (cd /opt/hushavia/new && node -e "require('$mod')" 2>&1) | grep -m1 -E 'Error|error' | head -c 300)"
   else
     echo "module $mod: ok"
