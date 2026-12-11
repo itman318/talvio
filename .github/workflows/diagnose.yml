@@ -24,7 +24,8 @@ jobs:
           echo "installed: $(node -p "try{require('./node_modules/firebase-admin/package.json').version}catch(e){'NO'}")"
           L=$(ls -t ~/.npm/_logs/*debug-0.log | head -1)
           grep -nE "firebase-admin|@firebase/util|database-types" "$L" | grep -viE "http (fetch|cache)|placeDep|fetch manifest" | head -25
-          grep -niE "silly.*(error|fail)|verbose stack|EBADPLATFORM|EBADENGINE|ETARGET|ENOVERSIONS|code E" "$L" | head -25
+          n=$(grep -n "reify failed optional dependency" "$L" | head -1 | cut -d: -f1)
+          sed -n "$((n-30)),$((n))p" "$L" | grep -v "http fetch\|packumentCache" | cut -c1-300
           grep -iE "EBADENGINE|notsup|ELIFECYCLE|errno|npm error" /tmp/fa.log | head -20
       - name: Run checks on the server
         env:
