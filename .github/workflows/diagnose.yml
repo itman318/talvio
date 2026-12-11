@@ -22,6 +22,11 @@ jobs:
           mkdir -p /tmp/fa && cp backend/package.json /tmp/fa/ && cd /tmp/fa
           npm install --omit=dev --no-audit --no-fund --loglevel=verbose > /tmp/fa.log 2>&1 || true
           echo "installed: $(node -p "try{require('./node_modules/firebase-admin/package.json').version}catch(e){'NO'}")"
+          # the same with firebase-admin as a regular dependency
+          mkdir -p /tmp/fb && cd /tmp/fb && node -e "const p=require('/tmp/fa/package.json');p.dependencies['firebase-admin']=p.optionalDependencies['firebase-admin'];delete p.optionalDependencies['firebase-admin'];require('fs').writeFileSync('package.json',JSON.stringify(p,null,2))"
+          npm install --omit=dev --no-audit --no-fund --loglevel=warn > /tmp/fb.log 2>&1; echo "as a regular dependency: exit $? · $(node -e "require('firebase-admin/app');console.log('loads OK')" 2>&1 | grep -m1 -E 'OK|Error')"
+          grep -iE "warn|error" /tmp/fb.log | grep -v deprecated | head -8
+          cd /tmp/fa
           L=$(ls -t ~/.npm/_logs/*debug-0.log | head -1)
           grep -nE "firebase-admin|@firebase/util|database-types" "$L" | grep -viE "http (fetch|cache)|placeDep|fetch manifest" | head -25
           n=$(grep -n "reify failed optional dependency.*@firebase" "$L" | head -1 | cut -d: -f1)
