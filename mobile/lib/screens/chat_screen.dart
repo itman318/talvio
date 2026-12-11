@@ -1787,6 +1787,22 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _delete(Message m, Chat chat, bool mine) => _deleteWithUndo(chat, [m]);
 
+  /// Long-press on a service line ("Channel name changed …"): admins can delete it for everyone.
+  Future<void> _systemMenu(Message m, Chat chat) async {
+    HapticFeedback.selectionClick();
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFE5484D)),
+          title: const Text('Delete', style: TextStyle(color: Color(0xFFE5484D))),
+          onTap: () => Navigator.pop(ctx, 'delete'),
+        ),
+      ),
+    );
+    if (pick == 'delete' && mounted) await _deleteWithUndo(chat, [m]);
+  }
+
   /// Ask once (with "Also delete for …" in private chats), the messages shrink away
   /// at once, and an Undo bar counts down 5 s before the server is asked.
   Future<void> _deleteWithUndo(Chat chat, List<Message> list) async {
@@ -2691,7 +2707,12 @@ class _ChatScreenState extends State<ChatScreen> {
               if (newDay) DateChip(date: head.createdAt),
               if (ids.contains(_unreadMarkerId)) _unreadDivider(),
               if (m.isSystem)
-                SystemBubble(text: systemText(m, store))
+                // admins who can delete messages can remove service lines too ("name changed to …")
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onLongPress: m.id > 0 && chat.isMulti && chat.can('delete_messages') ? () => _systemMenu(m, chat) : null,
+                  child: SystemBubble(text: systemText(m, store)),
+                )
               else
                 _selectable(
                   selecting: selecting && !local,
