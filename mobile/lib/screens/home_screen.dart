@@ -246,22 +246,27 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         children: [
           const UpdateBanner(), // in-app updates: checks, downloads and installs the newest Hushavia
-          ...store.announcements.map((a) => Container(
-                width: double.infinity,
-                color: const Color(0xFFFFF4D6),
-                padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-                child: Row(children: [
-                  const Icon(Icons.campaign, color: Colors.orange),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(a.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text(a.body),
-                    ]),
-                  ),
-                  IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => store.dismissAnnouncement(a).catchError((_) {})),
-                ]),
-              )),
+          ...store.announcements.map((a) {
+            // a warm note in both modes: cream with dark text by day, deep amber with light text at night
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            final fg = dark ? const Color(0xFFF5E6C4) : const Color(0xFF3D2E0A);
+            return Container(
+              width: double.infinity,
+              color: dark ? const Color(0xFF2A2412) : const Color(0xFFFFF4D6),
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+              child: Row(children: [
+                const Icon(Icons.campaign, color: Colors.orange),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(a.title, style: TextStyle(fontWeight: FontWeight.w600, color: fg)),
+                    Text(a.body, style: TextStyle(color: fg)),
+                  ]),
+                ),
+                IconButton(icon: Icon(Icons.close, size: 18, color: fg), onPressed: () => store.dismissAnnouncement(a).catchError((_) {})),
+              ]),
+            );
+          }),
           Expanded(
             child: !store.chatsLoaded
                 ? const Center(child: CircularProgressIndicator())

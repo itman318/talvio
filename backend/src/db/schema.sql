@@ -1620,3 +1620,6 @@ CREATE TABLE IF NOT EXISTS official_bot_input (
 );
 ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS appeal_restriction TEXT;
 ALTER TABLE media ADD COLUMN IF NOT EXISTS verification_proof BOOLEAN NOT NULL DEFAULT FALSE;
+-- story replies / reactions / mentions keep their story's picture after it expires (media.getAccessible)
+CREATE INDEX IF NOT EXISTS stories_media_idx ON stories (media_id);
+CREATE INDEX IF NOT EXISTS messages_story_ref_idx ON messages ((meta->'story'->>'id')) WHERE meta->'story' IS NOT NULL;

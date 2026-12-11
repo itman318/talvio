@@ -820,7 +820,9 @@
       adNode = el('div', { class: 'ad' }, el('small', {}, `Sponsored · ${ad.advertiser}`), el('div', {}, ad.text),
         el('button', { class: 'btn', style: 'margin-top:8px;width:100%', onclick: async () => {
           const c = await api('POST', `/ads/${ad.id}/click`, {}).catch(() => ({ url: ad.url }));
-          window.open(c.url || ad.url, '_blank', 'noopener');
+          let link = String(c.url || ad.url || '').trim();
+          if (/^@[A-Za-z0-9_]{3,64}$/.test(link)) link = `${location.origin}/${link}`;
+          if (/^https?:\/\//i.test(link)) window.open(link, '_blank', 'noopener');
         } }, ad.button_text));
       api('POST', `/ads/${ad.id}/view`, {}).catch(() => {});
       renderMessages(nearBottom());

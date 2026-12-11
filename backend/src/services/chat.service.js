@@ -654,6 +654,10 @@ async function removeUserFromGroup(chatId, userId, { by = null, reason = 'left' 
     return { removed: true, chatDeleted: false, newOwner, chatType };
   });
   if (!outcome.removed) return outcome;
+  if (!outcome.chatDeleted) {
+    // out of the group = out of its live voice chat (no more listening or talking)
+    await require('./voicechat.service').removeParticipant(chatId, userId).catch(() => {}); // eslint-disable-line global-require
+  }
   // Group Guard writes its own log line ("Guard removed X")
   if (!outcome.chatDeleted && reason !== 'guard') await logEvent(chatId, by || userId, reason === 'removed' ? 'member_removed' : 'member_left', userId);
   bus.emit('chat:removed', { chatId, userIds: [userId] });
@@ -810,6 +814,8 @@ async function restrictMember(actorId, chatIdRaw, targetIdRaw, minutesRaw) {
     [chat.id, targetId, minutes],
   );
   await logEvent(chat.id, actorId, minutes ? 'member_restricted' : 'member_unrestricted', targetId, minutes ? { minutes } : null);
+  // muted in the group = a listener in its live voice chat
+  if (minutes) await require('./voicechat.service').silence(chat.id, targetId).catch(() => {}); // eslint-disable-line global-require
   bus.emit('chat:updated', { chatId: chat.id, memberIds: [targetId] });
   return { ok: true };
 }

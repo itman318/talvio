@@ -403,6 +403,23 @@ async function onJoinRequest({ chatId, userId }) {
   }
 }
 
+/**
+ * Group privacy mode: in a group, a bot with privacy on sees only its own messages,
+ * commands, messages that @mention it and replies to it.
+ */
+async function privacyLets(botId, username, row) {
+  if (!row) return false;
+  if (Number(row.sender_id) === Number(botId)) return true;
+  const text = String(row.text || '');
+  if (text.startsWith('/')) return true;
+  if (username && text.toLowerCase().includes(`@${String(username).toLowerCase()}`)) return true;
+  if (row.reply_to_id) {
+    const r = await db.one('SELECT sender_id FROM messages WHERE id = $1', [row.reply_to_id]);
+    if (r && Number(r.sender_id) === Number(botId)) return true;
+  }
+  return false;
+}
+
 async function onNewMessage({ chatId, message, memberIds, senderId }) {
   if (message && message.type === 'system') return onMemberChange(chatId, message);
   if (!message || ['system', 'call'].includes(message.type) || message.thread_id) return;
@@ -435,15 +452,7 @@ async function onNewMessage({ chatId, message, memberIds, senderId }) {
       if (senderId && asked) await idbot.onMessage(senderId, chat.id, row);
       continue;
     }
-    if (chat.type === 'group' && b.group_privacy) {
-      const mentioned = b.username && text.toLowerCase().includes(`@${b.username.toLowerCase()}`);
-      let repliedToBot = false;
-      if (row.reply_to_id) {
-        const r = await db.one('SELECT sender_id FROM messages WHERE id = $1', [row.reply_to_id]);
-        repliedToBot = !!r && r.sender_id === b.id;
-      }
-      if (!text.startsWith('/') && !mentioned && !repliedToBot) continue;
-    }
+    if (chat.type === 'group' && b.group_privacy && !(await privacyLets(b.id, b.username, row))) continue;
     await enqueue(b.id, { message: await toBotMessage(row, chat) });
   }
 }
@@ -599,7 +608,12 @@ async function sendLocation(bot, p) {
 
 async function forwardMessage(bot, p) {
   const messageService = require('./message.service');
-  await botChat(bot, p.from_chat_id);
+  const from = await botChat(bot, p.from_chat_id);
+  if (from.type === 'group' && bot.group_privacy) {
+    // privacy mode: a bot can only forward what it was allowed to see
+    const src = await db.one('SELECT id, sender_id, text, reply_to_id FROM messages WHERE id = $1 AND chat_id = $2', [v.id(p.message_id, 'message_id'), from.id]);
+    if (!(await privacyLets(bot.user_id, bot.username, src))) throw badRequest('message_not_found', 'message to forward not found');
+  }
   const to = await botChat(bot, p.chat_id);
   await messageService.forwardMessages(bot.user_id, { from_chat_id: p.from_chat_id, message_ids: [p.message_id], to_chat_ids: [to.id] });
   const row = await db.one('SELECT * FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1', [to.id, bot.user_id]);

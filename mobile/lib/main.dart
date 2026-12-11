@@ -436,7 +436,12 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
       themeMode: themeMode,
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        final scaled = MediaQuery(data: mq.copyWith(textScaler: TextScaler.linear(textScale)), child: child ?? const SizedBox());
+        // the app's own text size works on top of the phone's font size setting, not instead of it
+        final system = mq.textScaler.scale(100) / 100;
+        final scaled = MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear((system * textScale).clamp(0.8, 2.0).toDouble())),
+          child: child ?? const SizedBox(),
+        );
         final showLock = _locked && lockEnabled && auth.status == AuthStatus.loggedIn;
         final dark = Theme.of(context).brightness == Brightness.dark;
         if (Brand.darkNow != dark) {

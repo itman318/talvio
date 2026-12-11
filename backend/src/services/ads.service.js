@@ -150,6 +150,11 @@ async function recordView(userId, idRaw, body = {}) {
 
 async function recordClick(userId, idRaw) {
   const id = v.id(idRaw, 'ad_id');
+  // only a running, approved ad can be clicked (and only it gives out its link)
+  const camp = await db.one('SELECT id, url, owner_id, status, review FROM ad_campaigns WHERE id = $1', [id]);
+  if (!camp || camp.status !== 'active' || camp.review !== 'approved') return { url: null };
+  // an advertiser tapping their own ad isn't a click they pay for
+  if (camp.owner_id && Number(camp.owner_id) === Number(userId)) return { url: camp.url };
   await db.query('INSERT INTO ad_views (campaign_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, userId]);
   const r = await db.many(
     `UPDATE ad_views SET clicked = TRUE WHERE campaign_id = $1 AND user_id = $2 AND day = current_date AND NOT clicked RETURNING campaign_id`,
@@ -162,8 +167,7 @@ async function recordClick(userId, idRaw) {
       [id],
     );
   }
-  const c = await db.one('SELECT url FROM ad_campaigns WHERE id = $1', [id]);
-  return { url: c ? c.url : null };
+  return { url: camp.url };
 }
 
 // ------------------------------------------------------------------ self-service

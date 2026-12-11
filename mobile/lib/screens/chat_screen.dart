@@ -629,8 +629,12 @@ class _ChatScreenState extends State<ChatScreen> {
             onPressed: () async {
               try {
                 final r = await api.post('/ads/${ad['id']}/click') as Map;
-                final uri = Uri.tryParse('${r['url'] ?? ad['url'] ?? ''}');
-                if (uri != null && uri.hasScheme) launchUrl(uri, mode: LaunchMode.externalApplication);
+                var link = '${r['url'] ?? ad['url'] ?? ''}'.trim();
+                if (RegExp(r'^@[A-Za-z0-9_]{3,64}$').hasMatch(link)) link = publicChatLink(link.substring(1));
+                // a channel, group or bot of ours opens right here in the app
+                if (context.mounted && await openChatLink(context, link)) return;
+                final uri = Uri.tryParse(link);
+                if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) launchUrl(uri, mode: LaunchMode.externalApplication);
               } catch (_) {}
             },
             child: Text('${ad['button_text']}'),
