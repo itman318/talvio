@@ -2985,10 +2985,22 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// The rounded message field: emoji / text / attach / camera, like modern messengers.
+  /// Opens the keyboard for the message box — also when the box already has focus but the keyboard
+  /// was closed (Back, a scroll, a sheet): some phones don't reopen it on a plain tap then.
+  void _openKeyboard() {
+    if (_emojiOpen) setState(() => _emojiOpen = false);
+    if (!_focus.hasFocus) _focus.requestFocus();
+    SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+  }
+
   Widget _inputPill(Chat chat) {
     final colors = Theme.of(context).colorScheme;
     final iconColor = colors.onSurfaceVariant;
-    return DecoratedBox(
+    // the whole pill opens the keyboard, not only the text line inside it
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _openKeyboard,
+      child: DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(26),
@@ -3034,9 +3046,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 }
                 return AdaptiveTextSelectionToolbar.buttonItems(anchors: state.contextMenuAnchors, buttonItems: items);
               },
-              onTap: () {
-                if (_emojiOpen) setState(() => _emojiOpen = false);
-              },
+              onTap: _openKeyboard,
               decoration: InputDecoration(
                 hintText: _editing != null ? 'Edit message' : _replyTo != null ? 'Write a reply' : chat.slowModeSec > 0 && !chat.isAdmin ? 'Message (slow mode: ${chat.slowModeSec}s)' : 'Message',
                 hintStyle: TextStyle(color: iconColor, fontSize: 16),
@@ -3086,6 +3096,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ]),
       ),
+    ),
     );
   }
 
