@@ -1,0 +1,15 @@
+name: Request Soft Lilac server upload
+on:
+  push:
+    branches: [verify/publish-soft-lilac-471]
+permissions:
+  contents: read
+  actions: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request normal server publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run apk-to-server.yml --repo itman318/talvio --ref main
