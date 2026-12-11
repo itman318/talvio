@@ -1634,3 +1634,7 @@ BEGIN
    WHERE c.id = cm.chat_id AND c.type = 'channel' AND cm.role IN ('owner', 'admin') AND cm.cleared_before_id > 0;
   INSERT INTO hushavia_migrations (name) VALUES ('channel_admin_uncleared_v1');
 END $$;
+
+-- story replies / reactions / mentions keep their story's picture after it expires (media.getAccessible)
+CREATE INDEX IF NOT EXISTS stories_media_idx ON stories (media_id);
+CREATE INDEX IF NOT EXISTS messages_story_ref_idx ON messages ((meta->'story'->>'id')) WHERE meta->'story' IS NOT NULL;

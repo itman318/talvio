@@ -176,6 +176,14 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
   WebViewController? _controller;
   String? _error;
   int _progress = 0;
+  String? _origin; // the mini app's own site: only it gets the signed data and the bridge
+
+  static String _originOf(Uri u) => '${u.scheme}://${u.host}:${u.hasPort ? u.port : 443}';
+  bool _sameSite(String? url) {
+    if (url == null || _origin == null) return false;
+    final u = Uri.tryParse(url);
+    return u != null && u.scheme == 'https' && _originOf(u) == _origin;
+  }
 
   @override
   void initState() {
@@ -189,7 +197,9 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
       final r = Map<String, dynamic>.from(await api.post('/bots/${widget.botId}/web-app', {}) as Map);
       final init = '${r['init_data']}';
       final uri = Uri.parse(widget.url);
-      if (uri.scheme != 'https' && uri.scheme != 'http') throw const FormatException('bad url');
+      // https only: the page gets signed login data, so it must not travel in the clear
+      if (uri.scheme != 'https' || uri.host.isEmpty) throw const FormatException('bad url');
+      _origin = _originOf(uri);
       final target = uri.replace(fragment: 'hushaviaData=${Uri.encodeComponent(init)}');
       final js = 'window.Hushavia = { initData: ${jsonEncode(init)}, user: ${jsonEncode(Uri.splitQueryString(init)['user'] ?? '{}')}, '
           'close: function(){ HushaviaBridge.postMessage(JSON.stringify({type:"close"})); }, '
@@ -203,7 +213,17 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
           onProgress: (p) {
             if (mounted) setState(() => _progress = p);
           },
-          onPageFinished: (_) => _controller?.runJavaScript(js),
+          // a link to another site leaves the mini app and opens in the browser
+          onNavigationRequest: (req) {
+            if (!req.isMainFrame || _sameSite(req.url)) return NavigationDecision.navigate;
+            final u = Uri.tryParse(req.url);
+            if (u != null && (u.scheme == 'https' || u.scheme == 'http')) launchUrl(u, mode: LaunchMode.externalApplication);
+            return NavigationDecision.prevent;
+          },
+          // the signed data goes only to the mini app's own site
+          onPageFinished: (url) {
+            if (_sameSite(url)) _controller?.runJavaScript(js);
+          },
         ))
         ..loadRequest(target);
       if (mounted) setState(() => _controller = c);
@@ -219,6 +239,9 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
     } catch (_) {
       return;
     }
+    if (!mounted) return;
+    // only the mini app's own site may close it or send data as the bot's button
+    if (!_sameSite(await _controller?.currentUrl())) return;
     if (!mounted) return;
     if (m['type'] == 'close') {
       Navigator.pop(context);
