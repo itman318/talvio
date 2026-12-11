@@ -384,7 +384,7 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthState>();
     // only what the app shell uses: a draft or any other setting changing must not rebuild every screen
-    final (themeMode, textScale, lockEnabled) = context.select<AppPrefs, (ThemeMode, double, bool)>((p) => (p.themeMode, p.textScale, p.lockEnabled));
+    final (themeMode, textScale, lockEnabled, softLilac) = context.select<AppPrefs, (ThemeMode, double, bool, bool)>((p) => (p.themeMode, p.textScale, p.lockEnabled, p.softLilac));
     if (_lastStatus != auth.status && auth.status == AuthStatus.loggedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         context.read<CallManager>().checkActive();
@@ -431,8 +431,8 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
       title: AppConfig.appName,
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
-      theme: Brand.light(),
-      darkTheme: Brand.dark(),
+      theme: Brand.light(softLilac: softLilac),
+      darkTheme: Brand.dark(softLilac: softLilac),
       themeMode: themeMode,
       builder: (context, child) {
         final mq = MediaQuery.of(context);

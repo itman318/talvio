@@ -199,7 +199,9 @@ class _HomeScreenState extends State<HomeScreen> {
               _found = [];
             }),
           ),
-          PopupMenuButton<String>(popUpAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
+          PopupMenuButton<String>(popUpAnimationStyle: context.select<AppPrefs, bool>((p) => p.softLilac)
+              ? AnimationStyle.noAnimation
+              : const AnimationStyle(duration: Duration(milliseconds: 150), reverseDuration: Duration(milliseconds: 100)), 
             onSelected: (v) {
               final Widget page = switch (v) {
                 'archived' => const ArchivedChatsScreen(),
