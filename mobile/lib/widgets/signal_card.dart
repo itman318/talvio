@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../state/chat_store.dart';
 import '../theme/brand.dart';
+import '../theme/chat_theme.dart';
 import '../utils/format.dart';
 import 'premium.dart';
 
@@ -29,6 +30,9 @@ class SignalCard extends StatelessWidget {
     final s = of(message);
     if (s == null) return const SizedBox.shrink();
     final dark = Theme.of(context).brightness == Brightness.dark;
+    // a light-tinted "my" bubble (the default Hushavia look) keeps the normal card; only a strongly
+    // coloured bubble gets the glass panel with white text
+    final isMine = this.isMine && !softMineOf(context);
     final sell = s['side'] == 'sell';
     final side = sell ? _sell : _buy;
     final tps = (s['tps'] as List? ?? const []).map((t) => Map<String, dynamic>.from(t as Map)).toList();
