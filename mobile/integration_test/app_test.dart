@@ -94,7 +94,7 @@ void main() {
     }
 
     // the message box: typing hides the camera button; long text shows the full-screen editor button
-    await t.enterText(find.widgetWithText(TextField, 'Message'), 'Assalam o alaikum! Kal meeting 5 baje hai.\nPlease file saath le aana.\nShukriya 🙏\nAur report bhi check kar lena');
+    await t.enterText(find.widgetWithText(TextField, 'Message'), 'Hi! Tomorrow’s meeting is at 5.\nPlease bring the file.\nThanks 🙏\nPlease review the report too.');
     await settle(t, 600);
     await snap(t, 'composer-long');
     await t.enterText(find.widgetWithText(TextField, 'Message'), 'Hello from the app ✅');

@@ -188,11 +188,15 @@ test('ownership transfer by owner and by admin panel', async () => {
   // guarded: two-step verification on, its password now, a device logged in for a day
   await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: 'x' }), 'password_required');
   await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [A.id, crypto.hashPassword('owner-secret-1')]);
-  await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: 'wrong' }), 'password_invalid');
-  const fresh = await db.one('SELECT id FROM sessions WHERE user_id = $1 ORDER BY id DESC LIMIT 1', [A.id]);
-  if (fresh) await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: 'owner-secret-1', sessionId: fresh.id }), 'session_too_new');
+  const session = await db.one('SELECT id FROM sessions WHERE user_id = $1 ORDER BY id DESC LIMIT 1', [A.id]);
+  const proof = { password: 'owner-secret-1', sessionId: session.id };
+  await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: proof.password }), 'session_too_new');
+  await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, proof), 'session_too_new');
+  await db.query("UPDATE sessions SET created_at = now() - interval '25 hours' WHERE id = $1", [session.id]);
+  await rejects(chats.transferOwnershipByOwner(A.id, group.id, B.id, { ...proof, password: 'wrong' }), 'password_invalid');
+  await rejects(chats.transferOwnershipByOwner(A.id, group.id, A.id, proof), 'invalid_input');
   assert.equal((await chats.getMembers(A.id, group.id)).find((x) => x.role === 'owner').user.id, A.id);
-  await chats.transferOwnershipByOwner(A.id, group.id, B.id, { password: 'owner-secret-1' });
+  await chats.transferOwnershipByOwner(A.id, group.id, B.id, proof);
   let m = await chats.getMembers(A.id, group.id);
   assert.equal(m.find((x) => x.role === 'owner').user.id, B.id);
   assert.equal(m.find((x) => x.user.id === A.id).role, 'admin');

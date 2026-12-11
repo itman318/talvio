@@ -270,8 +270,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ),
           SwitchListTile(
             secondary: const Icon(Icons.mosque_outlined),
-            title: const Text('Jummah reminder'),
-            subtitle: const Text('Fridays, 1 hour before Jummah'),
+            title: const Text('Friday prayer reminder'),
+            subtitle: const Text('One hour before Friday prayer'),
             value: prefs.jummahReminder,
             onChanged: (v) => _setReminders(prefs, jummah: v),
           ),
