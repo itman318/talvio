@@ -99,7 +99,10 @@ async function remove(userId, idRaw) {
   return { ok: true };
 }
 
-/** Buy with coins: coins move buyer → seller, the order is written in their private chat. */
+/**
+ * Buy with coins: the buyer pays, the order is written in their private chat. The coins are held
+ * until the seller marks the order packed — until then the buyer can cancel and always gets them back.
+ */
 async function buy(userId, idRaw, body = {}) {
   await require('./settings.service').requireFeature('feature_coins', 'Coins'); // eslint-disable-line global-require
   const item = await db.one('SELECT * FROM catalog_items WHERE id = $1 AND deleted_at IS NULL', [v.id(idRaw, 'item_id')]);
@@ -132,23 +135,21 @@ async function buy(userId, idRaw, body = {}) {
     if (twice) throw conflict('just_bought', 'You bought this a moment ago — check your coin history first');
     const note = `Bought: ${item.title}`.slice(0, 120);
     const mine = await coins.change(c, userId, -price, 'shop_paid', { peerId: sellerId, note });
-    const theirs = await coins.change(c, sellerId, price, 'shop_income', { peerId: userId, note });
     const o = (await c.query(
-      `INSERT INTO catalog_orders (item_id, buyer_id, seller_id, coins, title, paid_with, price_text, chat_id, history)
-       VALUES ($1, $2, $3, $4, $5, 'coins', $6, $7, $8) RETURNING id`,
+      `INSERT INTO catalog_orders (item_id, buyer_id, seller_id, coins, title, paid_with, price_text, chat_id, history, coins_held)
+       VALUES ($1, $2, $3, $4, $5, 'coins', $6, $7, $8, TRUE) RETURNING id`,
       [item.id, userId, sellerId, price, item.title, item.price_text || null, chatIdOf(chat), JSON.stringify([{ status: 'received', at: new Date().toISOString() }])],
     )).rows[0];
     await c.query('UPDATE catalog_items SET sold = sold + 1 WHERE id = $1', [item.id]);
-    return { mine, theirs, orderId: Number(o.id) };
+    return { mine, orderId: Number(o.id) };
   });
   coins.announce(userId, r.mine);
-  coins.announce(sellerId, r.theirs);
   const chatId = chatIdOf(chat);
   await require('./message.service').sendMessage(userId, chatId, { // eslint-disable-line global-require
     text: `🛒 **Order #${r.orderId}**\n${item.title}\nPaid ${price.toLocaleString('en-US')} coins 🪙\nStatus: 📥 Received`,
     client_id: `order-${r.orderId}`,
   }).catch(() => null);
-  await require('./notice.service').notify(sellerId, 'payment', `New order: ${item.title}`, `${price.toLocaleString('en-US')} coins were added to your balance.`, { chat_id: chatId, order_id: r.orderId }).catch(() => null); // eslint-disable-line global-require
+  await require('./notice.service').notify(sellerId, 'payment', `New order: ${item.title}`, `${price.toLocaleString('en-US')} coins are held for you. They come to your balance when you mark the order packed.`, { chat_id: chatId, order_id: r.orderId }).catch(() => null); // eslint-disable-line global-require
   return { ok: true, order_id: r.orderId, balance: r.mine, chat_id: chatId };
 }
 
@@ -241,7 +242,18 @@ async function setStatus(userId, idRaw, body = {}) {
     const history = [...(o.history || []), { status, at: new Date().toISOString(), by: seller ? 'seller' : 'buyer' }];
     const u = (await c.query('UPDATE catalog_orders SET status = $2, history = $3, updated_at = now() WHERE id = $1 RETURNING *', [id, status, JSON.stringify(history)])).rows[0];
     let refund = null;
-    if (status === 'cancelled' && o.paid_with === 'coins' && Number(o.coins) > 0 && o.buyer_id && o.seller_id) {
+    let paidOut = null;
+    if (o.coins_held && o.paid_with === 'coins' && Number(o.coins) > 0 && o.buyer_id) {
+      // held coins: back to the buyer on a cancel, to the seller once the order moves on
+      await c.query('UPDATE catalog_orders SET coins_held = FALSE WHERE id = $1', [id]);
+      if (status === 'cancelled') {
+        const note = `Refund: ${o.title}`.slice(0, 120);
+        refund = { back: null, got: await coins.change(c, Number(o.buyer_id), Number(o.coins), 'shop_refund', { peerId: o.seller_id ? Number(o.seller_id) : null, note }) };
+      } else if (o.seller_id) {
+        const note = `Bought: ${o.title}`.slice(0, 120);
+        paidOut = await coins.change(c, Number(o.seller_id), Number(o.coins), 'shop_income', { peerId: Number(o.buyer_id), note });
+      }
+    } else if (status === 'cancelled' && o.paid_with === 'coins' && Number(o.coins) > 0 && o.buyer_id && o.seller_id) {
       await c.query('SELECT id FROM users WHERE id IN ($1, $2) ORDER BY id FOR UPDATE', [o.buyer_id, o.seller_id]);
       const note = `Refund: ${o.title}`.slice(0, 120);
       const back = await coins.change(c, Number(o.seller_id), -Number(o.coins), 'shop_refund', { peerId: Number(o.buyer_id), note }).catch((e) => {
@@ -253,12 +265,13 @@ async function setStatus(userId, idRaw, body = {}) {
       const got = await coins.change(c, Number(o.buyer_id), Number(o.coins), 'shop_refund', { peerId: Number(o.seller_id), note });
       refund = { back, got };
     }
-    return { o: u, seller, refund };
+    return { o: u, seller, refund, paidOut };
   });
   if (r.refund) {
-    coins.announce(Number(r.o.seller_id), r.refund.back);
+    if (r.refund.back !== null) coins.announce(Number(r.o.seller_id), r.refund.back);
     coins.announce(Number(r.o.buyer_id), r.refund.got);
   }
+  if (r.paidOut !== null) coins.announce(Number(r.o.seller_id), r.paidOut);
   const other = r.seller ? Number(r.o.buyer_id) : Number(r.o.seller_id);
   const refundLine = r.refund ? `\n${Number(r.o.coins).toLocaleString('en-US')} coins refunded 🪙` : '';
   if (r.o.chat_id) {

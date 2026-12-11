@@ -145,6 +145,17 @@ async function getFor(userId, otherIdRaw) {
   const u = await db.one(`SELECT id, wallet_tron, wallet_evm, wallet_btc, wallet_ltc, wallet_doge, wallet_sol FROM users WHERE id = $1 AND status = 'active'`, [otherId]);
   if (!u) throw notFound('user_not_found', 'User not found');
   if (await require('./user.service').isBlockedEither(userId, otherId)) throw forbidden('blocked', 'Not available'); // eslint-disable-line global-require
+  // shared with people they have a private chat with, not with any account that knows their id
+  if (otherId !== userId) {
+    const together = await db.one(
+      `SELECT 1 AS x FROM chats c
+         JOIN chat_members a ON a.chat_id = c.id AND a.user_id = $1
+         JOIN chat_members b ON b.chat_id = c.id AND b.user_id = $2
+       WHERE c.type = 'private' LIMIT 1`,
+      [userId, otherId],
+    );
+    if (!together) return { tron: null, evm: null, btc: null, ltc: null, doge: null, sol: null };
+  }
   return { tron: u.wallet_tron || null, evm: u.wallet_evm || null, btc: u.wallet_btc || null, ltc: u.wallet_ltc || null, doge: u.wallet_doge || null, sol: u.wallet_sol || null };
 }
 

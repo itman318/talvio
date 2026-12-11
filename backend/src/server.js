@@ -47,7 +47,7 @@ server.listen(config.port, process.env.HOST || (config.isProd && config.trustPro
       for (let i = 0; i < 50 && (await require('./services/media.service').backfillThumbs(200)) > 0; i += 1);
     } catch (_) { /* next start */ }
   }, 60000).unref();
-  if (config.otp.devMode) console.log('OTP dev mode is ON — codes are returned in the API response'); // eslint-disable-line no-console
+  if (config.otp.devMode) console.log(config.isProd ? `OTP dev mode is ON — codes are returned only for the ${config.otp.devAllow.length} OTP_DEV_ALLOW test address(es)` : 'OTP dev mode is ON — codes are returned in the API response'); // eslint-disable-line no-console
 });
 
 function shutdown(signal) {

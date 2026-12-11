@@ -24,14 +24,20 @@ const requireUser = asyncHandler(async (req, res, next) => {
   next();
 });
 
+/** The admin's own account routes (/me, /me/password, /me/2fa/...), open before 2FA is on. */
+function isOwnAccountPath(p) {
+  return p === '/me' || p.startsWith('/me/');
+}
+
 /** Admin panel authentication, optionally requiring a permission. */
 function requireAdmin(perm) {
   return asyncHandler(async (req, res, next) => {
     const token = bearer(req);
     if (!token) throw unauthorized();
     req.admin = await adminService.authenticate(token);
-    // Policy: every admin must turn on 2FA before using the panel (only /me routes stay open).
-    if (!req.admin.totp_enabled && !req.path.startsWith('/me') && (await settings.get('require_admin_2fa'))) {
+    // Policy: every admin must turn on 2FA before using the panel (only /me and /me/... stay open —
+    // a plain startsWith('/me') also let /media and /messages/... through).
+    if (!req.admin.totp_enabled && !isOwnAccountPath(req.path) && (await settings.get('require_admin_2fa'))) {
       throw new AppError(403, 'two_factor_setup_required', 'Turn on two-factor authentication to continue');
     }
     if (perm) adminService.requirePerm(req.admin, perm);

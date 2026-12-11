@@ -547,11 +547,16 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       if (mounted) showInfo(context, 'Link copied — paste it anywhere to invite people');
     }
 
-    Widget card({required Widget child, EdgeInsets pad = const EdgeInsets.all(14)}) => Container(
-          margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-          padding: pad,
-          decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(22)),
-          child: child,
+    // a Material (not a coloured box) so the rows inside show their tap ripple — newer Flutter
+    // also asserts on a ListTile inside a coloured DecoratedBox
+    Widget card({required Widget child, EdgeInsets pad = const EdgeInsets.all(14)}) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: Material(
+            color: surface,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(padding: pad, child: child),
+          ),
         );
 
     // ---- 1. the channel

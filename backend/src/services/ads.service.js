@@ -279,11 +279,13 @@ async function stats(userId, idRaw) {
 
 /** Hands back what is not spent (once), and ends the ad. */
 async function finish(c, reason) {
-  const spent = Math.ceil(Number(c.spent_millis) / 1000);
-  const back = Math.max(0, c.budget_coins - c.refunded_coins - spent);
+  let back = 0;
   const r = await db.tx(async (t) => {
-    const a = (await t.query(`UPDATE ad_campaigns SET status = 'ended', refunded_coins = refunded_coins + $2, updated_at = now() WHERE id = $1 AND status <> 'ended' RETURNING *`, [c.id, back])).rows[0];
-    if (!a) return null;
+    // read the campaign again under a lock: views counted after `c` was read are spent, not refunded
+    const now = (await t.query(`SELECT * FROM ad_campaigns WHERE id = $1 AND status <> 'ended' FOR UPDATE`, [c.id])).rows[0];
+    if (!now) return null;
+    back = Math.max(0, now.budget_coins - now.refunded_coins - Math.ceil(Number(now.spent_millis) / 1000));
+    const a = (await t.query(`UPDATE ad_campaigns SET status = 'ended', refunded_coins = refunded_coins + $2, updated_at = now() WHERE id = $1 RETURNING *`, [c.id, back])).rows[0];
     const balance = back > 0 ? await coins.change(t, c.owner_id, back, 'ad_refund', { note: c.advertiser }) : null;
     return { a, balance };
   });

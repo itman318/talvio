@@ -677,7 +677,10 @@ class SecretKeyScreen extends StatelessWidget {
           child: Column(children: [
             Icon(Icons.verified_user_rounded, size: 40, color: v.accent),
             const SizedBox(height: 14),
-            Text(E2E.fingerprintEmoji(fp).join('  '), textAlign: TextAlign.center, style: const TextStyle(fontSize: 40)),
+            Builder(builder: (_) {
+              final e = E2E.fingerprintEmoji(fp);
+              return Text('${e.take(4).join('  ')}\n${e.skip(4).join('  ')}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 34, height: 1.3));
+            }),
             const SizedBox(height: 18),
             Wrap(
               alignment: WrapAlignment.center,

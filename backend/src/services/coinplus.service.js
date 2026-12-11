@@ -76,17 +76,29 @@ async function sendGift(userId, body = {}) {
     return { from: await coins.change(c, from, -gift.coins, a, { peerId: to, note: gift.name }), to: await coins.change(c, to, gift.coins, b, { peerId: from, note: gift.name }) };
   });
   const r = await move(userId, peer.id, 'gift_sent', 'gift_received');
-  let message;
-  try {
-    message = await messages().sendMessage(userId, chat.id, { type: 'gift', client_id: body.client_id }, { meta: { gift: { id: gift.id, name: gift.name, emoji: gift.emoji, coins: gift.coins, note } } });
-  } catch (e) {
-    // the card could not be posted: the coins go back
+  // marks the card this payment made, so a copy of the same gift sent at the same moment can tell
+  const ref = require('crypto').randomBytes(8).toString('hex'); // eslint-disable-line global-require
+  const giveBack = async () => {
     const back = await move(peer.id, userId, 'gift_sent', 'gift_received').catch(() => null);
     if (back) {
       coins.announce(userId, back.to);
       coins.announce(peer.id, back.from);
     }
+    return back;
+  };
+  let message;
+  try {
+    message = await messages().sendMessage(userId, chat.id, { type: 'gift', client_id: body.client_id }, { meta: { gift: { id: gift.id, name: gift.name, emoji: gift.emoji, coins: gift.coins, note, ref } } });
+  } catch (e) {
+    // the card could not be posted: the coins go back
+    await giveBack();
     throw e;
+  }
+  if (!(message && message.meta && message.meta.gift && message.meta.gift.ref === ref)) {
+    // the same gift (same client_id) was sent twice at once and the other copy posted the card:
+    // only that one is paid for, so this payment goes back
+    const back = await giveBack();
+    return { balance: back ? back.to : r.from, message, repeated: true };
   }
   coins.announce(userId, r.from);
   coins.announce(peer.id, r.to);
@@ -156,9 +168,30 @@ async function subscribe(userId, chatIdRaw, body = {}) {
   const owner = await db.one(`SELECT user_id FROM chat_members WHERE chat_id = $1 AND role = 'owner' LIMIT 1`, [chat.id]);
   if (!owner) throw badRequest('invalid_input', 'This channel can’t take subscriptions right now');
   rateLimit.enforce(`coins:sub:${userId}`, 20, 60 * 60 * 1000, 'Too many attempts. Try again later.');
+  if (!member) {
+    // the join's own checks first, so nobody pays for a channel they then can't get into
+    await require('./fakeguard.service').assertCanJoin(userId); // eslint-disable-line global-require
+    if (chat.via_invite) {
+      const ok = await db.one('SELECT 1 AS x FROM chat_invites WHERE code = $1 AND (usage_limit IS NULL OR usage_count < usage_limit)', [chat.via_invite]);
+      if (!ok) throw notFound('invite_invalid', 'This invite link is invalid or expired');
+    }
+  }
+  const before = await db.one('SELECT expires_at, price FROM channel_subs WHERE chat_id = $1 AND user_id = $2', [chat.id, userId]);
   const r = await charge(userId, owner.user_id, chat);
   // whoever paid is in — a paid channel doesn't make them wait for an approval on top
-  if (!member) await chats().joinChat(userId, { ...chat, paid_ok: true, join_approval: false });
+  if (!member) {
+    try {
+      await chats().joinChat(userId, { ...chat, paid_ok: true, join_approval: false });
+    } catch (e) {
+      // the join still failed (e.g. the last use of the invite went to someone else): the month is given back
+      const back = await uncharge(userId, owner.user_id, chat, before, r.part).catch(() => null);
+      if (back) {
+        coins.announce(userId, back.mine);
+        if (back.theirs !== null) coins.announce(owner.user_id, back.theirs);
+      }
+      throw e;
+    }
+  }
   coins.announce(userId, r.mine);
   if (r.theirs !== null) coins.announce(owner.user_id, r.theirs);
   return { balance: r.mine, expires_at: iso(r.expires_at), chat_id: chat.id };
@@ -177,7 +210,22 @@ async function charge(userId, ownerId, chat) {
        RETURNING expires_at`,
       [chat.id, userId, chat.sub_price, SUB_DAYS],
     )).rows[0];
-    return { mine, theirs, expires_at: s.expires_at };
+    return { mine, theirs, expires_at: s.expires_at, part };
+  });
+}
+
+/** Undoes charge() when the join after it failed: coins back, the subscription as it was before. */
+async function uncharge(userId, ownerId, chat, before, part) {
+  return db.tx(async (c) => {
+    await c.query('SELECT id FROM users WHERE id IN ($1, $2) ORDER BY id FOR UPDATE', [userId, ownerId]);
+    const theirs = part > 0 ? await coins.change(c, ownerId, -part, 'sub_income', { peerId: userId, note: chat.title }) : null;
+    const mine = await coins.change(c, userId, chat.sub_price, 'sub_paid', { peerId: ownerId, note: chat.title });
+    if (before) {
+      await c.query('UPDATE channel_subs SET expires_at = $3, price = $4 WHERE chat_id = $1 AND user_id = $2', [chat.id, userId, before.expires_at, before.price]);
+    } else {
+      await c.query('DELETE FROM channel_subs WHERE chat_id = $1 AND user_id = $2', [chat.id, userId]);
+    }
+    return { mine, theirs };
   });
 }
 

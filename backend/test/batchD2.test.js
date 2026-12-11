@@ -558,6 +558,20 @@ test('coins at work: gifts in chats, tips on posts, paid channels, giveaways', a
   await rejects(plus.subscribe(I.id, chId, {}), 'not_enough_coins');
   await rejects(messages.listMessages(I.id, chId, {}), 'chat_not_found');
   await coins.adminAdjust(boss.id, I.id, { amount: 700 });
+  // the join would be refused (a brand-new account at its daily join limit): nothing is charged
+  const guard = require('../src/services/fakeguard.service');
+  const grp = await chats.createGroup(H.id, { title: 'Hina Chat', member_ids: [] });
+  await chats.joinChat(I.id, { ...(grp.chat || grp), admin_ok: true });
+  await settings.update({ new_account_max_joins: 1 });
+  guard.setEnforced(true);
+  try {
+    await rejects(plus.subscribe(I.id, chId, {}), 'new_account_limit');
+    assert.equal(await bal(I), 700);
+    assert.equal(await plus.mySubscription(I.id, chId), null);
+  } finally {
+    guard.setEnforced(false);
+    await settings.update({ new_account_max_joins: 5 });
+  }
   const sub = await plus.subscribe(I.id, chId, {});
   assert.equal(sub.balance, 400);
   assert.ok(new Date(sub.expires_at) > new Date(Date.now() + 29 * 86400e3));
@@ -691,6 +705,19 @@ test('coins by deposit: own address per member from an xpub, booked once, too-sm
     await rejects(dep.sweepList('xpubWRONG'), 'forbidden');
     const sw = await dep.sweepList(XPUB);
     assert.deepEqual(sw.addresses.map((x) => x.index), [1, 2]);
+
+    // more than 5,000 watched addresses: the one watched for the shortest time is still read
+    await db.query(
+      `INSERT INTO coin_deposit_addresses (user_id, xpub_fp, idx, address, watch_until)
+       SELECT $1, 'x' || g, g, '0x' || lpad(to_hex(g), 40, '0'), now() + interval '30 days' FROM generate_series(1, 5000) g`,
+      [J.id],
+    );
+    await db.query(`UPDATE coin_deposit_addresses SET watch_until = now() + interval '1 hour' WHERE user_id = $1 AND address = lower($2)`, [K.id, a2.address]);
+    log(a2.address, 2n * U, 1012, 'd');
+    head = 1030;
+    await dep.scan();
+    assert.equal((await users.getMe(K.id)).coins, 200);
+    await db.query(`DELETE FROM coin_deposit_addresses WHERE xpub_fp LIKE 'x%'`);
 
     const bad = await db.many(`SELECT u.id FROM users u WHERE u.coins <> (SELECT COALESCE(sum(delta), 0) FROM coin_tx t WHERE t.user_id = u.id)`);
     assert.equal(bad.length, 0);
@@ -950,8 +977,21 @@ test('business catalog: Plus only, order with coins moves coins once, price chan
   await rejects(catalog.buy(buyer.id, item.id, { expected_coins: 50 }), 'price_changed');
   const r = await catalog.buy(buyer.id, item.id, { expected_coins: 60 });
   assert.equal(r.balance, 60);
-  assert.equal((await db.one('SELECT coins FROM users WHERE id = $1', [seller.id])).coins, 60);
+  // held until the seller marks it packed: the buyer can still cancel and always gets the coins back
+  assert.equal((await db.one('SELECT coins FROM users WHERE id = $1', [seller.id])).coins, 0);
   await rejects(catalog.buy(buyer.id, item.id, { expected_coins: 60 }), 'just_bought');
+  await catalog.setStatus(seller.id, r.order_id, { status: 'packed' });
+  assert.equal((await db.one('SELECT coins FROM users WHERE id = $1', [seller.id])).coins, 60);
+  await catalog.setStatus(seller.id, r.order_id, { status: 'shipped' }); // paid once, not again
+  assert.equal((await db.one('SELECT coins FROM users WHERE id = $1', [seller.id])).coins, 60);
+  // a second order: the seller has spent everything, the buyer cancels — the refund still works
+  await db.query("UPDATE catalog_orders SET created_at = now() - interval '1 minute' WHERE buyer_id = $1", [buyer.id]);
+  const r2 = await catalog.buy(buyer.id, item.id, { expected_coins: 60 });
+  assert.equal(r2.balance, 0);
+  await db.tx((c) => coins.change(c, seller.id, -60, 'admin', {}));
+  await catalog.setStatus(buyer.id, r2.order_id, { status: 'cancelled' });
+  assert.equal((await db.one('SELECT coins FROM users WHERE id = $1', [buyer.id])).coins, 60);
+  assert.equal((await db.one('SELECT coins FROM users WHERE id = $1', [seller.id])).coins, 0);
   const msg = await db.one(`SELECT text FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1`, [r.chat_id, buyer.id]);
   assert.match(msg.text, /Order #\d+/);
   await catalog.update(seller.id, item.id, { sold_out: true });
