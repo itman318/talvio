@@ -839,7 +839,7 @@ class _StorageScreenState extends State<StorageScreen> {
             onTap: _reviewChat,
           ),
         ]),
-        for (final (net, title, icon, color) in [
+        for (final (net, title, _, color) in [
           ('wifi', 'Download automatically on Wi-Fi', Icons.wifi_rounded, Brand.primary),
           ('mobile', 'Download automatically on mobile data', Icons.signal_cellular_alt_rounded, Brand.violet),
         ])

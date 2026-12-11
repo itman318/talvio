@@ -459,6 +459,17 @@ cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
+# Security updates can restart the database (about a minute of "Connecting..." for everyone). By default
+# they run around 06:00-07:00 UTC = late morning in Pakistan; move them to 21:30 UTC (02:30 PKT).
+mkdir -p /etc/systemd/system/apt-daily-upgrade.timer.d
+cat > /etc/systemd/system/apt-daily-upgrade.timer.d/hushavia-night.conf <<'EOF'
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 21:30
+RandomizedDelaySec=15m
+EOF
+systemctl daemon-reload
+systemctl restart apt-daily-upgrade.timer >/dev/null 2>&1 || true
 
 # ------------------------------------------------------------------ coturn (voice / video calls through firewalls)
 cat > /etc/turnserver.conf <<EOF

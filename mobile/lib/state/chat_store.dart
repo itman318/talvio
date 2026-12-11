@@ -497,6 +497,18 @@ class ChatStore extends ChangeNotifier {
     chats.removeWhere((c) => c.id == id);
     _messages.remove(id);
     members.remove(id);
+    // a chat that's gone (deleted, left, removed from it) leaves nothing behind on the phone
+    _diskTimers.remove(id)?.cancel();
+    _raw.remove(id);
+    _cacheOnly.remove(id);
+    final me = myId;
+    if (me != null) {
+      unawaited(() async {
+        try {
+          await (await _msgCacheFile(me, id))?.delete();
+        } catch (_) {}
+      }());
+    }
     notifyListeners();
   }
 
@@ -1090,6 +1102,10 @@ class ChatStore extends ChangeNotifier {
     bool viewOnce = false,
   }) async {
     final file = File(path);
+    // the file can be gone by now (cleaned up, moved, or a resend of an old failed upload)
+    if (!await file.exists()) {
+      throw ApiException(0, 'file_missing', 'This file is no longer on your phone. Please choose it again.');
+    }
     final local = Message(
       id: _localId--,
       chatId: chatId,
@@ -1422,7 +1438,9 @@ class ChatStore extends ChangeNotifier {
   // ------------------------------------------------------------------ message actions
   Future<void> editMessage(Message m, String text) async {
     final json = await api.patch('/messages/${m.id}', {'text': text});
-    _replaceMessage(Message.fromJson(Map<String, dynamic>.from(json as Map)));
+    final edited = Message.fromJson(Map<String, dynamic>.from(json as Map));
+    _replaceMessage(edited);
+    if (_raw[edited.chatId]?.containsKey(edited.id) ?? false) _keepRaw(edited.chatId, [json]);
   }
 
   Future<void> deleteMessages(int chatId, List<int> ids, {required bool forEveryone}) async {
@@ -1452,6 +1470,7 @@ class ChatStore extends ChangeNotifier {
 
   void _removeMessages(int chatId, List<int> ids) {
     _messages[chatId]?.removeWhere((m) => ids.contains(m.id));
+    _dropRaw(chatId, ids); // also from the phone's copy, so "delete for me" stays deleted after a restart
     final chat = chatById(chatId);
     if (chat != null && ids.contains(chat.lastMessage?.id)) refreshChat(chatId);
     _touch([chatId]);
@@ -2236,7 +2255,6 @@ class ChatStore extends ChangeNotifier {
         break;
       case 'message:deleted':
         _removeMessages(_int(d['chat_id']), (d['message_ids'] as List).map(_int).toList());
-        _dropRaw(_int(d['chat_id']), (d['message_ids'] as List).map(_int));
         break;
       case 'receipt:read':
         final chat = chatById(_int(d['chat_id']));
