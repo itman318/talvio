@@ -46,6 +46,9 @@ const config = {
 
   otp: {
     devMode: env.OTP_DEV_MODE === 'true',
+    // On a live server (NODE_ENV=production) dev mode only shows the code for these test
+    // addresses / phone numbers (comma separated) — never for anyone else's account
+    devAllow: (env.OTP_DEV_ALLOW || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     ttlSec: 300,
     maxAttempts: 5,
     length: 6,
@@ -112,7 +115,7 @@ const config = {
 
 if (config.isProd && config.otp.devMode) {
   // eslint-disable-next-line no-console
-  console.warn('WARNING: OTP_DEV_MODE=true in production — OTP codes are returned by the API!');
+  console.warn(`WARNING: OTP_DEV_MODE=true in production — ignored except for ${config.otp.devAllow.length} OTP_DEV_ALLOW test address(es); everyone else gets codes in the app / by email / SMS`);
 }
 
 module.exports = config;

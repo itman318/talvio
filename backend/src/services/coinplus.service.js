@@ -76,17 +76,29 @@ async function sendGift(userId, body = {}) {
     return { from: await coins.change(c, from, -gift.coins, a, { peerId: to, note: gift.name }), to: await coins.change(c, to, gift.coins, b, { peerId: from, note: gift.name }) };
   });
   const r = await move(userId, peer.id, 'gift_sent', 'gift_received');
-  let message;
-  try {
-    message = await messages().sendMessage(userId, chat.id, { type: 'gift', client_id: body.client_id }, { meta: { gift: { id: gift.id, name: gift.name, emoji: gift.emoji, coins: gift.coins, note } } });
-  } catch (e) {
-    // the card could not be posted: the coins go back
+  // marks the card this payment made, so a copy of the same gift sent at the same moment can tell
+  const ref = require('crypto').randomBytes(8).toString('hex'); // eslint-disable-line global-require
+  const giveBack = async () => {
     const back = await move(peer.id, userId, 'gift_sent', 'gift_received').catch(() => null);
     if (back) {
       coins.announce(userId, back.to);
       coins.announce(peer.id, back.from);
     }
+    return back;
+  };
+  let message;
+  try {
+    message = await messages().sendMessage(userId, chat.id, { type: 'gift', client_id: body.client_id }, { meta: { gift: { id: gift.id, name: gift.name, emoji: gift.emoji, coins: gift.coins, note, ref } } });
+  } catch (e) {
+    // the card could not be posted: the coins go back
+    await giveBack();
     throw e;
+  }
+  if (!(message && message.meta && message.meta.gift && message.meta.gift.ref === ref)) {
+    // the same gift (same client_id) was sent twice at once and the other copy posted the card:
+    // only that one is paid for, so this payment goes back
+    const back = await giveBack();
+    return { balance: back ? back.to : r.from, message, repeated: true };
   }
   coins.announce(userId, r.from);
   coins.announce(peer.id, r.to);

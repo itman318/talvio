@@ -90,12 +90,19 @@ class E2E {
   }
 
   /// Decrypts a message from the other device. Returns null for duplicates. Throws if tampered with.
+  ///
+  /// [state] changes only after the message has been checked (AES-GCM tag). Before, a forged or
+  /// corrupted message with a high counter moved the receiving chain forward and filled the
+  /// skipped-key list, so the real messages after it could no longer be read.
   static Future<Map<String, dynamic>?> decrypt(RatchetState state, String ciphertext) async {
     final env = jsonDecode(utf8.decode(base64Decode(ciphertext))) as Map<String, dynamic>;
     final n = (env['n'] as num).toInt();
     List<int> mk;
+    // what to save once the message is known to be genuine
+    String? newChain;
+    final newSkipped = <String, String>{};
     if (n < state.recvN) {
-      final saved = state.skipped.remove('$n');
+      final saved = state.skipped['$n'];
       if (saved == null) return null; // already read (or too old)
       mk = base64Decode(saved);
     } else {
@@ -103,25 +110,33 @@ class E2E {
       var chain = base64Decode(state.recvChain);
       for (var i = state.recvN; i < n; i++) {
         final (skipKey, next) = await _step(chain);
-        state.skipped['$i'] = base64Encode(skipKey); // out-of-order delivery
+        newSkipped['$i'] = base64Encode(skipKey); // out-of-order delivery
         chain = Uint8List.fromList(next);
       }
       final (key, next) = await _step(chain);
       mk = key;
-      state.recvChain = base64Encode(next);
-      state.recvN = n + 1;
-      while (state.skipped.length > 300) {
-        state.skipped.remove(state.skipped.keys.first);
-      }
+      newChain = base64Encode(next);
     }
     final raw = base64Decode(env['ct'] as String);
+    if (raw.length < 16) throw const FormatException('Message too short');
     final box = SecretBox(raw.sublist(0, raw.length - 16), nonce: base64Decode(env['iv'] as String), mac: Mac(raw.sublist(raw.length - 16)));
     final plain = await _aes.decrypt(
       box,
       secretKey: SecretKey(mk),
       aad: utf8.encode('${state.chatId}:$n:${state.isInitiator ? 'p' : 'i'}'),
-    );
-    return jsonDecode(utf8.decode(plain)) as Map<String, dynamic>;
+    ); // throws on a forged / damaged message, before anything below runs
+    final message = jsonDecode(utf8.decode(plain)) as Map<String, dynamic>;
+    if (newChain == null) {
+      state.skipped.remove('$n');
+    } else {
+      state.skipped.addAll(newSkipped);
+      state.recvChain = newChain;
+      state.recvN = n + 1;
+      while (state.skipped.length > 300) {
+        state.skipped.remove(state.skipped.keys.first);
+      }
+    }
+    return message;
   }
 
   // ------------------------------------------------------------------ files
