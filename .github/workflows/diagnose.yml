@@ -24,7 +24,7 @@ jobs:
           echo "installed: $(node -p "try{require('./node_modules/firebase-admin/package.json').version}catch(e){'NO'}")"
           grep -n -B40 "reify failed optional dependency" /tmp/fa.log | grep -iE "error|ERR|stack|code|engine|script|gyp|signal|fail|warn" | grep -v "http fetch" | head -60
           grep -iE "EBADENGINE|notsup|ELIFECYCLE|errno|npm error" /tmp/fa.log | head -20
-
+      - name: Run checks on the server
         env:
           SSHPASS: ${{ secrets.SERVER_PASSWORD }}
           HOST: ${{ secrets.SERVER_HOST || vars.SERVER_HOST }}
