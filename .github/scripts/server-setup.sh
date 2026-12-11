@@ -174,8 +174,9 @@ for mod in firebase-admin/app sharp geoip-lite; do
     echo "module $mod missing after install: $( (cd /opt/hushavia/new && node -e "require('$mod')" 2>&1) | grep -m1 -E 'Error|error' | head -c 300)"
     grep -iE "$pkg|ERR|warn" /tmp/npm-install.log | head -8
     ver=$(cd /opt/hushavia/new && node -p "(require('./package.json').optionalDependencies||{})['$pkg']||'latest'")
-    echo "retrying $pkg@$ver"
-    (cd /opt/hushavia/new && npm install "$pkg@$ver" --no-save --no-audit --no-fund --include=optional --foreground-scripts --loglevel=verbose 2>&1 | grep -iE "$pkg|ERR|warn|fetch.*(4[0-9][0-9]|5[0-9][0-9])|ETIMEDOUT|ECONN|EBADENGINE|EINTEGRITY" | tail -25)
+    echo "retrying $pkg@$ver with a clean download (a broken copy in npm's cache makes it fail every time)"
+    npm cache clean --force >/dev/null 2>&1 || true
+    (cd /opt/hushavia/new && npm install "$pkg@$ver" --no-save --no-audit --no-fund --include=optional --prefer-online --foreground-scripts --loglevel=verbose 2>&1 | grep -iE "$pkg|ERR|warn|fetch.*(4[0-9][0-9]|5[0-9][0-9])|ETIMEDOUT|ECONN|EBADENGINE|EINTEGRITY" | tail -25)
     (cd /opt/hushavia/new && node -e "require('$mod')" >/dev/null 2>&1) && echo "module $mod: ok after retry" || echo "module $mod: STILL MISSING: $( (cd /opt/hushavia/new && node -e "require('$mod')" 2>&1) | grep -m1 -E 'Error|error' | head -c 300)"
   else
     echo "module $mod: ok"
