@@ -78,6 +78,9 @@ test('TP hits mark every target up to it; the last one closes it as a win; membe
   // the announcement is a reply to the card
   const reply = await db.one(`SELECT * FROM messages WHERE chat_id = $1 AND reply_to_id = $2`, [group.id, m.id]);
   assert.match(reply.text, /SELL XAUUSD: 🎯 TP2 hit \(3730\)/);
+  // the reply quotes the card as "🔴 SELL XAUUSD", not as an empty message
+  const [shown] = await messages.serializeRows(B.id, [reply]);
+  assert.equal(shown.reply_to.text, '🔴 SELL XAUUSD');
   // stopped out after two targets: still a win
   u = await signals.update(A.id, m.id, { action: 'sl' });
   assert.equal(u.meta.signal.status, 'closed');
