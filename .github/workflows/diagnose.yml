@@ -22,7 +22,9 @@ jobs:
           mkdir -p /tmp/fa && cp backend/package.json /tmp/fa/ && cd /tmp/fa
           npm install --omit=dev --no-audit --no-fund --loglevel=verbose > /tmp/fa.log 2>&1 || true
           echo "installed: $(node -p "try{require('./node_modules/firebase-admin/package.json').version}catch(e){'NO'}")"
-          sed -n '/reify failed optional dependency/q;p' /tmp/fa.log | grep -v "http fetch" | tail -45
+          L=$(ls -t ~/.npm/_logs/*debug-0.log | head -1)
+          grep -nE "firebase-admin|@firebase/util|database-types" "$L" | grep -viE "http (fetch|cache)|placeDep|fetch manifest" | head -25
+          grep -niE "silly.*(error|fail)|verbose stack|EBADPLATFORM|EBADENGINE|ETARGET|ENOVERSIONS|code E" "$L" | head -25
           grep -iE "EBADENGINE|notsup|ELIFECYCLE|errno|npm error" /tmp/fa.log | head -20
       - name: Run checks on the server
         env:
