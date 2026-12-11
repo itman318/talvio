@@ -614,6 +614,14 @@ class MessageBubble extends StatelessWidget {
         'video_note' => 'Video message',
         'file' => 'File',
         'poll' => 'Poll',
+        'signal' => 'Trade signal',
+        'crypto' => 'Crypto',
+        'gift' => 'Gift',
+        'giveaway' => 'Giveaway',
+        'contact' => 'Contact',
+        'location' => 'Location',
+        'sticker' => 'Sticker',
+        'gif' => 'GIF',
         _ => 'Message',
       };
 }
@@ -636,6 +644,7 @@ String replyLabel(String type, String text, {bool deleted = false, MediaInfo? me
     'crypto' => '💸 Crypto',
     'gift' => '🎁 Gift',
     'giveaway' => '🎉 Giveaway',
+    'signal' => '📈 Trade signal',
     _ => '',
   };
   if (t.isNotEmpty) return t; // a caption says more than the kind

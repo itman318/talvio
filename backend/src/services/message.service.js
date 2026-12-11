@@ -219,7 +219,9 @@ async function serializeRows(viewerId, rows) {
             sender_id: isChannel ? null : r.sender_id,
             sender_name: isChannel ? '' : nameOf(replyUser),
             type: r.type,
-            text: r.deleted_at ? '' : r.meta?.security_notice || replyUser?.username?.toLowerCase() === 'hushaviacodes' ? 'Security alert' : cut(r.text, 120),
+            // a signal card is quoted by what it is (SELL XAUUSD), not by its note
+            // eslint-disable-next-line global-require
+            text: r.deleted_at ? '' : r.type === 'signal' ? require('./signal.service').previewText(r.meta) : r.meta?.security_notice || replyUser?.username?.toLowerCase() === 'hushaviacodes' ? 'Security alert' : cut(r.text, 120),
             deleted: !!r.deleted_at,
             media: replyMedia(r) ? mediaService.serialize(mediaMap.get(r.media_id)) : null,
           }
