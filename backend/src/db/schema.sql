@@ -1623,3 +1623,14 @@ ALTER TABLE media ADD COLUMN IF NOT EXISTS verification_proof BOOLEAN NOT NULL D
 
 -- trade signal cards: find a chat's signals quickly for its win rate
 CREATE INDEX IF NOT EXISTS messages_signal_idx ON messages (chat_id, id) WHERE type = 'signal' AND deleted_at IS NULL;
+
+-- once: channel owners / admins who cleared their channel "for me only" saw none of the posts their
+-- subscribers still see. They get their channel's posts back (they can delete them for everyone now).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM hushavia_migrations WHERE name = 'channel_admin_uncleared_v1') THEN RETURN; END IF;
+  UPDATE chat_members cm SET cleared_before_id = 0
+    FROM chats c
+   WHERE c.id = cm.chat_id AND c.type = 'channel' AND cm.role IN ('owner', 'admin') AND cm.cleared_before_id > 0;
+  INSERT INTO hushavia_migrations (name) VALUES ('channel_admin_uncleared_v1');
+END $$;
