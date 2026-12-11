@@ -394,15 +394,15 @@ class _DotsPainter extends CustomPainter {
 
 
 /// A quick page change: the new screen slides in from the right while the one below drifts a little
-/// to the left (230 ms in, 200 ms back). Light and immediate, with no zoom or long fade.
+/// to the left (180 ms in, 150 ms back). Light and immediate, with no zoom or long fade.
 class QuickSlideTransitionsBuilder extends PageTransitionsBuilder {
   const QuickSlideTransitionsBuilder();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 200);
+  Duration get transitionDuration => const Duration(milliseconds: 180);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 170);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 150);
 
   static final _in = Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero);
   static final _under = Tween<Offset>(begin: Offset.zero, end: const Offset(-0.22, 0));
@@ -416,13 +416,8 @@ class QuickSlideTransitionsBuilder extends PageTransitionsBuilder {
       position: _under.animate(under),
       child: SlideTransition(
         position: _in.animate(curve),
-        child: DecoratedBox(
-          // a faint edge shadow so the incoming screen reads as a sheet on top
-          decoration: BoxDecoration(boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 14, offset: const Offset(-2, 0)),
-          ]),
-          child: child,
-        ),
+        // no edge shadow: a blurred shadow the height of the screen was redrawn on every frame of the slide
+        child: child,
       ),
     );
   }

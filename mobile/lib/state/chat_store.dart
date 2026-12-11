@@ -35,8 +35,13 @@ class ChatStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Goes up on every change (scoped or not): a cheap "anything changed" key for context.select.
+  int get anyRev => _anyRev;
+  int _anyRev = 0;
+
   @override
   void notifyListeners() {
+    _anyRev++;
     if (!_scoped) _globalRev++;
     _scoped = false;
     super.notifyListeners();

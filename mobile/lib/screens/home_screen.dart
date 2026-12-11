@@ -111,7 +111,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<ChatStore>();
+    // While a chat (or any screen / sheet) is open on top, the list behind it does not rebuild on every
+    // new message, receipt or history page — it catches up once, when it is visible again.
+    final covered = !(ModalRoute.of(context)?.isCurrent ?? true);
+    context.select<ChatStore, int>((s) => covered ? -1 : s.anyRev);
+    final store = context.read<ChatStore>();
     final auth = context.watch<AuthState>();
     final q = _search.text.trim().toLowerCase();
     ChatFolder? folder;
@@ -451,10 +455,12 @@ class ChatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<ChatStore>();
+    // the list above rebuilds the rows when chats change; a row itself only listens for its own typing line
+    final store = context.read<ChatStore>();
     final protected = ChatPasscode.has(chat.id);
     final draft = context.select<AppPrefs, String?>((prefs) => protected ? null : prefs.draft(chat.id));
-    final typing = protected ? null : store.typingText(chat);
+    final typing = protected ? null : context.select<ChatStore, String?>((s) => s.typingText(chat));
+    if (!protected) context.select<ChatStore, String?>((s) => s.typingAction(chat));
     final last = chat.lastMessage;
     final mine = last != null && last.senderId == store.myId && !last.isSystem;
     final unread = chat.unreadCount > 0 || chat.markedUnread;
