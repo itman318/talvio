@@ -165,7 +165,19 @@ fi
 log "Updating the app"
 rm -rf /opt/hushavia/new && mkdir -p /opt/hushavia/new
 tar -xzf "$TARBALL" -C /opt/hushavia/new
-(cd /opt/hushavia/new && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
+(cd /opt/hushavia/new && npm install --omit=dev --no-audit --no-fund --loglevel=error >/tmp/npm-install.log 2>&1) || { tail -20 /tmp/npm-install.log; exit 1; }
+# optional parts (push notifications, photo resizing, IP country) are skipped silently by npm when
+# they fail to install: check them, retry once loudly, and say so in the deploy log
+for mod in firebase-admin/app sharp geoip-lite; do
+  if ! (cd /opt/hushavia/new && node -e "require('$mod')" >/dev/null 2>&1); then
+    pkg="${mod%%/*}"
+    echo "module $mod missing after install, retrying $pkg"
+    (cd /opt/hushavia/new && npm install "$pkg" --omit=dev --no-save --no-audit --no-fund --loglevel=warn 2>&1 | tail -15)
+    (cd /opt/hushavia/new && node -e "require('$mod')" >/dev/null 2>&1) && echo "module $mod: ok after retry" || echo "module $mod: STILL MISSING"
+  else
+    echo "module $mod: ok"
+  fi
+done
 rm -rf /opt/hushavia/old
 [ -d "$APP_DIR" ] && mv "$APP_DIR" /opt/hushavia/old
 mv /opt/hushavia/new "$APP_DIR"
