@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/image_store.dart';
 import '../theme/brand.dart';
+import '../theme/look.dart';
 
 /// Solid accent per user (names, reply bars); the avatar itself uses the matching gradient.
 Color colorForId(int id) => Brand.avatarGradients[id.abs() % Brand.avatarGradients.length][1];
@@ -31,6 +32,7 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final round = this.round || HushLook.of(context).roundAvatars;
     final fallback = Container(
       width: size,
       height: size,

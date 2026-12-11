@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'brand.dart';
+import 'look.dart';
 
 /// "Cloud": a softer look for Hushavia, kept as a draft (not used by the app yet).
 ///
@@ -56,6 +57,7 @@ class SoftTheme {
         );
     return base.copyWith(
       colorScheme: scheme,
+      extensions: const [HushLook.soft],
       scaffoldBackgroundColor: bg,
       canvasColor: bg,
       textTheme: text,

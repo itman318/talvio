@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'avatar.dart';
 
 import '../theme/brand.dart';
+import '../theme/look.dart';
 
 /// Shared "premium" building blocks: gradient buttons, grouped settings cards, empty states.
 
@@ -119,6 +120,7 @@ class SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final look = HushLook.of(context);
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       rows.add(children[i]);
@@ -130,15 +132,16 @@ class SettingsGroup extends StatelessWidget {
         if (title != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-            child: Text(title!.toUpperCase(),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            child: look.capsHeaders
+                ? Text(title!.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Theme.of(context).colorScheme.onSurfaceVariant))
+                : Text(_sentence(title!), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
         // a Material, so a tap shows its ripple on the card
         Material(
           color: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: dark ? Colors.white.withValues(alpha: 0.08) : Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5)),
+            borderRadius: BorderRadius.circular(look.cardRadius),
+            side: !look.cardBorder ? BorderSide.none : BorderSide(color: dark ? Colors.white.withValues(alpha: 0.08) : Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5)),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(children: rows),
@@ -147,6 +150,9 @@ class SettingsGroup extends StatelessWidget {
     );
   }
 }
+
+/// "YOUR ACCOUNT" / "Your account" → "Your account".
+String _sentence(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();
 
 /// One settings row: coloured rounded icon tile, title, optional subtitle and trailing text.
 class SettingsTile extends StatelessWidget {
@@ -186,7 +192,7 @@ class SettingsTile extends StatelessWidget {
             width: 36,
             height: 36,
             // soft tinted tile with the coloured glyph: calmer than solid colour blocks, and cheap to draw
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: color.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.20 : 0.12)),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(HushLook.of(context).roundIcons ? 18 : 11), color: color.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.20 : 0.12)),
             child: Icon(icon, color: color, size: 19),
           ),
           const SizedBox(width: 14),

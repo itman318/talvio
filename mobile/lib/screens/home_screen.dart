@@ -36,6 +36,7 @@ import '../widgets/premium.dart';
 import '../widgets/tali_emoji.dart';
 import '../core/chat_lock.dart';
 import '../widgets/emoji_status.dart';
+import '../theme/look.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -613,7 +614,7 @@ class ChatTile extends StatelessWidget {
     );
     final warmTile = Listener(onPointerDown: (_) { if (!chat.isLocked) context.read<ChatStore>().warm(chat.id); }, child: tile);
     // a hairline under each row, starting at the text (not under the photo): the list reads cleaner
-    final row = Stack(children: [
+    final row = !HushLook.of(context).listDividers ? warmTile : Stack(children: [
       warmTile,
       Positioned(
         left: 74,
