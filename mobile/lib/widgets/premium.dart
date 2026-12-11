@@ -366,7 +366,7 @@ class ProfileHero extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: glow ? null : bg,
                       gradient: glow ? const SweepGradient(colors: [Color(0xFFFFC94D), Color(0xFF8F72FF), Color(0xFF8E54E9), Color(0xFF3CC8FF), Color(0xFFFFC94D)]) : null,
-                      borderRadius: BorderRadius.circular((avatarSize + 8) * 0.34),
+                      borderRadius: BorderRadius.circular((avatarSize + 8) * (HushLook.of(context).roundAvatars ? 0.5 : 0.34)),
                       boxShadow: [
                         BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 18, offset: const Offset(0, 6)),
                         if (glow) BoxShadow(color: const Color(0xFF8F72FF).withValues(alpha: 0.55), blurRadius: 26, spreadRadius: 1),
@@ -578,7 +578,7 @@ class GradientIcon extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * 0.34),
+          borderRadius: BorderRadius.circular(size * (HushLook.of(context).roundAvatars ? 0.5 : 0.34)),
           gradient: LinearGradient(colors: [Color.lerp(color, Colors.white, 0.2)!, color], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
         child: Icon(icon, color: Colors.white, size: size * 0.48),
