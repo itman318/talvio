@@ -88,8 +88,8 @@ class SignalCard extends StatelessWidget {
             Expanded(child: Text('${s['symbol']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
-              child: Text(statusText, style: TextStyle(color: statusColor, fontWeight: FontWeight.w700, fontSize: 12)),
+              decoration: BoxDecoration(color: isMine ? Colors.white.withValues(alpha: 0.22) : statusColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+              child: Text(statusText, style: TextStyle(color: isMine ? Colors.white : statusColor, fontWeight: FontWeight.w700, fontSize: 12)),
             ),
           ]),
           const SizedBox(height: 8),
