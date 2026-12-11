@@ -115,6 +115,9 @@ jobs:
           journalctl -u hushavia --since "-1d" --no-pager | grep -iE "push|firebase|fcm|messaging" | tail -15 | cut -c1-300
           echo "firebase pkg: $(cd /opt/hushavia/app && node -p "require('./node_modules/firebase-admin/package.json').version" 2>&1 | tail -1)"
           echo "sa file: $(ls -la /etc/hushavia/firebase.json 2>&1)"
+          echo "firebase-admin on disk: $(cd /opt/hushavia/app && node -p "try{require('./node_modules/firebase-admin/package.json').version}catch(e){'not installed'}" 2>&1) · node $(node -v)"
+          echo "load test: $(cd /opt/hushavia/app && sudo -u hushavia node -e "require('firebase-admin/app');console.log('ok')" 2>&1 | grep -m2 -E 'ok|Error|error' | tr '\n' ' ' | head -c 400)"
+          ls /opt/hushavia/app/node_modules | grep -iE "^(firebase|@firebase|google|@google-cloud)" | tr '\n' ' '; echo
           echo "push tokens: $(sudo -u postgres psql -d hushavia -tAc "SELECT count(*) FROM sessions WHERE fcm_token IS NOT NULL AND revoked_at IS NULL" 2>&1)"
           node /root/push-check.js 2>&1 | tail -6
           echo "--- app crash reports (last 7 days, newest version first)"

@@ -171,9 +171,12 @@ tar -xzf "$TARBALL" -C /opt/hushavia/new
 for mod in firebase-admin/app sharp geoip-lite; do
   if ! (cd /opt/hushavia/new && node -e "require('$mod')" >/dev/null 2>&1); then
     pkg="${mod%%/*}"
-    echo "module $mod missing after install, retrying $pkg"
-    (cd /opt/hushavia/new && npm install "$pkg" --omit=dev --no-save --no-audit --no-fund --loglevel=warn 2>&1 | tail -15)
-    (cd /opt/hushavia/new && node -e "require('$mod')" >/dev/null 2>&1) && echo "module $mod: ok after retry" || echo "module $mod: STILL MISSING"
+    echo "module $mod missing after install: $( (cd /opt/hushavia/new && node -e "require('$mod')" 2>&1) | grep -m1 -E 'Error|error' | head -c 300)"
+    grep -iE "$pkg|ERR|warn" /tmp/npm-install.log | head -8
+    ver=$(cd /opt/hushavia/new && node -p "(require('./package.json').optionalDependencies||{})['$pkg']||'latest'")
+    echo "retrying $pkg@$ver"
+    (cd /opt/hushavia/new && npm install "$pkg@$ver" --omit=dev --no-save --no-audit --no-fund --loglevel=warn 2>&1 | tail -15)
+    (cd /opt/hushavia/new && node -e "require('$mod')" >/dev/null 2>&1) && echo "module $mod: ok after retry" || echo "module $mod: STILL MISSING: $( (cd /opt/hushavia/new && node -e "require('$mod')" 2>&1) | grep -m1 -E 'Error|error' | head -c 300)"
   else
     echo "module $mod: ok"
   fi
