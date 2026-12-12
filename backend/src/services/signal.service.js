@@ -13,7 +13,7 @@ const { badRequest, forbidden, notFound } = require('../utils/errors');
 const chats = () => require('./chat.service'); // eslint-disable-line global-require
 const messages = () => require('./message.service'); // eslint-disable-line global-require
 
-const ACTIONS = ['tp', 'sl', 'be', 'close', 'cancel', 'reopen'];
+const ACTIONS = ['tp', 'sl', 'be', 'close', 'cancel', 'reopen', 'edit'];
 
 function price(x, field, required = true) {
   return v.str(x === undefined || x === null ? '' : String(x), { field, min: required ? 1 : 0, max: 30, required });
@@ -129,7 +129,9 @@ function summary(s) {
   const dir = s.side === 'sell' ? -1 : 1;
   const move = (exit - mid) * dir;
   const pip = pipSize(s.symbol);
-  const risk = sl === null ? 0 : Math.abs(mid - sl);
+  // R:R against the stop loss as first posted (moving it to entry later doesn't make the risk zero)
+  const firstSl = s.sl_original !== undefined && s.sl_original !== null ? num(s.sl_original) : sl;
+  const risk = firstSl === null ? 0 : Math.abs(mid - firstSl);
   out.outcome = {
     exit,
     final: s.status === 'closed',
@@ -171,6 +173,7 @@ async function update(userId, messageIdRaw, body = {}) {
   if (action !== 'reopen' && s.status === 'closed') throw badRequest('signal_closed', 'This signal is already closed');
   let note;
   let event = action;
+  let prevSl = null;
   if (action === 'tp') {
     const i = Number(body.index);
     if (!Number.isInteger(i) || i < 0 || i >= s.tps.length) throw badRequest('invalid_input', 'Pick a take profit');
@@ -182,9 +185,44 @@ async function update(userId, messageIdRaw, body = {}) {
   } else if (action === 'sl') {
     s.sl_hit = true;
     s.status = 'closed';
-    s.result = s.tps.some((t) => t.hit) ? 'win' : 'loss';
+    // a stop moved to entry or into profit doesn't make a loss
+    const range = entryRange(s.entry);
+    const slN = num(s.sl);
+    const locked = range && slN !== null ? (slN - (range.low + range.high) / 2) * (s.side === 'sell' ? -1 : 1) : null;
+    if (s.tps.some((t) => t.hit) || (locked !== null && locked > 0)) s.result = 'win';
+    else if (locked === 0) s.result = 'be';
+    else s.result = 'loss';
     if (s.result === 'win') event = 'sl_after_tp';
-    note = s.result === 'win' ? `Stopped out after ${s.tps.filter((t) => t.hit).length} target(s) — closed in profit ✅` : `❌ Stop loss hit (${s.sl})`;
+    if (s.result === 'be') event = 'be';
+    note = s.result === 'win'
+      ? `Stopped out — closed in profit ✅`
+      : s.result === 'be' ? 'Stopped at entry — breakeven ➖' : `❌ Stop loss hit (${s.sl})`;
+  } else if (action === 'edit') {
+    // move the stop loss (to entry, into profit…) or change targets not reached yet
+    const changes = [];
+    prevSl = s.sl;
+    if (body.sl !== undefined && body.sl !== null && String(body.sl).trim() !== '') {
+      const next = price(body.sl, 'sl');
+      if (next !== s.sl) {
+        if (s.sl_original === undefined || s.sl_original === null) s.sl_original = s.sl;
+        changes.push(`SL ${s.sl} → ${next}`);
+        s.sl = next;
+      }
+    }
+    if (Array.isArray(body.tps)) {
+      const list = body.tps.map((t) => String(t === null || t === undefined ? '' : t).trim()).filter(Boolean);
+      const hitCount = s.tps.filter((t) => t.hit).length;
+      if (list.length < Math.max(1, hitCount) || list.length > 6) throw badRequest('invalid_signal', 'Keep 1 to 6 take profits, including the ones already hit');
+      const next = list.map((p, i) => (i < hitCount ? s.tps[i] : { price: price(p, `tp${i + 1}`), hit: false }));
+      const before = s.tps.map((t) => t.price).join(',');
+      if (next.map((t) => t.price).join(',') !== before) {
+        changes.push(`Targets ${next.map((t) => t.price).join(' / ')}`);
+        s.tps = next;
+      }
+    }
+    if (!changes.length) throw badRequest('invalid_input', 'Nothing changed');
+    event = changes.length === 1 && changes[0].startsWith('SL') ? 'sl_moved' : 'edited';
+    note = `✏️ ${changes.join(' · ')}`;
   } else if (action === 'reopen') {
     s.tps = s.tps.map((t) => ({ ...t, hit: false }));
     s.sl_hit = false;
@@ -210,20 +248,22 @@ async function update(userId, messageIdRaw, body = {}) {
   if (body.announce === true && note) {
     // a styled update in the app (meta.signal_update); the text is what notifications and older apps show
     const sum = summary(s);
-    const result = resultLine(sum);
+    const result = action === 'edit' ? '' : resultLine(sum);
     const idx = action === 'tp' ? Number(body.index) : null;
     const signalUpdate = {
       message_id: Number(m.id),
       side: s.side,
       symbol: s.symbol,
-      event, // tp | sl | sl_after_tp | be | close | cancel
+      event, // tp | sl | sl_after_tp | be | close | cancel | sl_moved | edited
       index: idx,
-      price: action === 'tp' ? s.tps[idx].price : action === 'sl' ? s.sl : null,
+      price: action === 'tp' ? s.tps[idx].price : action === 'sl' || action === 'edit' ? s.sl : null,
+      from: action === 'edit' ? prevSl : undefined,
+      tps: action === 'edit' ? s.tps.map((t) => t.price) : undefined,
       targets: s.tps.length,
       hit: s.tps.filter((t) => t.hit).length,
       status: s.status,
       result: s.result,
-      outcome: sum && sum.outcome,
+      outcome: action === 'edit' ? null : sum && sum.outcome,
     };
     await messages().sendMessage(userId, m.chat_id,
       { type: 'text', text: `${s.side.toUpperCase()} ${s.symbol}: ${note}${result ? ` · ${result}` : ''}`, reply_to_id: m.id },

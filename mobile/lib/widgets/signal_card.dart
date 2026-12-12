@@ -154,7 +154,7 @@ class SignalCard extends StatelessWidget {
           Divider(height: 1, color: soft.withValues(alpha: 0.2)),
           const SizedBox(height: 6),
           row('Entry', signalEntryText(s)),
-          row('Stop loss', '${s['sl']}',
+          row('Stop loss', s['sl_original'] != null && '${s['sl_original']}' != '${s['sl']}' ? '${s['sl']}  (was ${s['sl_original']})' : '${s['sl']}',
               color: isMine ? const Color(0xFFFFB3B6) : _sell, struck: s['sl_hit'] == true, mark: s['sl_hit'] == true ? const Icon(Icons.cancel_rounded, color: _sell, size: 18) : null),
           for (var i = 0; i < tps.length; i++)
             row('TP${i + 1}', '${tps[i]['price']}',
@@ -244,6 +244,18 @@ class SignalCard extends StatelessWidget {
                   subtitle: Text(tps.any((t) => t['hit'] == true) ? 'Counts as a win — targets were already hit' : '${s['sl']}'),
                   onTap: () => Navigator.pop(ctx, ('sl', null)),
                 ),
+                ListTile(
+                  leading: const Icon(Icons.shield_outlined, color: Brand.sky),
+                  title: const Text('Move stop loss'),
+                  subtitle: const Text('To entry, into profit, or a new level'),
+                  onTap: () => Navigator.pop(ctx, ('edit_sl', null)),
+                ),
+                ListTile(
+                  leading: Icon(Icons.edit_note_rounded, color: Brand.primary),
+                  title: const Text('Edit targets'),
+                  subtitle: const Text('Targets already hit stay as they are'),
+                  onTap: () => Navigator.pop(ctx, ('edit_tps', null)),
+                ),
                 ListTile(leading: const Icon(Icons.verified_rounded, color: _buy), title: const Text('Closed in profit'), onTap: () => Navigator.pop(ctx, ('close', null))),
                 ListTile(leading: Icon(Icons.horizontal_rule_rounded, color: Brand.amber), title: const Text('Closed at breakeven'), onTap: () => Navigator.pop(ctx, ('be', null))),
                 ListTile(leading: const Icon(Icons.block_rounded), title: const Text('Cancel signal'), subtitle: const Text('The entry was never reached'), onTap: () => Navigator.pop(ctx, ('cancel', null))),
@@ -267,12 +279,98 @@ class SignalCard extends StatelessWidget {
       ),
     );
     if (pick == null || !context.mounted) return;
+    Map<String, dynamic>? edit;
+    if (pick.$1 == 'edit_sl') edit = await _askStop(context, s);
+    if (pick.$1 == 'edit_tps') edit = await _askTargets(context, tps);
+    if (pick.$1.startsWith('edit_') && (edit == null || !context.mounted)) return;
     try {
-      await store.updateSignal(message, pick.$1, index: pick.$2, announce: announce && pick.$1 != 'reopen');
+      await store.updateSignal(message, edit != null ? 'edit' : pick.$1, index: pick.$2, announce: announce && pick.$1 != 'reopen', extra: edit);
     } catch (e) {
       if (context.mounted) showError(context, e);
     }
   }
+}
+
+String _plain(num n) => n == n.roundToDouble() ? n.toInt().toString() : n.toString();
+
+/// New stop loss: typed, or "Move to entry" (the middle of the entry).
+Future<Map<String, dynamic>?> _askStop(BuildContext context, Map<String, dynamic> s) async {
+  final ctl = TextEditingController(text: '${s['sl'] ?? ''}');
+  final sum = s['summary'] is Map ? Map<String, dynamic>.from(s['summary'] as Map) : const <String, dynamic>{};
+  final lo = sum['entry_low'], hi = sum['entry_high'];
+  final entry = lo is num && hi is num ? _plain((lo + hi) / 2) : null;
+  final out = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Move stop loss'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
+          controller: ctl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+          decoration: const InputDecoration(labelText: 'Stop loss'),
+        ),
+        if (entry != null) ...[
+          const SizedBox(height: 10),
+          ActionChip(avatar: const Icon(Icons.shield_rounded, size: 18), label: Text('Move to entry ($entry)'), onPressed: () => ctl.text = entry),
+        ],
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('Save')),
+      ],
+    ),
+  );
+  Future.delayed(const Duration(milliseconds: 500), ctl.dispose);
+  if (out == null || out.isEmpty || out == '${s['sl']}') return null;
+  return {'sl': out};
+}
+
+/// New targets: the ones already hit can't change; up to 6.
+Future<Map<String, dynamic>?> _askTargets(BuildContext context, List<Map<String, dynamic>> tps) async {
+  final ctls = [for (final t in tps) TextEditingController(text: '${t['price']}')];
+  final hit = tps.where((t) => t['hit'] == true).length;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: const Text('Edit targets'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < ctls.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  controller: ctls[i],
+                  enabled: i >= hit,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                  decoration: InputDecoration(labelText: 'TP${i + 1}${i < hit ? ' · hit' : ''}', isDense: true),
+                ),
+              ),
+            if (ctls.length < 6)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(onPressed: () => set(() => ctls.add(TextEditingController())), icon: const Icon(Icons.add_rounded), label: const Text('Add a target')),
+              ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
+        ],
+      ),
+    ),
+  );
+  final list = ctls.map((c) => c.text.trim()).where((t) => t.isNotEmpty).toList();
+  Future.delayed(const Duration(milliseconds: 500), () {
+    for (final c in ctls) {
+      c.dispose();
+    }
+  });
+  if (ok != true || list.isEmpty) return null;
+  return {'tps': list};
 }
 
 /// The form for a new signal; posts it to [chatId].
@@ -468,6 +566,8 @@ class SignalUpdateView extends StatelessWidget {
       'be' => (Icons.drag_handle_rounded, Brand.amber, 'Breakeven'),
       'close' => (Icons.check_rounded, green, 'Closed in profit'),
       'cancel' => (Icons.block_rounded, soft, 'Cancelled'),
+      'sl_moved' => (Icons.shield_rounded, Brand.sky, 'Stop loss moved'),
+      'edited' => (Icons.edit_rounded, Brand.primary, 'Targets updated'),
       _ => (Icons.insights_rounded, Brand.primary, 'Updated'),
     };
     final result = signalResult(data['outcome']);
@@ -478,6 +578,8 @@ class SignalUpdateView extends StatelessWidget {
       '${data['symbol'] ?? ''}',
       sell ? 'Sell' : 'Buy',
       if (price != null && (event == 'tp' || event == 'sl')) '@ $price',
+      if (event == 'sl_moved' && price != null) data['from'] != null ? '${data['from']} → $price' : 'SL $price',
+      if (event == 'edited' && data['tps'] is List) (data['tps'] as List).join(' / '),
     ].where((x) => x.isNotEmpty).join(' · ');
 
     return GestureDetector(

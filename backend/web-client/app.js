@@ -1221,26 +1221,37 @@
         el('b', { class: res[2] > 0 ? 'win' : res[2] < 0 ? 'loss' : '' }, res[0]), res[1] ? el('span', { class: 'sig-rr' }, res[1]) : null) : null,
       el('div', { class: 'sig-time' }, `🕒 Opened ${whenOf(m.created_at)}${closedAt ? ` · Closed ${whenOf(closedAt)} · ${spanOf(new Date(closedAt) - new Date(m.created_at))}` : ''}`));
   }
+  // the same simple card as the app: title, one line (symbol · side · price), result, target steps
   function signalUpdateView(u, targetId) {
     const hit = Number(u.hit || 0);
     const targets = Number(u.targets || 0);
-    const at = u.price ? ` · ${u.price}` : '';
-    const [icon, tone, title, sub] = {
-      tp: ['⚑', 'win', `TP${Number(u.index || 0) + 1} hit${at}`, targets && hit >= targets ? 'All targets reached' : `Target ${hit} of ${targets} reached`],
-      sl: ['✕', 'loss', `Stop loss hit${at}`, 'Signal closed'],
-      sl_after_tp: ['✓', 'win', `Stopped out after ${hit} target${hit === 1 ? '' : 's'}`, 'Closed in profit'],
-      be: ['–', 'be', 'Closed at breakeven', 'No profit, no loss'],
-      close: ['✓', 'win', 'Closed in profit', 'Signal closed'],
-      cancel: ['⊘', 'off', 'Signal cancelled', 'The entry was never reached'],
-    }[u.event] || ['•', 'open', 'Signal updated', ''];
-    const res = signalResult(u.outcome);
+    const ev = u.event;
+    const [icon, tone, title] = {
+      tp: ['✓', 'win', `TP${Number(u.index || 0) + 1} hit`],
+      sl: ['✕', 'loss', 'Stop loss hit'],
+      sl_after_tp: ['✓', 'win', 'Closed in profit'],
+      be: ['=', 'be', 'Breakeven'],
+      close: ['✓', 'win', 'Closed in profit'],
+      cancel: ['⊘', 'off', 'Cancelled'],
+      sl_moved: ['⛨', 'info', 'Stop loss moved'],
+      edited: ['✎', 'open', 'Targets updated'],
+    }[ev] || ['•', 'open', 'Updated'];
+    const line = [u.symbol || '', u.side === 'sell' ? 'Sell' : 'Buy',
+      (ev === 'tp' || ev === 'sl') && u.price ? `@ ${u.price}` : '',
+      ev === 'sl_moved' && u.price ? (u.from ? `${u.from} → ${u.price}` : `SL ${u.price}`) : '',
+      ev === 'edited' && Array.isArray(u.tps) ? u.tps.join(' / ') : ''].filter(Boolean).join(' · ');
+    const res = ev === 'cancel' ? null : signalResult(u.outcome);
+    const steps = targets > 1 && (ev === 'tp' || ev === 'sl_after_tp' || ev === 'close' || (ev === 'sl' && hit > 0));
     return el('div', { class: `sig-up ${tone}`, onclick: targetId ? () => scrollToMessage(targetId) : null },
-      el('span', { class: 'sig-up-ic' }, icon),
-      el('div', {},
-        el('div', { class: 'sig-up-top' }, el('span', { class: `sig-side ${u.side === 'sell' ? 'sell' : 'buy'}` }, u.side === 'sell' ? 'SELL' : 'BUY'), ` ${u.symbol || ''}`),
-        el('b', {}, title),
-        sub ? el('div', { class: 'muted', style: 'font-size:12.5px' }, sub) : null,
-        res ? el('div', { class: `sig-up-res ${res[2] > 0 ? 'win' : res[2] < 0 ? 'loss' : ''}` }, [res[0], res[1]].filter(Boolean).join(' · ')) : null));
+      el('div', { class: 'sig-up-row' },
+        el('span', { class: 'sig-up-ic' }, icon),
+        el('div', { class: 'sig-up-main' },
+          el('div', { class: 'sig-up-title' }, el('b', {}, title),
+            res && res[2] !== 0 ? el('span', { class: `sig-up-res ${res[2] > 0 ? 'win' : 'loss'}` }, res[0]) : null),
+          el('div', { class: 'sig-up-line' }, line))),
+      steps ? el('div', { class: 'sig-steps' },
+        Array.from({ length: targets }, (_, k) => el('i', { class: k < hit ? 'on' : '' })),
+        el('span', { class: hit >= targets ? 'done' : '' }, hit >= targets ? 'All targets' : `${hit} of ${targets}`)) : null);
   }
 
   function pollView(m) {

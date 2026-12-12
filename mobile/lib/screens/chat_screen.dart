@@ -1554,6 +1554,8 @@ class _ChatScreenState extends State<ChatScreen> {
     final publicLink = (chat.isChannel || chat.isGroup) && (chat.username ?? '').isNotEmpty ? publicPostLink(chat.username!, m.id) : null;
     final items = <MessageMenuItem>[
       if (chat.canPost) const MessageMenuItem('reply', Icons.reply_rounded, 'Reply'),
+      // reply with just the part that matters, shown as a quote in my message
+      if (chat.canPost && m.text.trim().length > 1 && !chat.noForwards && m.type != 'poll') const MessageMenuItem('quote_part', Icons.format_quote_rounded, 'Quote'),
       if (m.text.isNotEmpty && !chat.noForwards) const MessageMenuItem('copy', Icons.copy_rounded, 'Copy'),
       if (publicLink != null && !chat.noForwards) const MessageMenuItem('copy_link', Icons.link_rounded, 'Copy link'),
       if ((m.type == 'image' || m.type == 'video') && m.media != null && !m.viewOnce && !chat.noForwards)
@@ -1660,6 +1662,9 @@ class _ChatScreenState extends State<ChatScreen> {
         break;
       case 'reply':
         _startReply(m);
+        break;
+      case 'quote_part':
+        await _quotePart(m);
         break;
       case 'copy':
         await Clipboard.setData(ClipboardData(text: m.text));
@@ -2556,6 +2561,53 @@ class _ChatScreenState extends State<ChatScreen> {
             style: const TextStyle(color: Brand.primary, fontWeight: FontWeight.w700, fontSize: 12.5)),
       ]),
     );
+  }
+
+  /// Pick the words to quote from a message; the reply starts with them as a "> " quote.
+  Future<void> _quotePart(Message m) async {
+    final plain = stripFormatting(m.text).trim();
+    var picked = '';
+    final out = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Quote', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('Select the words to quote, or quote it all.', style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.45),
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    plain,
+                    style: const TextStyle(fontSize: 16, height: 1.4),
+                    onSelectionChanged: (sel, _) => set(() => picked = sel.isValid && !sel.isCollapsed ? sel.textInside(plain).trim() : ''),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, plain), child: const Text('Quote all'))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton(onPressed: picked.isEmpty ? null : () => Navigator.pop(ctx, picked), child: const Text('Quote selected'))),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (out == null || out.isEmpty || !mounted) return;
+    // long picks are cut so the quote stays a quote, not a copy of the message
+    final words = out.length > 600 ? '${out.substring(0, 600)}…' : out;
+    final quoted = '${words.split('\n').where((l) => l.trim().isNotEmpty).map((l) => '> $l').join('\n')}\n';
+    final rest = _text.text;
+    final rq = rest.isEmpty ? quoted : '$quoted$rest';
+    _text.value = TextEditingValue(text: rq, selection: TextSelection.collapsed(offset: rq.length));
+    _startReply(m);
   }
 
   void _startReply(Message m) {

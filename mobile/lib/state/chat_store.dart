@@ -1442,8 +1442,8 @@ class ChatStore extends ChangeNotifier {
 
   // ------------------------------------------------------------------ message actions
   /// Marks what happened to a trade signal (tp + index, sl, be, close, cancel, reopen).
-  Future<void> updateSignal(Message m, String action, {int? index, bool announce = false}) async {
-    final json = await api.post('/messages/${m.id}/signal', {'action': action, if (index != null) 'index': index, 'announce': announce});
+  Future<void> updateSignal(Message m, String action, {int? index, bool announce = false, Map<String, dynamic>? extra}) async {
+    final json = await api.post('/messages/${m.id}/signal', {'action': action, if (index != null) 'index': index, 'announce': announce, ...?extra});
     final updated = Message.fromJson(Map<String, dynamic>.from(json as Map));
     _replaceMessage(updated);
     if (_raw[updated.chatId]?.containsKey(updated.id) ?? false) _keepRaw(updated.chatId, [json]);

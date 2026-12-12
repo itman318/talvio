@@ -372,6 +372,8 @@ void main() {
           upd(103, 'TP3', {'side': 'buy', 'event': 'tp', 'index': 2, 'price': '3716', 'hit': 3, 'status': 'closed', 'result': 'win', 'outcome': {'pips': 250, 'rr': 3.57}}),
           upd(104, 'SL', {'side': 'sell', 'event': 'sl', 'price': '3760', 'hit': 0, 'status': 'closed', 'result': 'loss', 'outcome': {'pips': -90, 'rr': -1}}),
           upd(105, 'BE', {'side': 'sell', 'event': 'be', 'hit': 0, 'status': 'closed', 'result': 'be', 'outcome': {'pips': 0, 'rr': 0}}),
+          upd(106, 'SL moved', {'side': 'buy', 'event': 'sl_moved', 'price': '3691', 'from': '3684', 'hit': 1, 'status': 'running'}),
+          upd(107, 'Targets', {'side': 'buy', 'event': 'edited', 'tps': ['3699', '3712', '3725'], 'hit': 1, 'status': 'running'}),
         ];
     await show(Builder(builder: (c) => bubbles(fx, updateRows())), 'chat-signal-updates');
     await show(Builder(builder: (c) => bubbles(fx, updateRows())), 'chat-signal-updates-dark', dark: true);

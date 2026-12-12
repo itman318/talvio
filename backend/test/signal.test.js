@@ -201,3 +201,29 @@ test('a forwarded signal can’t be marked and doesn’t count towards the win r
   assert.equal(s.total, 0);
 });
 
+
+test('moving the stop loss and changing targets; a stop at entry closes as breakeven, above it as a win', async () => {
+  const m = await messages.sendMessage(A.id, group.id, { type: 'signal', signal: { symbol: 'XAUUSD', side: 'buy', entry: '3690-3692', sl: '3684', tps: ['3699', '3708', '3716'] } });
+  await rejects(signals.update(B.id, m.id, { action: 'edit', sl: '3691' }), 'no_right');
+  await rejects(signals.update(A.id, m.id, { action: 'edit' }), 'invalid_input');
+  let u = await signals.update(A.id, m.id, { action: 'edit', sl: '3691', announce: true });
+  assert.equal(u.meta.signal.sl, '3691');
+  assert.equal(u.meta.signal.sl_original, '3684');
+  const upd = await db.one(`SELECT text, meta FROM messages WHERE chat_id = $1 AND reply_to_id = $2 ORDER BY id DESC LIMIT 1`, [group.id, m.id]);
+  assert.equal(upd.meta.signal_update.event, 'sl_moved');
+  assert.equal(upd.meta.signal_update.from, '3684');
+  assert.match(upd.text, /SL 3684 → 3691/);
+  // targets: the ones not reached can change
+  await signals.update(A.id, m.id, { action: 'tp', index: 0 });
+  await rejects(signals.update(A.id, m.id, { action: 'edit', tps: [] }), 'invalid_signal');
+  u = await signals.update(A.id, m.id, { action: 'edit', tps: ['1', '3712', '3725'] });
+  assert.deepEqual(u.meta.signal.tps.map((t) => [t.price, t.hit]), [['3699', true], ['3712', false], ['3725', false]]);
+  // stopped at entry after TP1: still a win (a target was hit); R:R still against the first stop
+  u = await signals.update(A.id, m.id, { action: 'sl' });
+  assert.equal(u.meta.signal.result, 'win');
+  // no target hit, stop moved exactly to the middle of the entry: breakeven
+  const be = await messages.sendMessage(A.id, group.id, { type: 'signal', signal: { symbol: 'XAUUSD', side: 'sell', entry: '3750', sl: '3760', tps: ['3740'] } });
+  await signals.update(A.id, be.id, { action: 'edit', sl: '3750' });
+  u = await signals.update(A.id, be.id, { action: 'sl' });
+  assert.equal(u.meta.signal.result, 'be');
+});
