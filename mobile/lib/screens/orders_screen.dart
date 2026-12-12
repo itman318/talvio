@@ -162,7 +162,7 @@ class _OrderCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text('#${o['id']}', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12)),
+              Text('${o['ref'] ?? '#${o['id']}'}', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12)),
               const SizedBox(width: 8),
               Text(_day(o['created_at'] as String?), style: TextStyle(color: Brand.muted, fontSize: 12)),
               const Spacer(),
@@ -264,7 +264,7 @@ Future<void> _openOrder(BuildContext context, Map<String, dynamic> o, bool selle
 
   Future<void> setStatus(BuildContext ctx, String to) async {
     if (to == 'cancelled') {
-      final ok = await confirm(ctx, 'Cancel order #${o['id']}?',
+      final ok = await confirm(ctx, 'Cancel order ${o['ref'] ?? '#${o['id']}'}?',
           coins > 0 ? '${fmtCoins(coins)} coins go back to the customer.' : 'The other side is told in your chat.',
           ok: 'Cancel order', danger: true);
       if (!ok || !ctx.mounted) return;
@@ -286,7 +286,7 @@ Future<void> _openOrder(BuildContext context, Map<String, dynamic> o, bool selle
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Order #${o['id']}', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700)),
+          Text('Order ${o['ref'] ?? '#${o['id']}'}', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text('${o['title']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           if ((o['note'] ?? '').toString().isNotEmpty) ...[

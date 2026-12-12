@@ -755,6 +755,18 @@ test('@HushaviaWalletBot: money news in a chat, balance, history, prices', async
   assert.match(await last(), /You received 250 coins/);
   await ask('/balance', /250 coins/);
   await ask('/history', /250 · From Hushavia/);
+  await ask('/balance', /≈ [\d.,]+ USDT at [\d,]+ coins per USDT/);
+  // more than one page: an "Older" button opens the rest
+  for (let i = 1; i <= 9; i += 1) await coins.adminAdjust(boss.id, W.id, { amount: i, note: `Bonus ${i}` });
+  await ask('/history', /Last activity/);
+  const page1 = await db.one('SELECT text, reply_markup FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1', [chatId, ids.wallet]);
+  const older = page1.reply_markup.inline_keyboard[0][0];
+  assert.equal(older.text, '⬇️ Older');
+  await walletbot.onCallback(W.id, chatId, older.callback_data);
+  assert.match(await last(), /Older activity[\s\S]*250 · From Hushavia/);
+  // payment order numbers people see are random references
+  const ord = await db.one(`INSERT INTO payment_orders (user_id, months, amount_pkr, provider, txn_ref) VALUES ($1, 1, 0, 'admin', 'WREF1') RETURNING ref`, [W.id]);
+  assert.match(ord.ref, /^HP-[0-9A-F]{8}$/);
   await ask('/price btc', /Bitcoin\*\* \(BTC\): US\$101,235 🟢 \+2\.3%/);
   await ask('/eth', /Ethereum\*\* \(ETH\): US\$3,500.*🔴 -1\.2%/);
   await ask('/prices', /Prices now/);

@@ -515,11 +515,11 @@ async function markPaid(orderId, { providerRef = null, raw = null, message = nul
   if (r && r.coins > 0) {
     bus.emit('rt:emit', { event: 'payment:updated', payload: { order_id: r.id, status: 'paid' }, userIds: [r.user_id] });
     require('./coin.service').announce(r.user_id, r.coin_balance); // eslint-disable-line global-require
-    await require('./notice.service').notify(r.user_id, 'payment', `${Number(r.coins).toLocaleString('en-US')} coins added 🪙`, `Order #${r.id}: payment received. Thank you!`, { order_id: r.id });
+    await require('./notice.service').notify(r.user_id, 'payment', `${Number(r.coins).toLocaleString('en-US')} coins added 🪙`, `Order ${r.ref || `#${r.id}`}: payment received. Thank you!`, { order_id: r.id });
   } else if (r) {
     bus.emit('user:updated', { userId: r.user_id });
     bus.emit('rt:emit', { event: 'payment:updated', payload: { order_id: r.id, status: 'paid' }, userIds: [r.user_id] });
-    await require('./notice.service').notify(r.user_id, 'payment', 'Payment received — Hushavia Plus is active ⭐', `Order #${r.id}: ${r.months} month${r.months === 1 ? '' : 's'} added. Thank you!`, { order_id: r.id });
+    await require('./notice.service').notify(r.user_id, 'payment', 'Payment received — Hushavia Plus is active ⭐', `Order ${r.ref || `#${r.id}`}: ${r.months} month${r.months === 1 ? '' : 's'} added. Thank you!`, { order_id: r.id });
   }
   return r;
 }
@@ -532,7 +532,7 @@ async function markFailed(orderId, { status = 'failed', message = null, raw = nu
   );
   if (r) {
     bus.emit('rt:emit', { event: 'payment:updated', payload: { order_id: r.id, status: r.status }, userIds: [r.user_id] });
-    await require('./notice.service').notify(r.user_id, 'payment', 'Payment not completed', `Order #${r.id}: ${message || 'the payment did not go through'}.`, { order_id: r.id });
+    await require('./notice.service').notify(r.user_id, 'payment', 'Payment not completed', `Order ${r.ref || `#${r.id}`}: ${message || 'the payment did not go through'}.`, { order_id: r.id });
   }
   return r;
 }

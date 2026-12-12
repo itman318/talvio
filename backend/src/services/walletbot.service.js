@@ -28,13 +28,26 @@ let fetcher = async (ids) => {
 function setFetcher(f) {
   fetcher = f;
   cache = { at: 0, data: null };
+  failedAt = 0;
 }
 
+let failedAt = 0;
 async function prices() {
   if (cache.data && Date.now() - cache.at < 60 * 1000) return cache.data;
-  const data = await fetcher(Object.values(COINS).map((c) => c[0]));
-  cache = { at: Date.now(), data };
-  return data;
+  // the price service was just down: don't ask it again on every message for half a minute
+  if (Date.now() - failedAt < 30 * 1000) {
+    if (cache.data) return cache.data;
+    throw new Error('prices unavailable');
+  }
+  try {
+    const data = await fetcher(Object.values(COINS).map((c) => c[0]));
+    cache = { at: Date.now(), data };
+    return data;
+  } catch (e) {
+    failedAt = Date.now();
+    if (cache.data && Date.now() - cache.at < 15 * 60 * 1000) return cache.data; // a few minutes old beats nothing
+    throw e;
+  }
 }
 
 function usd(n) {
@@ -71,7 +84,15 @@ const KIND = {
   deposit: 'USDT deposit', purchase: 'Bought', gift_sent: 'Gift sent', gift_received: 'Gift received', plus: 'Hushavia Plus', admin: 'From Hushavia',
   tip_sent: 'Tip sent', tip_received: 'Tip received', sub_paid: 'Subscription', sub_income: 'Subscriber', giveaway: 'Giveaway started',
   giveaway_win: 'Giveaway prize', giveaway_refund: 'Giveaway refund',
+  ad_budget: 'Ad budget', ad_refund: 'Ad refund', ad_income: 'Ad earnings', boost: 'Channel boost',
+  shop_paid: 'Shop purchase', shop_income: 'Shop sale', shop_refund: 'Shop refund',
 };
+
+/** The main buttons under the welcome and the balance. */
+const menu = () => [
+  [{ text: '🪙 Balance', callback_data: 'balance' }, { text: '🧾 History', callback_data: 'history' }],
+  play() ? [{ text: '📈 Prices', callback_data: 'prices' }] : [{ text: '📥 Add coins', callback_data: 'deposit' }, { text: '📈 Prices', callback_data: 'prices' }],
+];
 
 async function onMessage(userId, chatId, row) {
   const say = (t, b) => sys().say('wallet', chatId, t, b);
@@ -79,11 +100,27 @@ async function onMessage(userId, chatId, row) {
   const m = /^\/?(\w+)(?:@\w+)?\s*(.*)$/s.exec(text);
   const cmd = m ? m[1].toLowerCase() : '';
   const arg = m ? m[2].trim().toLowerCase().replace(/^\$/, '') : '';
-  if (!text || cmd === 'start' || cmd === 'help') return say(play() ? HELP.split('\n').filter((line) => !line.startsWith('/deposit')).join('\n') : HELP, [[{ text: '🪙 Balance', callback_data: 'balance' }, { text: '📈 Prices', callback_data: 'prices' }]]);
+  if (!text || cmd === 'start' || cmd === 'help') return say(play() ? HELP.split('\n').filter((line) => !line.startsWith('/deposit')).join('\n') : HELP, menu());
   if (cmd === 'balance') return balance(userId, chatId);
   if (cmd === 'history') return history(userId, chatId);
-  if (cmd === 'deposit') {
-    if (play()) return say('This bot can show your balance and activity.');
+  if (cmd === 'deposit') return deposit(userId, chatId);
+  if (cmd === 'prices') return pricesMsg(chatId);
+  if (cmd === 'price' || COINS[cmd]) {
+    const sym = COINS[cmd] ? cmd : arg;
+    if (!COINS[sym]) return say(`Which coin? For example /price btc\n\nI know: ${Object.keys(COINS).join(', ')}`);
+    try {
+      return say(`${line(sym, await prices())}\n\nPrices from CoinGecko, about a minute old.`);
+    } catch (_) {
+      return say('Prices are not available right now. Try again in a minute.');
+    }
+  }
+  return say('I didn’t get that. Send /start to see what I can do.', menu());
+}
+
+async function deposit(userId, chatId) {
+  const say = (t, b) => sys().say('wallet', chatId, t, b);
+  if (play()) return say('This bot can show your balance and activity.');
+  {
     try {
       const d = await require('./deposit.service').myAddress(userId); // eslint-disable-line global-require
       return say([
@@ -98,36 +135,35 @@ async function onMessage(userId, chatId, row) {
       return say(e.code === 'deposits_off' ? 'Adding coins with USDT is not open yet.' : 'I couldn’t get your address right now. Try again in a moment.');
     }
   }
-  if (cmd === 'prices') return pricesMsg(chatId);
-  if (cmd === 'price' || COINS[cmd]) {
-    const sym = COINS[cmd] ? cmd : arg;
-    if (!COINS[sym]) return say(`Which coin? For example /price btc\n\nI know: ${Object.keys(COINS).join(', ')}`);
-    try {
-      return say(`${line(sym, await prices())}\n\nPrices from CoinGecko, about a minute old.`);
-    } catch (_) {
-      return say('Prices are not available right now. Try again in a minute.');
-    }
-  }
-  return say('I didn’t get that. Send /start to see what I can do.');
 }
 
 async function balance(userId, chatId) {
   const u = await db.one('SELECT coins FROM users WHERE id = $1', [userId]);
-  return sys().say('wallet', chatId, `🪙 Your balance: **${fmt(u ? u.coins : 0)} coins**\n\nAdd coins: /deposit · Activity: /history`);
+  const coins = Number(u ? u.coins : 0);
+  // what the coins are worth at the price they're sold for (so people know what they have)
+  const rate = Number(require('./deposit.service').COINS_PER_USDT) || 0; // eslint-disable-line global-require
+  const worth = rate > 0 && coins > 0 ? `\n≈ ${(coins / rate).toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT at ${fmt(rate)} coins per USDT` : '';
+  return sys().say('wallet', chatId, `🪙 Your balance: **${fmt(coins)} coins**${worth}`, menu());
 }
 
-async function history(userId, chatId) {
+const PAGE = 8;
+async function history(userId, chatId, before = null) {
   const rows = await db.many(
-    `SELECT t.*, p.first_name FROM coin_tx t LEFT JOIN users p ON p.id = t.peer_id WHERE t.user_id = $1 ORDER BY t.id DESC LIMIT 8`,
-    [userId],
+    `SELECT t.*, p.first_name, o.ref AS order_ref FROM coin_tx t LEFT JOIN users p ON p.id = t.peer_id LEFT JOIN payment_orders o ON o.id = t.order_id
+      WHERE t.user_id = $1 AND ($2::bigint IS NULL OR t.id < $2) ORDER BY t.id DESC LIMIT ${PAGE + 1}`,
+    [userId, before],
   );
-  if (!rows.length) return sys().say('wallet', chatId, 'No coin activity yet. Add coins with /deposit.');
-  const lines = rows.map((r) => {
+  if (!rows.length) return sys().say('wallet', chatId, before ? 'That’s all your coin activity.' : `No coin activity yet.${play() ? '' : ' Add coins with /deposit.'}`);
+  const more = rows.length > PAGE;
+  const page = rows.slice(0, PAGE);
+  const lines = page.map((r) => {
     const d = Number(r.delta);
-    const who = r.first_name && ['gift_sent', 'gift_received', 'tip_sent', 'tip_received'].includes(r.kind) ? ` · ${r.first_name}` : '';
-    return `${d > 0 ? '➕' : '➖'} ${fmt(Math.abs(d))} · ${KIND[r.kind] || r.kind}${who}\n${new Date(r.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })}`;
+    const who = r.first_name && ['gift_sent', 'gift_received', 'tip_sent', 'tip_received', 'shop_paid', 'shop_income', 'shop_refund', 'sub_paid', 'sub_income'].includes(r.kind) ? ` · ${r.first_name}` : '';
+    const extra = [r.note && !who ? r.note : null, r.order_ref ? `Order ${r.order_ref}` : null].filter(Boolean).join(' · ');
+    return `${d > 0 ? '➕' : '➖'} ${fmt(Math.abs(d))} · ${KIND[r.kind] || 'Other'}${who}${extra ? `\n${extra}` : ''}\n${new Date(r.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })} · balance ${fmt(r.balance)}`;
   });
-  return sys().say('wallet', chatId, `🧾 Last activity\n\n${lines.join('\n\n')}`);
+  return sys().say('wallet', chatId, `🧾 ${before ? 'Older activity' : 'Last activity'}\n\n${lines.join('\n\n')}`,
+    more ? [[{ text: '⬇️ Older', callback_data: `h:${page[page.length - 1].id}` }]] : null);
 }
 
 async function pricesMsg(chatId) {
@@ -140,8 +176,13 @@ async function pricesMsg(chatId) {
 }
 
 async function onCallback(userId, chatId, data) {
-  if (data === 'balance') return balance(userId, chatId);
-  if (data === 'prices') return pricesMsg(chatId);
+  const s = String(data || '');
+  if (s === 'balance') return balance(userId, chatId);
+  if (s === 'prices') return pricesMsg(chatId);
+  if (s === 'history') return history(userId, chatId);
+  if (s === 'deposit') return deposit(userId, chatId);
+  const m = /^h:(\d{1,18})$/.exec(s);
+  if (m) return history(userId, chatId, m[1]);
   return null;
 }
 

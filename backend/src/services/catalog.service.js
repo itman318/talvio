@@ -137,16 +137,16 @@ async function buy(userId, idRaw, body = {}) {
     const mine = await coins.change(c, userId, -price, 'shop_paid', { peerId: sellerId, note });
     const o = (await c.query(
       `INSERT INTO catalog_orders (item_id, buyer_id, seller_id, coins, title, paid_with, price_text, chat_id, history, coins_held)
-       VALUES ($1, $2, $3, $4, $5, 'coins', $6, $7, $8, TRUE) RETURNING id`,
+       VALUES ($1, $2, $3, $4, $5, 'coins', $6, $7, $8, TRUE) RETURNING id, ref`,
       [item.id, userId, sellerId, price, item.title, item.price_text || null, chatIdOf(chat), JSON.stringify([{ status: 'received', at: new Date().toISOString() }])],
     )).rows[0];
     await c.query('UPDATE catalog_items SET sold = sold + 1 WHERE id = $1', [item.id]);
-    return { mine, orderId: Number(o.id) };
+    return { mine, orderId: Number(o.id), orderRef: o.ref };
   });
   coins.announce(userId, r.mine);
   const chatId = chatIdOf(chat);
   await require('./message.service').sendMessage(userId, chatId, { // eslint-disable-line global-require
-    text: `🛒 **Order #${r.orderId}**\n${item.title}\nPaid ${price.toLocaleString('en-US')} coins 🪙\nStatus: 📥 Received`,
+    text: `🛒 **Order ${r.orderRef}**\n${item.title}\nPaid ${price.toLocaleString('en-US')} coins 🪙\nStatus: 📥 Received`,
     client_id: `order-${r.orderId}`,
   }).catch(() => null);
   await require('./notice.service').notify(sellerId, 'payment', `New order: ${item.title}`, `${price.toLocaleString('en-US')} coins are held for you. They come to your balance when you mark the order packed.`, { chat_id: chatId, order_id: r.orderId }).catch(() => null); // eslint-disable-line global-require
@@ -162,6 +162,7 @@ const STATUS_LABEL = { received: '📥 Received', packed: '📦 Packed', shipped
 function serializeOrder(o, users) {
   return {
     id: Number(o.id),
+    ref: o.ref || `#${o.id}`, // what people see and quote
     item_id: o.item_id ? Number(o.item_id) : null,
     title: o.title,
     qty: Number(o.qty || 1),
@@ -206,7 +207,7 @@ async function order(userId, idRaw, body = {}) {
   );
   const price = item.price_text ? `\nPrice: ${item.price_text}` : '';
   await require('./message.service').sendMessage(userId, chatId, { // eslint-disable-line global-require
-    text: `🧾 **Order #${o.id}**\n${item.title}${qty > 1 ? ` × ${qty}` : ''}${price}${note ? `\nNote: ${note}` : ''}\nStatus: 📥 Received`,
+    text: `🧾 **Order ${o.ref}**\n${item.title}${qty > 1 ? ` × ${qty}` : ''}${price}${note ? `\nNote: ${note}` : ''}\nStatus: 📥 Received`,
     client_id: `order-${o.id}`,
   }).catch(() => null);
   await require('./notice.service').notify(sellerId, 'payment', `New order: ${item.title}`, 'Open Orders to update its status.', { chat_id: chatId, order_id: Number(o.id) }).catch(() => null); // eslint-disable-line global-require
@@ -276,12 +277,12 @@ async function setStatus(userId, idRaw, body = {}) {
   const refundLine = r.refund ? `\n${Number(r.o.coins).toLocaleString('en-US')} coins refunded 🪙` : '';
   if (r.o.chat_id) {
     await require('./message.service').sendMessage(userId, Number(r.o.chat_id), { // eslint-disable-line global-require
-      text: `${status === 'cancelled' ? '✖️' : '📦'} **Order #${r.o.id}** · ${r.o.title}\nStatus: ${STATUS_LABEL[status]}${refundLine}`,
+      text: `${status === 'cancelled' ? '✖️' : '📦'} **Order ${r.o.ref}** · ${r.o.title}\nStatus: ${STATUS_LABEL[status]}${refundLine}`,
       client_id: `order-${r.o.id}-${status}`,
     }).catch(() => null);
   }
   if (other) {
-    await require('./notice.service').notify(other, 'payment', `Order #${r.o.id}: ${STATUS_LABEL[status].replace(/^\S+ /, '')}`, r.o.title, { chat_id: r.o.chat_id ? Number(r.o.chat_id) : null, order_id: Number(r.o.id) }).catch(() => null); // eslint-disable-line global-require
+    await require('./notice.service').notify(other, 'payment', `Order ${r.o.ref}: ${STATUS_LABEL[status].replace(/^\S+ /, '')}`, r.o.title, { chat_id: r.o.chat_id ? Number(r.o.chat_id) : null, order_id: Number(r.o.id) }).catch(() => null); // eslint-disable-line global-require
   }
   return { ok: true, order: serializeOrder(r.o) };
 }

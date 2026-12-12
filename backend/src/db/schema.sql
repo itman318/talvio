@@ -1645,3 +1645,10 @@ ALTER TABLE verify_requests ADD COLUMN IF NOT EXISTS info_asked_at TIMESTAMPTZ;
 ALTER TABLE verify_requests ADD COLUMN IF NOT EXISTS extra JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE verify_requests DROP CONSTRAINT IF EXISTS verify_requests_status_check;
 ALTER TABLE verify_requests ADD CONSTRAINT verify_requests_status_check CHECK (status IN ('open', 'approved', 'declined', 'withdrawn'));
+
+-- order numbers people see are random references (HP-… for Hushavia payments, SO-… for shop orders),
+-- not the running id that showed how many orders there are; old orders get one too
+ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS ref VARCHAR(16) DEFAULT ('HP-' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 8)));
+CREATE UNIQUE INDEX IF NOT EXISTS payment_orders_ref_uq ON payment_orders (ref);
+ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS ref VARCHAR(16) DEFAULT ('SO-' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 8)));
+CREATE UNIQUE INDEX IF NOT EXISTS catalog_orders_ref_uq ON catalog_orders (ref);
