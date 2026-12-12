@@ -462,7 +462,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         ],
       ),
     );
-    pw.dispose();
+    // the dialog is still animating closed with its text field: let go of the controller after that
+    Future.delayed(const Duration(milliseconds: 500), pw.dispose);
     if (password == null || password.isEmpty || !mounted) return;
     await _run(() => _store.transferOwnership(chat.id, m.user.id, password: password), '${m.user.name} is now the owner');
   }

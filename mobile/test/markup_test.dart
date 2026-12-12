@@ -23,5 +23,8 @@ void main() {
     expect(stripFormatting('```\ncode\n```'), 'code');
     expect(stripFormatting('a ||secret|| b'), 'a ▒▒▒▒ b');
     expect(stripFormatting('2 > 1 stays'), '2 > 1 stays');
+    // plus signs in normal writing are not underline marks
+    expect(stripFormatting('C++ and C++ code'), 'C++ and C++ code');
+    expect(stripFormatting('a ++ b ++ c'), 'a ++ b ++ c');
   });
 }

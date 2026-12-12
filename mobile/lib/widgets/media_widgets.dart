@@ -505,6 +505,12 @@ class _VideoScreenState extends State<VideoScreen> {
       }
       c.addListener(_tick);
       await c.play();
+      // closed while it started playing: let go of the player instead of touching a closed screen
+      if (!mounted) {
+        c.removeListener(_tick);
+        await c.dispose();
+        return;
+      }
       setState(() => _c = c);
     } catch (_) {
       await c?.dispose();

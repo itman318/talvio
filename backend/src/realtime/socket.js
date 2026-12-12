@@ -183,7 +183,7 @@ function previewRaw(message) {
         .trim()
         .replace(/\|\|([^\n]+?)\|\|/g, '▒▒▒▒')
         .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
-        .replace(/\+\+([^\n]+?)\+\+/g, '$1')
+        .replace(/(?<![\w+])\+\+(?=[^\s+])([^\n]*?[^\s+])\+\+(?![\w+])/g, '$1')
         .replace(/\*\*([^\n]+?)\*\*/g, '$1')
         .replace(/`([^`\n]+)`/g, '$1')
         .replace(/(^|[^\w~])~([^\n~]+?)~(?![\w~])/g, '$1$2')
@@ -489,6 +489,8 @@ function init(httpServer) {
     socket.on(
       'messages:list',
       handler((p) => {
+        // the same page an app asks for over HTTPS; a socket can't ask faster than the app ever needs
+        if (!rateLimit.hit(`mlist:${socket.id}`, 60, 10 * 1000).allowed) throw new AppError(429, 'rate_limited', 'Slow down');
         const q = {};
         for (const k of ['limit', 'before', 'after', 'around', 'thread_id', 'topic_id']) if (p[k] !== undefined && p[k] !== null) q[k] = String(p[k]);
         return messageService.listMessages(uid, p.chat_id, q);

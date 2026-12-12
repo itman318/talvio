@@ -58,7 +58,7 @@ class EmojiTextController extends TextEditingController {
   /// **bold**, _italic_, ~strike~, ++underline++, `code`, ||spoiler||, [text](link), "> " quotes and
   /// ``` code fences: what you see in the box is already formatted — the marks are kept (that's how
   /// the message is sent) but drawn invisible (a link's address and the quote / fence marks stay faint).
-  static final _fmt = RegExp(r'(\*\*)([^\n]+?)(\*\*)|(\|\|)([^\n]+?)(\|\|)|(`)([^`\n]+?)(`)|(?<![\w~])(~)([^~\n]+?)(~)(?![\w~])|(?<![\w_\\])(_)([^_\n]+?)(_)(?![\w_])|(\+\+)([^\n]+?)(\+\+)|(\[)([^\]\n]+)(\]\(https?://[^\s)]+\))');
+  static final _fmt = RegExp(r'(\*\*)([^\n]+?)(\*\*)|(\|\|)([^\n]+?)(\|\|)|(`)([^`\n]+?)(`)|(?<![\w~])(~)([^~\n]+?)(~)(?![\w~])|(?<![\w_\\])(_)([^_\n]+?)(_)(?![\w_])|(?<![\w+])(\+\+)(?=[^\s+])([^\n]*?[^\s+])(\+\+)(?![\w+])|(\[)([^\]\n]+)(\]\(https?://[^\s)]+\))');
   static bool _marked(String t) => _fmt.hasMatch(t) || t.startsWith('>') || t.contains('\n>') || t.contains('```');
 
   @override

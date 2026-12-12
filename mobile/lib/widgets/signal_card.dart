@@ -91,7 +91,11 @@ class SignalCard extends StatelessWidget {
     final ink = isMine ? Colors.white : dark ? const Color(0xFFF1EEF6) : const Color(0xFF23212B);
     final soft = isMine ? Colors.white.withValues(alpha: 0.72) : dark ? const Color(0xFFA9A4B8) : const Color(0xFF6D6879);
     final store = context.read<ChatStore>();
-    final canManage = message.id > 0 && (message.senderId == store.myId || chat.isAdmin);
+    // who the server lets update it: the poster, or an admin (in a channel: one who may post);
+    // a forwarded copy only shows the original's result
+    final canManage = message.id > 0 &&
+        message.forwardedFromName == null &&
+        (message.senderId == store.myId || (chat.isChannel ? chat.can('post_messages') : chat.isAdmin));
 
     Widget row(String label, String value, {Widget? mark, bool struck = false, Color? color}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
@@ -332,6 +336,11 @@ Future<void> composeSignal(BuildContext context, int chatId) async {
                     showInfo(ctx, 'Fill in the symbol, entry, stop loss and at least one target');
                     return;
                   }
+                  // what the server takes, so the card isn't left behind as "not sent"
+                  if (!RegExp(r'^[A-Z0-9./_-]{2,20}$').hasMatch(symbol.text.trim().toUpperCase().replaceAll(' ', ''))) {
+                    showInfo(ctx, 'Use a symbol like XAUUSD or BTC/USDT');
+                    return;
+                  }
                   Navigator.pop(ctx, true);
                 },
                 child: const Text('Post signal'),
@@ -352,9 +361,12 @@ Future<void> composeSignal(BuildContext context, int chatId) async {
     };
     await store.sendSpecial(chatId, 'signal', {'signal': card}, meta: {'signal': shown}, text: note.text.trim());
   }
-  for (final c in [symbol, entry, sl, note, ...tps]) {
-    c.dispose();
-  }
+  // the sheet is still sliding away with its fields: let go of the controllers after that
+  Future.delayed(const Duration(milliseconds: 500), () {
+    for (final c in [symbol, entry, sl, note, ...tps]) {
+      c.dispose();
+    }
+  });
 }
 
 /// A chat's signal record (win rate), shown on its info page once it has signals.

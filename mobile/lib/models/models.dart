@@ -1160,7 +1160,7 @@ class Topic {
 /// Inline marks (one line each; bold / italic / strike / underline / link text can hold other marks):
 /// **bold**, _italic_, ~strike~, `code`, ||spoiler||, ++underline++, [text](https://link).
 /// Groups: 1 bold, 2 italic, 3 strike, 4 code, 5 spoiler, 6 underline, 7 link text, 8 link address.
-final formatRe = RegExp(r'\*\*([^\n]+?)\*\*|(?<![\w\\])_([^\n_]+?)_(?![\w])|(?<![\w~])~([^\n~]+?)~(?![\w~])|`([^`\n]+)`|\|\|([^\n]+?)\|\||\+\+([^\n]+?)\+\+|\[([^\]\n]+)\]\((https?://[^\s)]+)\)');
+final formatRe = RegExp(r'\*\*([^\n]+?)\*\*|(?<![\w\\])_([^\n_]+?)_(?![\w])|(?<![\w~])~([^\n~]+?)~(?![\w~])|`([^`\n]+)`|\|\|([^\n]+?)\|\||(?<![\w+])\+\+(?=[^\s+])([^\n]*?[^\s+])\+\+(?![\w+])|\[([^\]\n]+)\]\((https?://[^\s)]+)\)');
 
 /// One block of a message: plain text, a quote (lines starting with ">") or a code block (``` fences).
 class MarkupBlock {

@@ -164,6 +164,8 @@ async function update(userId, messageIdRaw, body = {}) {
   const chat = await chats().requireMember(m.chat_id, userId);
   const admin = chat.type === 'channel' ? chats().hasRight(chat, 'post_messages') : chats().ADMIN_ROLES.includes(chat.my_role);
   if (Number(m.sender_id) !== Number(userId) && !admin) throw forbidden('no_right', 'Only the person who posted the signal or an admin can update it');
+  // a forwarded copy shows the original's result as it was; it is not this chat's signal to mark
+  if (m.forwarded_from_user_id || m.forwarded_from_name) throw badRequest('signal_forwarded', 'This is a forwarded signal — it can only be updated where it was posted');
   const action = v.oneOf(String(body.action || ''), ACTIONS, 'action');
   const s = JSON.parse(JSON.stringify(m.meta.signal));
   if (action !== 'reopen' && s.status === 'closed') throw badRequest('signal_closed', 'This signal is already closed');
@@ -196,7 +198,13 @@ async function update(userId, messageIdRaw, body = {}) {
   }
   s.updated_at = new Date().toISOString();
   if (s.status === 'closed' && !s.closed_at) s.closed_at = s.updated_at;
-  const row = await db.one(`UPDATE messages SET meta = jsonb_set(meta, '{signal}', $2::jsonb) WHERE id = $1 RETURNING *`, [m.id, JSON.stringify(s)]);
+  // only if nobody changed it since we read it (two quick taps, or two admins at once)
+  const row = await db.one(
+    `UPDATE messages SET meta = jsonb_set(meta, '{signal}', $2::jsonb)
+      WHERE id = $1 AND deleted_at IS NULL AND (meta->'signal'->>'updated_at') IS NOT DISTINCT FROM $3 RETURNING *`,
+    [m.id, JSON.stringify(s), m.meta.signal.updated_at || null],
+  );
+  if (!row) throw badRequest('signal_changed', 'This signal was just updated — have a look and try again');
   const [message] = await messages().serializeRows(0, [row]);
   bus.emit('message:edited', { chatId: m.chat_id, message, memberIds: await chats().memberIds(m.chat_id) });
   if (body.announce === true && note) {
@@ -230,6 +238,7 @@ async function stats(userId, chatIdRaw) {
   const rows = await db.many(
     `SELECT meta->'signal'->>'status' AS status, meta->'signal'->>'result' AS result, count(*)::int AS n
        FROM messages WHERE chat_id = $1 AND type = 'signal' AND deleted_at IS NULL
+        AND forwarded_from_user_id IS NULL AND forwarded_from_name IS NULL
       GROUP BY 1, 2`,
     [chat.id],
   );
@@ -246,6 +255,7 @@ async function stats(userId, chatIdRaw) {
   const recent = await db.many(
     `SELECT id, meta->'signal'->>'result' AS result, meta->'signal'->>'symbol' AS symbol, meta->'signal'->>'side' AS side, created_at
        FROM messages WHERE chat_id = $1 AND type = 'signal' AND deleted_at IS NULL AND meta->'signal'->>'status' = 'closed'
+        AND forwarded_from_user_id IS NULL AND forwarded_from_name IS NULL
       ORDER BY id DESC LIMIT 10`,
     [chat.id],
   );

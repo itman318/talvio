@@ -55,7 +55,8 @@ function shutdown(signal) {
   console.log(`${signal} received, shutting down...`);
   clearInterval(scheduler); // no background jobs on a closing database
   server.close(() => {
-    db.close().finally(() => process.exit(0));
+    // a pool client still busy (a slow query) must not hold the exit until the 10 s kill below
+    Promise.race([db.close(), new Promise((r) => setTimeout(r, 3000).unref())]).finally(() => process.exit(0));
   });
   // open websockets and keep-alive connections kept the old process alive for the full 10 s on every
   // deploy (and it then ended as "failed"): close them so the new server takes over within a second

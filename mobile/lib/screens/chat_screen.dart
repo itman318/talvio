@@ -474,7 +474,8 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
       ),
     );
-    ctl.dispose();
+    // the dialog is still animating closed with its text field: let go of the controller after that
+    Future.delayed(const Duration(milliseconds: 500), ctl.dispose);
     if (url == null || !mounted) return;
     var u = url;
     if (!u.startsWith('http://') && !u.startsWith('https://')) u = 'https://$u';
@@ -1717,7 +1718,7 @@ class _ChatScreenState extends State<ChatScreen> {
         await pickReminder(context, chat, m);
         break;
       case 'select':
-        setState(() => _selected.add(m.id));
+        if (mounted) setState(() => _selected.add(m.id));
         break;
       case 'info':
         await showMessageInfo(context, m);

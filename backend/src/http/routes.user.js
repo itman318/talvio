@@ -9,6 +9,7 @@ const path = require('path');
 const express = require('express');
 const multer = require('multer');
 const config = require('../config');
+const rateLimit = require('../utils/rateLimit');
 const passwordService = require('../services/password.service');
 const passkeyService = require('../services/passkey.service');
 const authService = require('../services/auth.service');
@@ -109,6 +110,8 @@ router.post('/auth/refresh', h(async (req, res) => {
 
 // initials on the app's colours: the picture in a notification when there is no photo
 router.get('/avatar/letters.png', h(async (req, res) => {
+  // public and drawn on demand: a cap per address so it can't be used to keep the server busy
+  rateLimit.enforce(`lav:${req.ip}`, 240, 60 * 1000, 'Slow down');
   const buf = await require('../utils/letterAvatar').png(req.query.t, req.query.c); // eslint-disable-line global-require
   if (!buf) return res.sendStatus(503);
   res.set('Cache-Control', 'public, max-age=2592000, immutable');

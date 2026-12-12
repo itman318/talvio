@@ -87,7 +87,8 @@ class _BusinessScreenState extends State<BusinessScreen> {
         ],
       ),
     );
-    c.dispose();
+    // the dialog is still animating closed with its text field: let go of the controller after that
+    Future.delayed(const Duration(milliseconds: 500), c.dispose);
     return r;
   }
 

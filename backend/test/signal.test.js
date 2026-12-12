@@ -189,3 +189,15 @@ test('clearing a channel for everyone deletes its posts (new subscribers don’t
   const left = await db.many('SELECT type, meta FROM messages WHERE chat_id = $1 AND deleted_at IS NULL', [id]);
   assert.deepEqual(left.map((m) => m.meta && m.meta.event), ['channel_created']);
 });
+
+test('a forwarded signal can’t be marked and doesn’t count towards the win rate', async () => {
+  const other = (await chats.createGroup(B.id, { title: 'Copy Room', member_ids: [A.id] })).chat;
+  const m = await messages.sendMessage(A.id, group.id, { type: 'signal', signal: card });
+  const res = await messages.forwardMessages(B.id, { from_chat_id: group.id, message_ids: [m.id], to_chat_ids: [other.id] });
+  const copy = await db.one(`SELECT id FROM messages WHERE chat_id = $1 AND type = 'signal' ORDER BY id DESC LIMIT 1`, [other.id]);
+  assert.ok(copy, JSON.stringify(res));
+  await rejects(signals.update(B.id, copy.id, { action: 'tp', index: 0 }), 'signal_forwarded');
+  const s = await signals.stats(B.id, other.id);
+  assert.equal(s.total, 0);
+});
+

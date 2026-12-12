@@ -65,7 +65,7 @@ class _CallPreviewState extends State<_CallPreview> {
     if (t == null) return;
     try {
       await Helper.switchCamera(t);
-      setState(() => _front = !_front);
+      if (mounted) setState(() => _front = !_front);
     } catch (_) {}
   }
 
