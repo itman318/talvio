@@ -1176,6 +1176,8 @@ test('@HushaviaVerifyBot: already verified, ask for more info, the answer is add
   const board = await fakeUpload(fan.id);
   await vb.onMessage(fan.id, chat.id, { type: 'image', media_id: board.id, text: 'Our board' });
   assert.match(await last(chat.id), /Added to request/);
+  await vb.onMessage(fan.id, chat.id, { text: '/start' });
+  assert.match(await last(chat.id), /Queue number: \d{4}\b/);
   const again = (await vb.adminList({})).items.find((r) => r.id === req.id);
   assert.equal(again.info_request, null);
   assert.equal(again.extra.length, 1);

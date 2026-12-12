@@ -73,6 +73,12 @@ function newCode() {
   return `HV-${c.slice(0, 4)}-${c.slice(4)}`;
 }
 const ref = (r) => r.code || `HV-${String(r.id)}`;
+/** A ticket number that looks random (and stays the same for one request): it doesn't show how many
+ * requests there are, unlike a running count. */
+const queueNo = (r) => {
+  const h = require('crypto').createHash('sha256').update(`queue:${r.code || r.id}`).digest(); // eslint-disable-line global-require
+  return 1000 + (h.readUInt32BE(0) % 9000);
+};
 
 // ------------------------------------------------------------------ messages: one panel that changes in place
 async function show(chatId, messageId, text, buttons) {
@@ -116,8 +122,7 @@ async function badges(userId) {
 
 async function home(userId, chatId, messageId = null) {
   const open = await db.one(
-    `SELECT r.id, r.code, r.kind, r.created_at, r.info_request,
-            (SELECT count(*)::int FROM verify_requests q WHERE q.status = 'open' AND q.id <= r.id) AS place
+    `SELECT r.id, r.code, r.kind, r.created_at, r.info_request
        FROM verify_requests r WHERE r.user_id = $1 AND r.status = 'open' ORDER BY r.id DESC LIMIT 1`,
     [userId],
   );
@@ -133,7 +138,7 @@ async function home(userId, chatId, messageId = null) {
   if (open) {
     lines.push('⏳ **Request in review**', `Reference: ${ref(open)}`, `Type: ${KINDS[open.kind].label}`, `Sent: ${when(open.created_at)}`);
     if (open.info_request) lines.push('', '📝 **The team asked for more:**', open.info_request, '', '↳ Reply in this chat with text or a photo.');
-    else lines.push(`Place in the queue: ${open.place}`, '', 'We’ll message you here with the answer.');
+    else lines.push(`Queue number: ${queueNo(open)}`, '', 'We’ll message you here with the answer.');
     return show(chatId, messageId, lines.join('\n'), [[btn('📄 My requests', 'status')], [btn('↩️ Withdraw request', 'wd')]]);
   }
   lines.push('**What would you like to verify?**', '');
