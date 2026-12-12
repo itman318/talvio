@@ -1,0 +1,349 @@
+from GitHub (US): health 0.331120s
+from GitHub (https): dns 0.054326s · connect 0.223420s · tls 0.397420s · first byte 0.570840s · total 0.570879s
+from GitHub: http version 2 · tls resumed {"ok":true} 0.000000
+home hero: phone=href="/download/hushavia.apk" pc=href="#downloads" · apk info: Build 495 · 67.9 MB · sha shown: 2
+from GitHub (home page): first byte 0.517589s · total 0.517767s · 8761 bytes
+from GitHub: TURN tcp 3478 OPEN
+--- server
+ 12:36:06 up 48 days,  7:34,  1 user,  load average: 0.28, 0.20, 0.10
+               total        used        free      shared  buff/cache   available
+Mem:            3819         695         668          63        2814        3124
+/dev/sda1        38G  7.2G   29G  21% /
+--- outbound (DNS + https)
+api.brevo.com: dns 0.002439s total 0.151762s code 404
+fcm.googleapis.com: dns 0.002326s total 0.060263s code 404
+www.google.com: dns 0.001770s total 0.084447s code 200
+--- speed: distance to Pakistan (ping from the server)
+www.ptcl.com.pk (PK): 
+www.jazz.com.pk (US): 1.649 ms avg
+www.nayatel.com (PK): 
+www.hec.gov.pk (PK): 
+--- speed: server load
+cpus=2 load=0.24 0.20 0.10 · node rss=106 MB · swap used=0 MB
+open connections (https/socket): 0 · to node: 0
+message send timing (server side, last 24h):
+send timing: n=6 p50=18.9ms p95=21.6ms max=21.6ms
+send timing: n=7 p50=18.4ms p95=71.9ms max=71.9ms
+send timing: n=1 p50=22.3ms p95=22.3ms max=22.3ms
+send timing: n=8 p50=20.6ms p95=36.6ms max=36.6ms
+send timing: n=1 p50=22.3ms p95=22.3ms max=22.3ms
+send timing: n=7 p50=19.7ms p95=27.0ms max=27.0ms
+downloads on the server:
+4096 12-12 .  
+4096 11-07 ..  
+67878753 12-12 hushavia-487.apk  
+67944279 12-12 hushavia-492.apk  
+67944278 12-12 hushavia-495.apk  
+16 12-12 hushavia.apk -> hushavia-495.apk
+60602839 12-12 hushavia-arm32-487.apk  
+60619216 12-12 hushavia-arm32-492.apk  
+60635597 12-12 hushavia-arm32-495.apk  
+22 12-12 hushavia-arm32.apk -> hushavia-arm32-495.apk
+36004738 12-02 hushavia-linux.tar.gz  
+58761028 12-02 hushavia-macos.zip  
+32407083 12-02 hushavia-windows-setup.exe  
+37831732 12-02 hushavia-windows.zip  
+399 12-12 latest.json  
+--- why the database restarted
+Upgrade: postgresql-16:amd64 (16.15-0ubuntu0.24.04.1, 16.16-0ubuntu0.24.04.1), postgresql-client-16:amd64 (16.15-0ubuntu0.24.04.1, 16.16-0ubuntu0.24.04.1), libpq5:amd64 (16.15-0ubuntu0.24.04.1, 16.16-0ubuntu0.24.04.1)
+Start-Date: 2026-12-08  06:28:01
+node restarts (30h): 16
+nginx 5xx last 24h: 6 · 4xx:     169 404 /boaform/adminformLogout//boaform/admin/login.asp;     88 401 /api/admin/login;     21 401 /api/stories;     19 401 /api/announcements;     16 401 /api/calls/active;     10 404 /favicon.ico;      8 404 /N/.env;      8 404 /.env;
+node exits (30h):
+Dec 11 07:35:25 Stopping hushavia.service - Hushavia server...
+Dec 11 07:59:29 Stopping hushavia.service - Hushavia server...
+Dec 11 08:46:02 Stopping hushavia.service - Hushavia server...
+Dec 11 13:42:49 Stopping hushavia.service - Hushavia server...
+Dec 11 13:42:59 hushavia.service: Main process exited, code=exited,
+Dec 11 13:42:59 hushavia.service: Failed with result 'exit-code'.
+Dec 11 14:45:12 Stopping hushavia.service - Hushavia server...
+Dec 11 16:17:03 Stopping hushavia.service - Hushavia server...
+Dec 11 18:48:07 Stopping hushavia.service - Hushavia server...
+Dec 12 04:59:23 Stopping hushavia.service - Hushavia server...
+Dec 12 04:59:33 hushavia.service: Main process exited, code=exited,
+Dec 12 04:59:33 hushavia.service: Failed with result 'exit-code'.
+Dec 12 11:09:18 Stopping hushavia.service - Hushavia server...
+Dec 12 11:31:56 Stopping hushavia.service - Hushavia server...
+Dec 12 12:19:02 Stopping hushavia.service - Hushavia server...
+Dec 12 12:34:50 Stopping hushavia.service - Hushavia server...
+fail2ban admin jail: | |- Total failed: 0; |- Currently banned: 0; |- Total banned: 0;
+letter avatar: fonts=8 dejavu=yes 200 4160B vs-empty=2652B
+fail2ban filter test: Failregex: 88 total Lines: 5360 lines, 0 ignored, 88 matched, 5272 missed 
+sample admin login line: IP - - [12/Dec/IP6 +0000] "POST /api/admin/login HTTP/1.1" 401 76 "-" "curl/8.5.0"
+admin login without the panel: {"error":{"code":"invalid_credentials","message":"Wrong email or password"}}
+admin login 401/429 by hour:
+      1 12/Dec/2026:02 401
+     14 12/Dec/2026:04 401
+     14 12/Dec/2026:05 401
+      1 12/Dec/2026:08 401
+     14 12/Dec/2026:10 401
+     30 12/Dec/2026:11 401
+     14 12/Dec/2026:12 401
+5xx detail:
+[12/Dec/2026:04:59:25 "POST /api/client-errors 502
+[12/Dec/2026:05:47:23 "GET / 502
+[12/Dec/2026:11:09:19 "POST /api/client-errors 502
+[12/Dec/2026:11:09:19 "GET /health 502
+[12/Dec/2026:11:31:57 "GET /health 502
+[12/Dec/2026:12:34:51 "GET /health 502
+content pages (custom text in DB?): terms=0@10-25 privacy=0@10-25 faq=0@10-25
+--- speed: media (last 7 days)
+image: 29 files · avg 155 kB · biggest 456 kB
+audio: 5 files · avg 71 kB · biggest 157 kB
+video: 4 files · avg 2541 kB · biggest 6549 kB
+nginx: request times logged=0 · http2=0 · media served by: 
+--- local endpoint timings
+auth/email/request 200 312ms
+auth/email/verify 400 24ms
+no token: {"error":{"code":"otp_invalid","message":"Enter the code you received"}}
+--- database
+shared_buffers 763MB · db size 24 MB
+0.1 ms avg · 167437 calls · 23.8 s total · INSERT INTO coin_deposit_state (id, last_block) VALUES ($2, $1) ON CONFLICT (id) DO UPDATE SET last_block = EX
+0.1 ms avg · 178487 calls · 17.1 s total · SELECT key, value FROM app_settings
+1.8 ms avg · 7732 calls · 13.9 s total · INSERT INTO messages (chat_id, sender_id, type, text, media_id, reply_to_id, client_id, forwarded_from_user_id
+1.3 ms avg · 8133 calls · 10.5 s total · UPDATE users SET last_seen_at = now() WHERE id = $1 RETURNING last_seen_at
+2.1 ms avg · 4956 calls · 10.4 s total · SELECT c.id, c.type, c.title, c.description, c.avatar_media_id, c.invite_code, c.is_suspended, c.hide_count, c
+0.1 ms avg · 156715 calls · 9.5 s total · SELECT user_id, address FROM coin_deposit_addresses WHERE watch_until > now() ORDER BY watch_until DESC LIMIT 
+0.1 ms avg · 174241 calls · 8.8 s total · SELECT DISTINCT b.user_id FROM bots b JOIN bot_updates u ON u.bot_id = b.user_id WHERE b.webhook_url IS NOT NU
+2.0 ms avg · 4225 calls · 8.7 s total · SELECT c.id, c.type, c.title, c.description, c.avatar_media_id, c.invite_code, c.is_suspended, c.hide_count, c
+95.0 ms avg · 91 calls · 8.6 s total · COPY public.messages (id, chat_id, sender_id, type, text, media_id, reply_to_id, forwarded_from_user_id, forwa
+1.7 ms avg · 4699 calls · 7.9 s total · INSERT INTO messages (chat_id, sender_id, type, text, media_id, reply_to_id, client_id, forwarded_from_user_id
+0.0 ms avg · 174243 calls · 7.2 s total · SELECT chat_id, user_id FROM chat_members WHERE captcha_until IS NOT NULL AND captcha_until < now() LIMIT $1
+0.0 ms avg · 168670 calls · 5.8 s total · SELECT last_block FROM coin_deposit_state WHERE id = $1
+--- pages edited in the admin panel (these override the built-in text)
+--- coin deposits
+xpub set: true
+scanner at block 138915159
+addresses 14
+Dec 12 12:08:12 ubuntu-4gb-hel1-2 node[1192798]: deposit scan limit exceeded
+Dec 12 12:09:57 ubuntu-4gb-hel1-2 node[1192798]: deposit scan limit exceeded
+Dec 12 12:29:49 ubuntu-4gb-hel1-2 node[1195525]: deposit scan limit exceeded
+--- push notifications
+Dec 12 11:31:57 ubuntu-4gb-hel1-2 node[1192798]: Push notifications enabled (FCM)
+Dec 12 12:19:03 ubuntu-4gb-hel1-2 node[1195525]: Push notifications enabled (FCM)
+Dec 12 12:34:51 ubuntu-4gb-hel1-2 node[1198469]: Push notifications enabled (FCM)
+--- fast photos
+sharp: ok 0.34.5
+video with thumb: 16 / 16
+image with thumb: 285 / 285
+ffmpeg: ok
+videos: id=480 mime=video/mp4 size=866884 failed=false thumb=true
+videos: id=479 mime=video/mp4 size=6705861 failed=false thumb=true
+videos: id=476 mime=video/mp4 size=2056890 failed=false thumb=true
+videos: id=472 mime=video/mp4 size=776334 failed=false thumb=true
+videos: id=446 mime=video/mp4 size=2073598 failed=false thumb=true
+newest video probe: "mov,mp4,m4a,3gp,3g2,mj2",14.633333
+app update: {"update":true,"force":false,"current_build":1,"latest_build":495,"version":"1.1.495","url":"http://127.0.0.1:4000/download/hushavia-495.apk","size":67944278,"sha256":"288347f25c5938b5bc92a3270e81d697ee560f23fcf2c1bdba5d10a929259d28","notes":"","published_at":"2026-12-12T12:31:27Z"}
+--- newest photos (size, thumb, preview file)
+499 image/jpeg 185666 1080x2400 thumb=true 12-12 11:19 · previews: ySXRtGXZYWyEbulRX9BXnQ.jpg.p.webp:34086 
+497 image/jpeg 131013 1440x1440 thumb=true 12-12 04:45 · previews: HE_7ZidTIVSuuWsygT8jVA.jpg.p.webp:77182 
+496 image/jpeg 141557 720x1520 thumb=true 12-12 04:11 · previews: Lu56vRYyB6msFXyL0FuH2w.jpg.p.webp:62804 
+495 image/jpeg 77994 720x713 thumb=true 12-12 00:48 · previews: none
+494 image/jpeg 186408 1080x2460 thumb=true 12-11 08:03 · previews: qRK7EpIfQFuPuxGz70TmYw.jpg.p.webp:37134 
+491 image/jpeg 143597 720x956 thumb=true 12-11 00:18 · previews: znEYhX_OcJW8qUyfJD112A.jpg.p.webp:96482 
+--- photo downloads, last 2 hours (time, status, bytes, url, client)
+[12/Dec/2026:11:14:37 200 3550 /api/media/62/public?v=s "Dart/3.10 (dart:io)"
+[12/Dec/2026:11:14:37 200 3186 /api/media/63/public?v=s "Dart/3.10 (dart:io)"
+[12/Dec/2026:11:14:37 200 3400 /api/media/93/public?v=s "Dart/3.10 (dart:io)"
+[12/Dec/2026:11:14:58 200 2224 /api/media/306/public?v=s "Dart/3.10 (dart:io)"
+[12/Dec/2026:11:14:58 200 2726 /api/media/304/public?v=s "Dart/3.10 (dart:io)"
+[12/Dec/2026:11:14:58 200 2850 /api/media/64/public?v=s "Dart/3.10 (dart:io)"
+[12/Dec/2026:11:14:58 200 2472 /api/media/228/public?v=s "Dart/3.10 (dart:io)"
+[12/Dec/2026:11:16:24 200 9774 /api/media/498/public?v=s "Dart/3.10 (dart:io)"
+[12/Dec/2026:11:17:49 200 9774 /api/media/498/public "Mozilla/5.0 (Linux;
+[12/Dec/2026:11:23:09 200 9774 /api/media/498/public?v=s "Dart/3.10 (dart:io)"
+media requests last 2h: 16 · not 200/206/304: 0
+--- newest voice messages (media id, mime, bytes, on disk) and their downloads
+msg 17045 media 493 audio/mp4 160558 voice.m4a 12-11 05:18 · disk: 160558 ·  · gets: 
+msg 16835 media 487 audio/mp4 48315 voice.m4a 12-10 13:27 · disk: 48315 ·  · gets: 
+msg 16834 media 486 audio/mp4 49568 voice.m4a 12-10 13:23 · disk: 49568 ·  · gets: 
+msg 15092 media 466 audio/mp4 39531 voice.m4a 12-06 14:57 · disk: 39531 ·  · gets: 
+msg 13392 media 443 audio/mp4 204912 voice.m4a 12-02 15:55 · disk: 204912 ·  · gets: 
+msg 13376 media 442 audio/mp4 317451 voice.m4a 12-02 15:49 · disk: 317451 ·  · gets: 
+--- recent upload / sticker requests (status, size)
+[12/Dec/2026:00:48:39 "POST /api/media 200 761
+[12/Dec/2026:04:11:01 "POST /api/media 200 678
+[12/Dec/2026:04:45:24 "POST /api/media 200 644
+[12/Dec/2026:11:16:23 "POST /api/media 200 157
+[12/Dec/2026:11:19:20 "POST /api/media 200 513
+[11/Dec/2026:00:18:13 "POST /api/media 200 729
+[11/Dec/2026:01:52:13 "POST /api/media 200 177
+[11/Dec/2026:05:18:49 "POST /api/media 200 141
+[11/Dec/2026:08:03:09 "POST /api/media 200 483
+--- logout check
+auth answers today (path status → count):
+     88 /api/auth/refresh 200
+401/429 anywhere today:
+     88 /api/admin/login N
+     21 /api/stories N
+     19 /api/announcements N
+     16 /api/calls/active N
+      7 /api/secret-chats N
+      7 /api/folders N
+      6 /api/me/birthdays N
+      6 /api/classic/bot1:aaaaaaaaaaaaaaaaaaaaaaaa/sendMessage N
+      6 /api/classic/bot1:aaaaaaaaaaaaaaaaaaaaaaaa/getMe N
+      5 /api/me/quick-replies N
+      5 /api/chats/13 N
+      4 /api/me/push-token N
+nginx limit hits: 0
+sessions revoked 2d: 0
+new sessions 2d: 0
+5000000027 12-07 13:44 revoked - last 12-12 12:28
+5000000229 12-04 20:54 revoked - last 12-12 12:21
+5000000027 12-02 11:45 revoked 12-07 13:43 last 12-07 13:43
+5000000027 12-02 10:09 revoked 12-02 11:44 last 12-02 11:44
+5000000158 11-30 15:13 revoked - last 12-12 12:15
+5000000027 11-29 08:44 revoked 12-02 12:12 last 11-30 14:43
+5000000027 11-28 06:04 revoked 12-02 12:12 last 11-29 09:31
+5000000027 11-27 08:51 revoked 12-02 12:12 last 11-29 08:38
+5000000027 11-26 13:26 revoked 11-27 08:51 last 11-27 08:50
+5000000027 11-26 12:07 revoked 11-26 13:25 last 11-26 13:25
+5000000027 11-26 10:47 revoked 11-26 14:06 last 11-26 11:42
+5000000027 11-25 22:01 revoked 11-26 14:06 last 11-26 10:46
+--- push log
+Dec 11 13:43:00 ubuntu-4gb-hel1-2 node[1161266]: Push notifications enabled (FCM)
+Dec 11 14:45:14 ubuntu-4gb-hel1-2 node[1164508]: Push notifications enabled (FCM)
+Dec 11 16:17:04 ubuntu-4gb-hel1-2 node[1169607]: Push notifications enabled (FCM)
+Dec 11 18:48:08 ubuntu-4gb-hel1-2 node[1173859]: Push notifications enabled (FCM)
+Dec 12 04:59:33 ubuntu-4gb-hel1-2 node[1183781]: Push notifications enabled (FCM)
+Dec 12 11:09:19 ubuntu-4gb-hel1-2 node[1190172]: Push notifications enabled (FCM)
+Dec 12 11:31:57 ubuntu-4gb-hel1-2 node[1192798]: Push notifications enabled (FCM)
+Dec 12 12:19:03 ubuntu-4gb-hel1-2 node[1195525]: Push notifications enabled (FCM)
+Dec 12 12:34:51 ubuntu-4gb-hel1-2 node[1198469]: Push notifications enabled (FCM)
+firebase pkg: 14.5.1
+sa file: -rw------- 1 hushavia hushavia 2375 Dec 12 12:34 /etc/hushavia/firebase.json
+firebase-admin on disk: 14.5.1 · node v22.23.4
+load test: ok 
+@firebase firebase-admin google-auth-library @google-cloud google-gax google-logging-utils 
+push tokens: 2
+The `fromJSON` method is deprecated. Please use the `JWT` constructor instead. For more details, see https://cloud.google.com/docs/authentication/external/externally-sourced-credentials.
+token of session 220 (user 5000000027): OK
+token of session 216 (user 5000000158): OK
+--- app crash reports (last 7 days, newest version first)
+1.1.433 · android · x1 · 1 users · 12-06 15:35 · PathNotFoundException: PathNotFoundException: Cannot retrieve length of file, path = '/data/user/0/com.hushavia.app/files/outbox/5000000158/1796571298037887-491 @ *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** | pid: 19178, tid: 482960413944, name 2.ui | os: android arch: arm64 comp: yes sim: no
+--- calls (TURN)
+coturn: active
+listening 3478: udp=8 tcp=8
+env: TURN_SECRET set=1 · TURN_URLS=turn:<server-ip>:3478?transport=udp,turn:<server-ip>:3478?transport=tcp
+firewall 3478: 2 rules · relay ports: 2 rules
+listening-port=3478 use-auth-secret realm=hushavia external-ip=<server-ip> min-port=49160 max-port=49400 
+relay test (udp): 4: : Total lost packets 0 (0.000000%), total send dropped 0 (0.000000%) 
+relay test (tcp): 4: : Total lost packets 0 (0.000000%), total send dropped 0 (0.000000%) 
+fingerprint denied-peer-ip=0.0.0.0-0.255.255.255 denied-peer-ip=10.0.0.0-10.255.255.255 denied-peer-ip=100.64.0.0-100.127.255.255 denied-peer-ip=127.0.0.0-127.255.255.255 denied-peer-ip=169.254.0.0-169.254.255.255 denied-peer-ip=172.16.0.0-172.31.255.255 denied-peer-ip=192.168.0.0-192.168.255.255 denied-peer-ip=::1 denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff 
+Dec 11 03:57:04 ubuntu-4gb-hel1-2 turnserver[1112102]: 27519: : ERROR: A peer IP 192.168.100.64 denied in the range: 192.168.0.0-192.168.255.255
+Dec 11 03:57:04 ubuntu-4gb-hel1-2 turnserver[1112102]: 30754: : ERROR: session 001000000000000880: TCP socket error: Connection reset by peer 167.94.146.50:31440
+Dec 11 03:57:04 ubuntu-4gb-hel1-2 turnserver[1112102]: 69165: : ERROR: session 001000000000002852: TCP socket error: Connection reset by peer 193.124.20.226:38722
+Dec 11 03:57:04 ubuntu-4gb-hel1-2 turnserver[1112102]: 69175: : ERROR: session 000000000000002730: TCP socket error: Connection reset by peer 64.205.72.109:14574
+Dec 11 06:51:57 ubuntu-4gb-hel1-2 turnserver[1112102]: 78098: : ERROR: session 000000000000002851: TCP socke
+calls last 7d: declined=3 ended=4 missed=3 
+--- security
+launch settings: OTP_DEV_MODE="false" · MAIL_PROVIDER="brevo" · PUBLIC_URL="https://hushavia.com" · SMS= · STRIPE=0
+settings: login_email_enabled=true · login_phone_enabled=true · maintenance_mode=false · min_app_version="1.0.0" · users=46
+admins: super_admin 2fa=true last_login=12-12
+admin address: private=yes · /admin/ → 404 · private/ → 200 · emails: 0 failed
+https cert: notAfter=Feb 20 10:57:46 2027 GMT subject=CN = hushavia.com 
+backups: 1034115 Dec 12 /var/backups/hushavia/before-deploy-20261212-121859.sql.gz;1034367 Dec 12 /var/backups/hushavia/before-deploy-20261212-123448.sql.gz; offsite: 2026-12-12T03:45:10+00:00 ok db=daily-20261212.sql.gz · cron=yes · running=0
+fail2ban: active ·  |- Currently banned: 6  |- Total banned: 6 
+sandbox: PrivateTmp=yes ProtectSystem=full NoNewPrivileges=yes 
+auto security updates: APT::Periodic::Update-Package-Lists "1"; APT::Periodic::Unattended-Upgrade "1"; 
+turn blocks localhost: 1
+hidden file: 404 (expect 404)
+faked address: 401 401 401 401 401 401 401 401 401 401 401 401 401 401  (expect 401 ×10 then 429)
+open ports: 0.0.0.0:22 0.0.0.0:443 0.0.0.0:80 127.0.0.1:3478 127.0.0.1:4000 127.0.0.1:5432 127.0.0.53%lo:53 127.0.0.54:53 [::1]:3478 [::1]:5432 [::]:22 [2a01:4f9:c012:7c6b::1]:3478 <server-ip>:3478 [::]:443 [::]:80 
+firewall: 10 rules · Status: active
+ssh root/password: maxauthtries 6 permitrootlogin yes passwordauthentication yes 
+--- recent server errors
+Dec 10 06:15:26 ubuntu-4gb-hel1-2 node[1067128]: Postgres pool error: 57P01 terminating connection due to administrator command
+Dec 10 06:15:26 ubuntu-4gb-hel1-2 node[1067128]: Postgres pool error: 57P01 terminating connection due to administrator command
+Dec 10 06:15:26 ubuntu-4gb-hel1-2 node[1067128]: Postgres pool error: 57P01 terminating connection due to administrator command
+Dec 10 06:15:26 ubuntu-4gb-hel1-2 node[1067128]: Postgres pool error: 57P01 terminating connection due to administrator command
+Dec 10 06:15:26 ubuntu-4gb-hel1-2 node[1067128]: Postgres pool error: 57P01 terminating connection due to administrator command
+Dec 10 06:15:26 ubuntu-4gb-hel1-2 node[1067128]: Postgres pool error: 57P01 terminating connection due to administrator command
+Dec 10 06:15:26 ubuntu-4gb-hel1-2 node[1067128]: Postgres pool error: 57P01 terminating connection due to administrator command
+Dec 10 06:15:26 ubuntu-4gb-hel1-2 node[1067128]: Postgres pool error: 57P01 terminating connection due to administrator command
+--- classic bot api (fake token → expect 401 JSON)
+{"ok":false,"error_code":401,"description":"Unauthorized: Invalid bot token"}
+{"ok":false,"error_code":401,"description":"Unauthorized: Invalid bot token"}
+--- built-in bots
+5000000290|HushaviaIDBot|active
+5000000085|BotForge|active
+--- recent replies (type, reply target, first bytes of the target)
+17415|13|text|17413|text|5000000027|20|5965206261742061706b6f20|
+17414|13|text|17411|text|5000000158|39|49206c6f766520796f752061|
+17413|13|text|17412|text|5000000158|26|492063616e2774206c697665|
+17407|13|text|17406|text|5000000027|113|41706b6f2070617461206861|
+17371|13|text|17367|text|5000000158|13|4b6961206d7367206b727469|
+17365|13|text|17364|text|5000000158|19|416c6c6168206261726b6174|
+--- geo lookup
+{"ip":"39.32.0.10","city":"Rawalpindi","country":"Pakistan","countryCode":"PK","timezone":"Asia/Karachi","label":"Rawalpindi, Pakistan"}
+/etc/cron.d/hushavia-backup
+--- ids
+users|5000000027|5000001083|61
+chats|1|1000003537|33
+user_ids_v1|2026-10-31 14:09:04.334955+00
+plus_packages_v1|2026-11-11 14:23:49.32085+00
+channel_admin_uncleared_v1|2026-12-11 16:17:01.93127+00
+-rw-r--r-- 1 root root 1006314 Dec 11 03:15 daily-20261211.sql.gz
+-rw-r--r-- 1 root root 1026194 Dec 12 03:15 daily-20261212.sql.gz
+-rw-r--r-- 1 root root      54 Dec 12 03:45 offsite.last
+--- recent sessions (no tokens)
+220|5000000027|12-07 13:44:19||12-12 12:28|02-10|t
+219|5000000229|12-04 20:54:28||12-12 12:21|02-10|f
+218|5000000027|12-02 11:45:28|12-07 13:43:17|12-07 13:43|02-05|f
+217|5000000027|12-02 10:09:34|12-02 11:44:52|12-02 11:44|01-31|f
+216|5000000158|11-30 15:13:55||12-12 12:15|02-10|t
+215|5000000027|11-29 08:44:59|12-02 12:12:42|11-30 14:43|01-29|f
+214|5000000027|11-28 06:04:48|12-02 12:12:42|11-29 09:31|01-28|f
+213|5000000027|11-27 08:51:36|12-02 12:12:42|11-29 08:38|01-28|f
+212|5000000027|11-26 13:26:35|11-27 08:51:12|11-27 08:50|01-26|f
+211|5000000027|11-26 12:07:27|11-26 13:25:57|11-26 13:25|01-25|f
+210|5000000027|11-26 10:47:44|11-26 14:06:19|11-26 11:42|01-25|f
+209|5000000027|11-25 22:01:45|11-26 14:06:19|11-26 10:46|01-25|f
+208|5000000027|11-25 12:54:16|11-26 14:06:19|11-25 21:42|01-24|f
+207|5000000027|11-24 01:09:37|11-25 15:40:19|11-25 11:05|01-24|f
+206|5000000027|11-23 15:50:21|11-25 15:40:19|11-24 01:03|01-23|f
+--- auth requests (last 2h)
+[12/Dec/2026:10:41:12 "POST /api/auth/refresh 200
+[12/Dec/2026:10:41:36 "POST /api/auth/refresh 200
+[12/Dec/2026:10:42:15 "POST /api/auth/refresh 200
+[12/Dec/2026:10:56:53 "POST /api/auth/refresh 200
+[12/Dec/2026:10:58:43 "POST /api/auth/refresh 200
+[12/Dec/2026:11:12:03 "POST /api/auth/refresh 200
+[12/Dec/2026:11:12:03 "POST /api/auth/refresh 200
+[12/Dec/2026:11:12:44 "POST /api/auth/refresh 200
+[12/Dec/2026:11:14:11 "POST /api/auth/refresh 200
+[12/Dec/2026:11:14:11 "POST /api/auth/refresh 200
+[12/Dec/2026:11:27:24 "POST /api/auth/refresh 200
+[12/Dec/2026:11:27:30 "POST /api/auth/refresh 200
+[12/Dec/2026:11:34:35 "POST /api/auth/refresh 200
+[12/Dec/2026:11:34:36 "POST /api/auth/refresh 200
+[12/Dec/2026:11:51:29 "POST /api/auth/refresh 200
+[12/Dec/2026:12:07:29 "POST /api/auth/refresh 200
+[12/Dec/2026:12:09:45 "POST /api/auth/refresh 200
+[12/Dec/2026:12:09:46 "POST /api/auth/refresh 200
+[12/Dec/2026:12:09:50 "POST /api/auth/refresh 200
+[12/Dec/2026:12:09:53 "POST /api/auth/refresh 200
+[12/Dec/2026:12:20:20 "POST /api/auth/refresh 200
+[12/Dec/2026:12:23:50 "POST /api/auth/refresh 200
+[12/Dec/2026:12:34:02 "GET /auth.json 404
+[12/Dec/2026:12:34:02 "GET /.composer-auth.json 404
+[12/Dec/2026:12:34:02 "GET /.composer-auth.json 404
+[12/Dec/2026:12:34:02 "GET /auth.json 404
+[12/Dec/2026:12:34:02 "GET /.ssh/authorized_keys 404
+[12/Dec/2026:12:34:02 "GET /authorized_keys 404
+[12/Dec/2026:12:34:03 "GET /.ssh/authorized_keys 404
+[12/Dec/2026:12:34:03 "GET /authorized_keys 404
+--- nginx slow / failed requests
+119.157.3.126 - - [12/Dec/2026:04:59:25 +0000] "POST /api/client-errors HTTP/1.1" 502 150 "-" "Dart/3.10 (dart:io)"
+1.194.132.67 - - [12/Dec/2026:05:47:23 +0000] "GET / HTTP/1.1" 502 552 "-" "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/50.0.2661.102 Safari/537.36"
+66.240.205.34 - - [12/Dec/2026:07:44:35 +0000] "145.ll|'|'|SGFjS2VkX0Q0OTkwNjI3|'|'|WIN-JNAPIER0859|'|'|JNapier|'|'|19-02-01|'|'||'|'|Win 7 Professional SP1 x64|'|'|No|'|'|0.7d|'|'|..|'|'|AA==|'|'|112.inf|'|'|SGFjS2VkDQoxOTIuMTY4LjkyLjIyMjo1NTUyDQpEZXNrdG9wDQpjbGllbnRhLmV4ZQ0KRmFsc2UNCkZhbHNlDQpUcnVlDQpGYWxzZQ==12.act|'|'|AA==" 400 150 "-" "-"
+119.157.3.126 - - [12/Dec/2026:11:09:19 +0000] "POST /api/client-errors HTTP/1.1" 502 150 "-" "Dart/3.10 (dart:io)"
+127.0.0.1 - - [12/Dec/2026:11:09:19 +0000] "GET /health HTTP/2.0" 502 150 "-" "curl/8.5.0"
+127.0.0.1 - - [12/Dec/2026:11:31:57 +0000] "GET /health HTTP/2.0" 502 150 "-" "curl/8.5.0"
+127.0.0.1 - - [12/Dec/2026:12:34:51 +0000] "GET /health HTTP/2.0" 502 150 "-" "curl/8.5.0"
+2026/12/12 05:47:23 [error] 1183801#1183801: *13977 upstream prematurely closed connection while reading response header from upstream, client: 1.194.132.67, server: _, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:4000/", host: "www.hushavia.com"
+2026/12/12 11:09:19 [error] 1183802#1183802: *15921 connect() failed (111: Connection refused) while connecting to upstream, client: 119.157.3.126, server: _, request: "POST /api/client-errors HTTP/1.1", upstream: "http://127.0.0.1:4000/api/client-errors", host: "hushavia.com"
+2026/12/12 11:09:19 [error] 1190193#1190193: *15923 connect() failed (111: Connection refused) while connecting to upstream, client: 127.0.0.1, server: _, request: "GET /health HTTP/2.0", upstream: "http://127.0.0.1:4000/health", host: "hushavia.com"
+2026/12/12 11:31:57 [error] 1192819#1192819: *16257 connect() failed (111: Connection refused) while connecting to upstream, client: 127.0.0.1, server: _, request: "GET /health HTTP/2.0", upstream: "http://127.0.0.1:4000/health", host: "hushavia.com"
+2026/12/12 12:34:51 [error] 1198494#1198494: *16776 connect() failed (111: Connection refused) while connecting to upstream, client: 127.0.0.1, server: _, request: "GET /health HTTP/2.0", upstream: "http://127.0.0.1:4000/health", host: "hushavia.com"
