@@ -153,7 +153,11 @@
         return c.duration_sec ? `📞 Call (${dur(c.duration_sec)})` : '📞 Call';
       }
       case 'system': return systemText(m);
-      default: return (m.text || '').replace(FMT_RE, (x, b, i, st, code, sp) => (sp !== undefined ? '▒▒▒▒' : (b || i || st || code || ''))).replace(TALI_RE, '🦊');
+      default: {
+        let t = (m.text || '').replace(/^\s*```[A-Za-z0-9_+-]*\s*$/gm, '').replace(/^> ?/gm, '').replace(/\n{2,}/g, '\n').trim();
+        for (let k = 0; k < 3; k++) t = t.replace(FMT_RE, (x, b, i, st, code, sp, u, lt) => (sp !== undefined ? '▒▒▒▒' : (b || i || st || code || u || lt || '')));
+        return t.replace(TALI_RE, '🦊');
+      }
     }
   }
 
@@ -938,18 +942,24 @@
   }
   const onlyTali = (t) => { const s = String(t || '').replace(/\s/g, ''); return s.length > 0 && s.length <= 3 && /^[\uE900-\uE9FF]+$/.test(s); };
 
-  // **bold** _italic_ ~strike~ `code` ||spoiler||
-  const FMT_RE = /\*\*([^\n]+?)\*\*|(?<![\w\\])_([^\n_]+?)_(?!\w)|(?<![\w~])~([^\n~]+?)~(?![\w~])|`([^`\n]+)`|\|\|([^\n]+?)\|\|/g;
-  function formatted(text) {
+  // **bold** _italic_ ~strike~ ++underline++ `code` ||spoiler|| [words](https://link); bold / italic /
+  // strike / underline can hold other marks. Lines starting with ">" are a quote, ``` fences a code block.
+  const FMT_RE = /\*\*([^\n]+?)\*\*|(?<![\w\\])_([^\n_]+?)_(?!\w)|(?<![\w~])~([^\n~]+?)~(?![\w~])|`([^`\n]+)`|\|\|([^\n]+?)\|\||(?<![\w+])\+\+(?=[^\s+])([^\n]*?[^\s+])\+\+(?![\w+])|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  function formatted(text, depth = 0) {
     const out = [];
     let last = 0;
+    const inner = (t) => (depth < 4 ? formatted(t, depth + 1) : linkifyPlain(t));
     for (const m of text.matchAll(FMT_RE)) {
       if (m.index > last) out.push(...linkifyPlain(text.slice(last, m.index)));
-      if (m[1] !== undefined) out.push(el('b', {}, ...linkifyPlain(m[1])));
-      else if (m[2] !== undefined) out.push(el('i', {}, ...linkifyPlain(m[2])));
-      else if (m[3] !== undefined) out.push(el('s', {}, ...linkifyPlain(m[3])));
+      if (m[1] !== undefined) out.push(el('b', {}, ...inner(m[1])));
+      else if (m[2] !== undefined) out.push(el('i', {}, ...inner(m[2])));
+      else if (m[3] !== undefined) out.push(el('s', {}, ...inner(m[3])));
+      else if (m[6] !== undefined) out.push(el('u', {}, ...inner(m[6])));
       else if (m[4] !== undefined) out.push(el('code', {}, m[4]));
-      else {
+      else if (m[7] !== undefined) {
+        // the address shows on hover, so the words can't hide where the link goes
+        out.push(el('a', { href: m[8], target: '_blank', rel: 'noopener noreferrer', title: m[8] }, m[7]));
+      } else {
         const sp = el('span', { class: 'spoiler', title: 'Tap to reveal' }, m[5]);
         sp.addEventListener('click', () => sp.classList.add('shown'));
         out.push(sp);
@@ -959,8 +969,45 @@
     if (last < text.length) out.push(...linkifyPlain(text.slice(last)));
     return out;
   }
+  const FENCE_RE = /^\s*```[A-Za-z0-9_+-]*\s*$/;
+  function blocks(text) {
+    const lines = text.split('\n');
+    const out = [];
+    let buf = [];
+    let kind = 'text';
+    const flush = () => { if (buf.length) out.push({ kind, text: buf.join('\n') }); buf = []; };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (FENCE_RE.test(line)) {
+        let end = -1;
+        for (let k = i + 1; k < lines.length; k++) if (lines[k].trim() === '```') { end = k; break; }
+        if (end > i) {
+          flush();
+          out.push({ kind: 'code', text: lines.slice(i + 1, end).join('\n') });
+          i = end;
+          kind = 'text';
+          continue;
+        }
+      }
+      const q = line.startsWith('>');
+      if ((q ? 'quote' : 'text') !== kind) { flush(); kind = q ? 'quote' : 'text'; }
+      buf.push(q ? line.slice(line.startsWith('> ') ? 2 : 1) : line);
+    }
+    flush();
+    return out;
+  }
   function linkify(text) {
-    return formatted(text);
+    if (!(text.startsWith('>') || text.includes('\n>') || text.includes('```'))) return formatted(text);
+    const out = [];
+    for (const b of blocks(text)) {
+      if (b.kind === 'quote') out.push(el('blockquote', { class: 'fmt-quote' }, ...formatted(b.text)));
+      else if (b.kind === 'code') out.push(el('pre', { class: 'fmt-code' }, el('code', {}, b.text)));
+      else {
+        const t = b.text.replace(/^\n+|\n+$/g, '');
+        if (t.trim()) out.push(el('span', {}, ...formatted(t)));
+      }
+    }
+    return out;
   }
 
   function linkifyPlain(text) {
