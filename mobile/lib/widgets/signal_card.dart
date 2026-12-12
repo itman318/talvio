@@ -452,73 +452,89 @@ class SignalUpdateView extends StatelessWidget {
     final mine = isMine && !softMineOf(context);
     final ink = mine ? Colors.white : dark ? const Color(0xFFF1EEF6) : const Color(0xFF23212B);
     final soft = mine ? Colors.white.withValues(alpha: 0.72) : dark ? const Color(0xFFA9A4B8) : const Color(0xFF6D6879);
+    final green = mine ? const Color(0xFF9CF2C4) : _buy;
+    final red = mine ? const Color(0xFFFFB3B6) : _sell;
     final sell = data['side'] == 'sell';
     final index = data['index'] is num ? (data['index'] as num).toInt() : null;
     final hit = data['hit'] is num ? (data['hit'] as num).toInt() : 0;
     final targets = data['targets'] is num ? (data['targets'] as num).toInt() : 0;
     final price = data['price'] == null ? null : '${data['price']}';
-    final (IconData icon, Color tone, String title, String sub) = switch (data['event']) {
-      'tp' => (
-          Icons.flag_rounded,
-          _buy,
-          'TP${(index ?? 0) + 1} hit${price != null ? ' · $price' : ''}',
-          targets > 0 && hit >= targets ? 'All targets reached' : 'Target $hit of $targets reached',
-        ),
-      'sl' => (Icons.cancel_rounded, _sell, 'Stop loss hit${price != null ? ' · $price' : ''}', 'Signal closed'),
-      'sl_after_tp' => (Icons.verified_rounded, _buy, 'Stopped out after $hit target${hit == 1 ? '' : 's'}', 'Closed in profit'),
-      'be' => (Icons.horizontal_rule_rounded, Brand.amber, 'Closed at breakeven', 'No profit, no loss'),
-      'close' => (Icons.verified_rounded, _buy, 'Closed in profit', 'Signal closed'),
-      'cancel' => (Icons.block_rounded, soft, 'Signal cancelled', 'The entry was never reached'),
-      _ => (Icons.insights_rounded, Brand.primary, 'Signal updated', ''),
+    final event = '${data['event'] ?? ''}';
+    // one short title, one colour, one icon per event
+    final (IconData icon, Color tone, String title) = switch (event) {
+      'tp' => (Icons.check_rounded, green, targets > 0 && hit >= targets ? 'All targets hit' : 'TP${(index ?? 0) + 1} hit'),
+      'sl' => (Icons.close_rounded, red, 'Stop loss hit'),
+      'sl_after_tp' => (Icons.check_rounded, green, 'Closed in profit'),
+      'be' => (Icons.drag_handle_rounded, Brand.amber, 'Breakeven'),
+      'close' => (Icons.check_rounded, green, 'Closed in profit'),
+      'cancel' => (Icons.block_rounded, soft, 'Cancelled'),
+      _ => (Icons.insights_rounded, Brand.primary, 'Updated'),
     };
     final result = signalResult(data['outcome']);
+    final showResult = result != null && result.$3 != 0 && event != 'cancel';
+    // the targets as a row of steps: filled up to the last one hit
+    final showSteps = targets > 1 && (event == 'tp' || event == 'sl_after_tp' || event == 'close' || (event == 'sl' && hit > 0));
+    final line = [
+      '${data['symbol'] ?? ''}',
+      sell ? 'Sell' : 'Buy',
+      if (price != null && (event == 'tp' || event == 'sl')) '@ $price',
+    ].where((x) => x.isNotEmpty).join(' · ');
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 260,
+        width: 250,
         margin: const EdgeInsets.only(bottom: 4),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
         decoration: BoxDecoration(
-          color: mine ? Colors.white.withValues(alpha: 0.13) : tone.withValues(alpha: dark ? 0.16 : 0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: mine ? Colors.white.withValues(alpha: 0.25) : tone.withValues(alpha: 0.35)),
+          color: mine ? Colors.white.withValues(alpha: 0.12) : tone.withValues(alpha: dark ? 0.14 : 0.07),
+          borderRadius: BorderRadius.circular(16),
         ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(11)),
-            child: Icon(icon, color: Colors.white, size: 19),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                  decoration: BoxDecoration(color: sell ? _sell : _buy, borderRadius: BorderRadius.circular(6)),
-                  child: Text(sell ? 'SELL' : 'BUY', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5, letterSpacing: 0.5)),
-                ),
-                const SizedBox(width: 6),
-                Flexible(child: Text('${data['symbol'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: soft))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
+              child: Icon(icon, color: mine && tone != soft ? const Color(0xFF1E1A33) : Colors.white, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink)),
+                const SizedBox(height: 1),
+                Text(line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: soft, fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
-              const SizedBox(height: 4),
-              Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
-              if (sub.isNotEmpty) Text(sub, style: TextStyle(fontSize: 12.5, color: soft)),
-              if (result != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  [result.$1, if (result.$2 != null) result.$2!].join(' · '),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: result.$3 > 0 ? (mine ? const Color(0xFF9CF2C4) : _buy) : result.$3 < 0 ? (mine ? const Color(0xFFFFB3B6) : _sell) : ink,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+            if (showResult) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: (result.$3 > 0 ? green : red).withValues(alpha: mine ? 0.2 : 0.14), borderRadius: BorderRadius.circular(10)),
+                child: Text(result.$1,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: result.$3 > 0 ? green : red, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+            ],
+          ]),
+          if (showSteps) ...[
+            const SizedBox(height: 9),
+            Row(children: [
+              for (var k = 0; k < targets; k++) ...[
+                if (k > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    height: 5,
+                    decoration: BoxDecoration(color: k < hit ? green : soft.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(3)),
                   ),
                 ),
               ],
+              const SizedBox(width: 8),
+              Text('$hit/$targets', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: soft)),
             ]),
-          ),
+          ],
         ]),
       ),
     );

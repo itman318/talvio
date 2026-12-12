@@ -361,6 +361,20 @@ void main() {
             'meta': {'signal_update': {'message_id': 80, 'side': 'sell', 'symbol': 'XAUUSD', 'event': 'sl', 'index': null, 'price': '3760', 'targets': 3, 'hit': 0,
               'status': 'closed', 'result': 'loss', 'outcome': {'exit': 3760, 'final': true, 'pips': -90, 'rr': -1}}}})),
         ];
+    Widget upd(int id, String text, Map<String, dynamic> u) => b(fx, cm({'id': id, 'type': 'text', 'text': text,
+          'created_at': day.add(Duration(minutes: id)).toIso8601String(),
+          'reply_to': {'id': 91, 'sender_id': null, 'sender_name': '', 'type': 'signal', 'text': '🟢 BUY XAUUSD'},
+          'meta': {'signal_update': {'message_id': 91, 'symbol': 'XAUUSD', 'targets': 3, ...u}}}));
+    List<Widget> updateRows() => [
+          DateChip(date: day),
+          upd(101, 'TP1', {'side': 'buy', 'event': 'tp', 'index': 0, 'price': '3699', 'hit': 1, 'status': 'running', 'outcome': {'pips': 80, 'rr': 1.14}}),
+          upd(102, 'TP2', {'side': 'buy', 'event': 'tp', 'index': 1, 'price': '3708', 'hit': 2, 'status': 'running', 'outcome': {'pips': 170, 'rr': 2.43}}),
+          upd(103, 'TP3', {'side': 'buy', 'event': 'tp', 'index': 2, 'price': '3716', 'hit': 3, 'status': 'closed', 'result': 'win', 'outcome': {'pips': 250, 'rr': 3.57}}),
+          upd(104, 'SL', {'side': 'sell', 'event': 'sl', 'price': '3760', 'hit': 0, 'status': 'closed', 'result': 'loss', 'outcome': {'pips': -90, 'rr': -1}}),
+          upd(105, 'BE', {'side': 'sell', 'event': 'be', 'hit': 0, 'status': 'closed', 'result': 'be', 'outcome': {'pips': 0, 'rr': 0}}),
+        ];
+    await show(Builder(builder: (c) => bubbles(fx, updateRows())), 'chat-signal-updates');
+    await show(Builder(builder: (c) => bubbles(fx, updateRows())), 'chat-signal-updates-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(fx, channelSigRows())), 'chat-channel-signal');
     await show(Builder(builder: (c) => bubbles(fx, channelSigRows())), 'chat-channel-signal-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(priv, sigRows())), 'chat-signal');
