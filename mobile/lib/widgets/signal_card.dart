@@ -462,7 +462,7 @@ class SignalUpdateView extends StatelessWidget {
     final event = '${data['event'] ?? ''}';
     // one short title, one colour, one icon per event
     final (IconData icon, Color tone, String title) = switch (event) {
-      'tp' => (Icons.check_rounded, green, targets > 0 && hit >= targets ? 'All targets hit' : 'TP${(index ?? 0) + 1} hit'),
+      'tp' => (Icons.check_rounded, green, 'TP${(index ?? 0) + 1} hit'),
       'sl' => (Icons.close_rounded, red, 'Stop loss hit'),
       'sl_after_tp' => (Icons.check_rounded, green, 'Closed in profit'),
       'be' => (Icons.drag_handle_rounded, Brand.amber, 'Breakeven'),
@@ -483,7 +483,7 @@ class SignalUpdateView extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 250,
+        width: 270,
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
         decoration: BoxDecoration(
@@ -501,23 +501,24 @@ class SignalUpdateView extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink)),
-                const SizedBox(height: 1),
+                Row(children: [
+                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink))),
+                  if (showResult)
+                    Container(
+                      margin: const EdgeInsets.only(left: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(color: (result.$3 > 0 ? green : red).withValues(alpha: mine ? 0.2 : 0.14), borderRadius: BorderRadius.circular(8)),
+                      child: Text(result.$1,
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: result.$3 > 0 ? green : red, fontFeatures: const [FontFeature.tabularFigures()])),
+                    ),
+                ]),
+                const SizedBox(height: 2),
                 Text(line,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: soft, fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
             ),
-            if (showResult) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: (result.$3 > 0 ? green : red).withValues(alpha: mine ? 0.2 : 0.14), borderRadius: BorderRadius.circular(10)),
-                child: Text(result.$1,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: result.$3 > 0 ? green : red, fontFeatures: const [FontFeature.tabularFigures()])),
-              ),
-            ],
           ]),
           if (showSteps) ...[
             const SizedBox(height: 9),
@@ -532,7 +533,7 @@ class SignalUpdateView extends StatelessWidget {
                 ),
               ],
               const SizedBox(width: 8),
-              Text('$hit/$targets', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: soft)),
+              Text(hit >= targets ? 'All targets' : '$hit of $targets', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: hit >= targets ? green : soft)),
             ]),
           ],
         ]),
