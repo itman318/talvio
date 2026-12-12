@@ -1,0 +1,11 @@
+Hushavia API listening on http://localhost:4000
+OTP dev mode is ON — codes are returned in the API response
+admin panel: /admin
+[OTP dev mode] e2e.user@example.com → 025389
+[OTP dev mode] +923001110001 → 560184
+[OTP dev mode] +923001110002 → 273728
+[OTP dev mode] +923001110003 → 807767
+[OTP dev mode] +923007770001 → 444651
+[OTP dev mode] +923007770002 → 543461
+[OTP dev mode] +923007770003 → 559342
+[OTP dev mode] web.mail@hushavia.test → 390904

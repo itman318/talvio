@@ -1,0 +1,150 @@
+# [OTP dev mode] +923781000002 → 075469
+# [OTP dev mode] +923781000003 → 183606
+# [OTP dev mode] +923781000004 → 173492
+# Subtest: call links skip calls privacy but not blocks; second call waits, third is busy
+ok 224 - call links skip calls privacy but not blocks; second call waits, third is busy
+  ---
+  duration_ms: 791.354456
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000005 → 068761
+# [OTP dev mode] +923781000005 → 165781
+# Subtest: new login tells the other devices
+ok 225 - new login tells the other devices
+  ---
+  duration_ms: 101.858595
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000006 → 854529
+# [OTP dev mode] +923781000007 → 238806
+# [OTP dev mode] +923781000008 → 511441
+# Subtest: birthday: shown by privacy + exceptions, upcoming list
+ok 226 - birthday: shown by privacy + exceptions, upcoming list
+  ---
+  duration_ms: 50.059479
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000009 → 412298
+# [OTP dev mode] +923781000010 → 391080
+# Subtest: last seen / avatar exceptions: never share with
+ok 227 - last seen / avatar exceptions: never share with
+  ---
+  duration_ms: 39.672348
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000011 → 924232
+# [OTP dev mode] +923781000012 → 502945
+# Subtest: read receipts off: no blue ticks either way in private chats
+ok 228 - read receipts off: no blue ticks either way in private chats
+  ---
+  duration_ms: 73.319421
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000013 → 615127
+# [OTP dev mode] +923781000014 → 925343
+# [OTP dev mode] +923781000015 → 505360
+# Subtest: story reactions go to the chat; highlights keep expired stories on the profile
+ok 229 - story reactions go to the chat; highlights keep expired stories on the profile
+  ---
+  duration_ms: 87.65394
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000016 → 904652
+# [OTP dev mode] +923781000017 → 212068
+# [OTP dev mode] +923781000018 → 434353
+# [OTP dev mode] +923781000019 → 280559
+# Subtest: poll deadline: closes by itself; story mentions; live locations of a chat
+ok 230 - poll deadline: closes by itself; story mentions; live locations of a chat
+  ---
+  duration_ms: 142.211607
+  type: 'test'
+  ...
+# [OTP dev mode] asad1@hushavia.test → 948769
+# [OTP dev mode] bina2@hushavia.test → 129601
+# Subtest: official pack is installed once and everyone has it
+ok 231 - official pack is installed once and everyone has it
+  ---
+  duration_ms: 855.93547
+  type: 'test'
+  ...
+# Subtest: send a sticker; the other person can see it
+ok 232 - send a sticker; the other person can see it
+  ---
+  duration_ms: 25.249841
+  type: 'test'
+  ...
+# Subtest: own pack: create, add sticker (only sticker uploads), share, install, delete
+ok 233 - own pack: create, add sticker (only sticker uploads), share, install, delete
+  ---
+  duration_ms: 32.711678
+  type: 'test'
+  ...
+# Subtest: GIF messages only from Tenor
+ok 234 - GIF messages only from Tenor
+  ---
+  duration_ms: 20.855329
+  type: 'test'
+  ...
+# Subtest: premium sticker pack: everyone sees it, only Plus members send it
+ok 235 - premium sticker pack: everyone sees it, only Plus members send it
+  ---
+  duration_ms: 14.87575
+  type: 'test'
+  ...
+# Subtest: animated Plus stickers can be sent after activation and lock again after expiry
+ok 236 - animated Plus stickers can be sent after activation and lock again after expiry
+  ---
+  duration_ms: 88.655973
+  type: 'test'
+  ...
+# Subtest: cut keeps emoji whole
+ok 237 - cut keeps emoji whole
+  ---
+  duration_ms: 1.087562
+  type: 'test'
+  ...
+# Subtest: geo: where an IP is, and readable device names
+ok 238 - geo: where an IP is, and readable device names
+  ---
+  duration_ms: 147.586989
+  type: 'test'
+  ...
+# Subtest: a failed shell request does not poison a working offline copy
+ok 239 - a failed shell request does not poison a working offline copy
+  ---
+  duration_ms: 25.240263
+  type: 'test'
+  ...
+# Subtest: an unavailable JavaScript file gets a network error, not homepage HTML
+ok 240 - an unavailable JavaScript file gets a network error, not homepage HTML
+  ---
+  duration_ms: 1.351643
+  type: 'test'
+  ...
+# Subtest: only the known app shell participates; other files and API traffic pass through
+ok 241 - only the known app shell participates; other files and API traffic pass through
+  ---
+  duration_ms: 0.694051
+  type: 'test'
+  ...
+# Subtest: activating a new shell keeps other apps’ caches on the same origin
+ok 242 - activating a new shell keeps other apps’ caches on the same origin
+  ---
+  duration_ms: 1.183891
+  type: 'test'
+  ...
+# Subtest: a successful shell fetch is available subsequently offline
+ok 243 - a successful shell fetch is available subsequently offline
+  ---
+  duration_ms: 1.665788
+  type: 'test'
+  ...
+1..243
+# tests 243
+# suites 0
+# pass 243
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 72861.879151
