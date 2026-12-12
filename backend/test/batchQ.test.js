@@ -390,12 +390,13 @@ test('support: screenshot, phone info, rating once after it is resolved', async 
   assert.equal(reply.code, 'ticket_not_found');
 });
 
-test('support desk: big uneven request numbers, team notes, saved answers, stats, auto-close', async () => {
+test('support desk: random request numbers, team notes, saved answers, stats, auto-close', async () => {
   const support = require('../src/services/support.service');
   const a = await support.createTicket(A.id, { subject: 'Number one', message: 'hi' });
   const b = await support.createTicket(A.id, { subject: 'Number two', message: 'hi' });
-  assert.ok(a.ticket.number >= 100000, 'starts big');
-  assert.ok(b.ticket.number > a.ticket.number, 'grows');
+  // random six-digit numbers: they don't count up, so they don't show how many requests there are
+  for (const n of [a.ticket.number, b.ticket.number]) assert.ok(n >= 100000 && n <= 999999, 'six digits');
+  assert.notEqual(a.ticket.number, b.ticket.number);
   const [boss] = (await db.many('SELECT * FROM admins LIMIT 1'));
   const admin = boss || (await db.one(`INSERT INTO admins (email, password_hash, name, role) VALUES ('desk@example.com', 'x', 'Desk', 'super_admin') RETURNING *`));
   await support.adminReply(admin, a.ticket.id, { text: 'checking logs', note: true });
