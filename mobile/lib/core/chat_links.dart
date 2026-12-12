@@ -10,11 +10,29 @@ import '../state/chat_store.dart';
 import '../utils/format.dart';
 
 /// Full shareable links:
-///   public  → https://hushavia.com/@<username>        (a post: /@<username>/<id>)
+///   public  → https://hushavia.com/@<username>        (a post: /@<username>/<postCode>)
 ///   private → https://hushavia.com/i/<invite code>    (codes look like kmx-pqrt-wzn)
 /// The older /c/<username> and /join/<code> links keep working.
 String publicChatLink(String username) => '${AppConfig.serverUrl}/@$username';
-String publicPostLink(String username, int messageId) => '${AppConfig.serverUrl}/@$username/$messageId';
+String publicPostLink(String username, int messageId) => '${AppConfig.serverUrl}/@$username/${postCode(messageId)}';
+
+/// A post's place in a link, scrambled ("p3k9x0q2m") so links don't show how many messages Hushavia
+/// has. It is a fixed, reversible mix of the id (multiply by an odd number, mod 2^40, then xor).
+String postCode(int messageId) {
+  const mask = (1 << 40) - 1;
+  return 'p${(((messageId * 25214903917) & mask) ^ 42470972311).toRadixString(36)}';
+}
+
+/// The message id inside a [postCode] (or a plain number from older links); null if it isn't one.
+int? postIdFrom(String code) {
+  final plain = int.tryParse(code);
+  if (plain != null) return plain;
+  if (!RegExp(r'^p[0-9a-z]{1,9}$').hasMatch(code)) return null;
+  const mask = (1 << 40) - 1;
+  final x = int.tryParse(code.substring(1), radix: 36);
+  if (x == null || x > mask) return null;
+  return ((x ^ 42470972311) * 963612709733) & mask;
+}
 String inviteChatLink(String code) => '${AppConfig.serverUrl}/i/$code';
 
 /// The link as people read it: "hushavia.com/@outlookfx" (copying still gives the full https link).
@@ -39,7 +57,7 @@ String? chatLinkOf(Chat chat) {
   if (ours == null || uri.host != ours.host) return null;
   final seg = uri.pathSegments.where((x) => x.isNotEmpty).toList();
   // /@<name> and /@<name>/<post>
-  if (seg.isNotEmpty && seg[0].startsWith('@') && (seg.length == 1 || (seg.length == 2 && int.tryParse(seg[1]) != null))) {
+  if (seg.isNotEmpty && seg[0].startsWith('@') && (seg.length == 1 || (seg.length == 2 && postIdFrom(seg[1]) != null))) {
     final name = seg[0].substring(1);
     return RegExp(r'^[A-Za-z0-9_\-]{3,64}$').hasMatch(name) ? ('c', name) : null;
   }

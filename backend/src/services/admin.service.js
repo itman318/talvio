@@ -584,16 +584,16 @@ async function resolveReport(admin, reportIdRaw, body = {}, ip) {
   }
   if (['ban_user', 'delete_message_and_ban'].includes(action)) {
     if (!offenderId) throw badRequest('invalid_action', 'No user to ban for this report');
-    await banUser(admin, offenderId, { reason: body.ban_reason || `Report #${id}: ${r.reason}`, duration_hours: body.ban_hours }, ip);
+    await banUser(admin, offenderId, { reason: body.ban_reason || `Reported: ${r.reason}`, duration_hours: body.ban_hours }, ip);
   }
   if (action === 'restrict_user') {
     if (!offenderId) throw badRequest('invalid_action', 'No user to restrict for this report');
-    await restrictUser(admin, offenderId, { minutes: body.restrict_minutes || 24 * 60, reason: `Report #${id}: ${r.reason}` }, ip);
+    await restrictUser(admin, offenderId, { minutes: body.restrict_minutes || 24 * 60, reason: `Reported: ${r.reason}` }, ip);
   }
   if (action === 'suspend_chat') {
     const chat = chatId ? await db.one('SELECT id, type FROM chats WHERE id = $1', [chatId]) : null;
     if (!chat || chat.type === 'private') throw badRequest('invalid_action', 'Only groups and channels can be suspended');
-    await setGroupSuspended(admin, chat.id, true, `Report #${id}`, ip);
+    await setGroupSuspended(admin, chat.id, true, 'After a report', ip);
   }
 
   const newStatus = action === 'dismiss' ? 'dismissed' : 'resolved';

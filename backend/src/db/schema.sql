@@ -1652,3 +1652,15 @@ ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS ref VARCHAR(16) DEFAULT ('HP
 CREATE UNIQUE INDEX IF NOT EXISTS payment_orders_ref_uq ON payment_orders (ref);
 ALTER TABLE catalog_orders ADD COLUMN IF NOT EXISTS ref VARCHAR(16) DEFAULT ('SO-' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 8)));
 CREATE UNIQUE INDEX IF NOT EXISTS catalog_orders_ref_uq ON catalog_orders (ref);
+
+-- support request numbers: a random 6-digit number (was a counter with small random steps, which still
+-- showed roughly how many requests there are); existing numbers stay
+CREATE OR REPLACE FUNCTION hushavia_next_ticket_no() RETURNS BIGINT AS $$
+DECLARE n BIGINT;
+BEGIN
+  LOOP
+    n := 100000 + floor(random() * 900000)::bigint;
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM support_tickets WHERE number = n);
+  END LOOP;
+  RETURN n;
+END $$ LANGUAGE plpgsql;

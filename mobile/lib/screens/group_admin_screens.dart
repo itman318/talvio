@@ -473,7 +473,7 @@ class _QueuedPostScreenState extends State<_QueuedPostScreen> {
                     if (poll['multiple'] == true) 'Multiple answers', if (poll['close_in_sec'] != null) 'Closes after ${poll['close_in_sec']} s'].join(' · ')),
                 ],
                 if (p['meta'] case final Map meta) ..._draftDetails(meta),
-                if (p['reply_to_id'] != null) Text('Reply to message #${p['reply_to_id']}'),
+                if (p['reply_to_id'] != null) const Text('A reply to another message'),
                 for (final row in (p['buttons'] as List? ?? const []))
                   Wrap(spacing: 8, children: [
                     for (final button in row as List)
