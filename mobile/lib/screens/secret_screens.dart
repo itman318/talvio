@@ -149,6 +149,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
   final _text = TextEditingController();
   DateTime _lastTyping = DateTime(2000);
   bool _sending = false;
+  SecretMessage? _replyTo;
 
   @override
   void initState() {
@@ -170,8 +171,10 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
     final t = _text.text.trim();
     if (t.isEmpty) return;
     _text.clear();
+    final reply = _replyTo;
+    if (reply != null) setState(() => _replyTo = null);
     try {
-      await _store.sendText(widget.chatId, t);
+      await _store.sendText(widget.chatId, t, replyTo: reply);
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -243,6 +246,8 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(children: [
+          if (_store.chats[widget.chatId]?.isActive == true)
+            ListTile(leading: const Icon(Icons.reply_rounded), title: const Text('Reply'), onTap: () => Navigator.pop(ctx, 'reply')),
           if (m.text.isNotEmpty) ListTile(leading: const Icon(Icons.copy), title: const Text('Copy text'), onTap: () => Navigator.pop(ctx, 'copy')),
           if (m.state == SecretSendState.failed) ListTile(leading: const Icon(Icons.refresh), title: const Text('Send again'), onTap: () => Navigator.pop(ctx, 'retry')),
           ListTile(
@@ -254,6 +259,9 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
       ),
     );
     switch (a) {
+      case 'reply':
+        setState(() => _replyTo = m);
+        break;
       case 'copy':
         await Clipboard.setData(ClipboardData(text: m.text));
         break;
@@ -329,6 +337,12 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
             onSelected: (val) async {
               if (val == 'key') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => SecretKeyScreen(chat: chat)));
+              } else if (val == 'clear') {
+                final all = (store.messages[chat.id] ?? const <SecretMessage>[]).where((m) => !m.isService).toList();
+                if (all.isEmpty) return;
+                if (await confirm(context, 'Clear history?', 'All ${all.length} messages are deleted from both phones. The vault chat stays open.', ok: 'Clear', danger: true)) {
+                  await store.deleteMessages(chat.id, all);
+                }
               } else if (val == 'close') {
                 if (await confirm(context, 'Delete vault chat?', 'It will be closed for both of you and all messages will be deleted from this phone.',
                     ok: 'Delete', danger: true)) {
@@ -339,6 +353,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
             },
             itemBuilder: (_) => [
               if (chat.fingerprint != null) const PopupMenuItem(value: 'key', child: Text('Encryption key')),
+              if (chat.isActive) const PopupMenuItem(value: 'clear', child: Text('Clear history')),
               const PopupMenuItem(value: 'close', child: Text('Delete vault chat')),
             ],
           ),
@@ -357,9 +372,29 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
                     itemBuilder: (_, i) => _bubble(chat, list[i], v),
                   ),
           ),
-          if (chat.isActive)
+          if (chat.isActive && _replyTo != null)
             Container(
               decoration: BoxDecoration(color: v.bar, border: Border(top: BorderSide(color: v.border))),
+              padding: const EdgeInsets.fromLTRB(14, 6, 4, 0),
+              child: Row(children: [
+                Icon(Icons.reply_rounded, size: 20, color: v.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.only(left: 8),
+                    decoration: BoxDecoration(border: Border(left: BorderSide(color: v.accent, width: 3))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_replyTo!.outgoing ? 'You' : chat.title, style: TextStyle(color: v.accent, fontWeight: FontWeight.w700, fontSize: 13)),
+                      Text(_replyTo!.text.isNotEmpty ? _replyTo!.text : _replyTo!.preview, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: v.meta, fontSize: 13)),
+                    ]),
+                  ),
+                ),
+                IconButton(icon: Icon(Icons.close_rounded, color: v.meta), onPressed: () => setState(() => _replyTo = null)),
+              ]),
+            ),
+          if (chat.isActive)
+            Container(
+              decoration: BoxDecoration(color: v.bar, border: _replyTo != null ? null : Border(top: BorderSide(color: v.border))),
               padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
               child: SafeArea(
                 top: false,
@@ -489,6 +524,20 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
             border: mine ? null : Border.all(color: v.border),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            if (m.replyText != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                margin: const EdgeInsets.only(bottom: 5),
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                decoration: BoxDecoration(
+                  color: (mine ? Colors.white : v.accent).withValues(alpha: 0.14),
+                  border: Border(left: BorderSide(color: mine ? Colors.white : v.accent, width: 3)),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(m.replyText!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: mine ? Colors.white.withValues(alpha: 0.9) : v.otherText)),
+              ),
+              ),
             if (m.media != null) _SecretMediaView(chatId: chat.id, message: m),
             if (m.text.isNotEmpty)
               Align(

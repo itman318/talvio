@@ -65,6 +65,7 @@ class SecretMessage {
   SecretSendState state;
   DateTime? expiresAt;
   String? ciphertext; // kept until the server confirms (for retries)
+  final String? replyText; // the quoted words of the message this one answers (travels encrypted)
 
   SecretMessage({
     required this.localId,
@@ -78,6 +79,7 @@ class SecretMessage {
     this.state = SecretSendState.sent,
     this.expiresAt,
     this.ciphertext,
+    this.replyText,
   });
 
   bool get isService => kind == 'service';
@@ -99,6 +101,7 @@ class SecretMessage {
         'st': state.index,
         'exp': expiresAt?.toIso8601String(),
         'ct': ciphertext,
+        'r': replyText,
       };
 
   factory SecretMessage.fromJson(Map<String, dynamic> j) => SecretMessage(
@@ -113,6 +116,7 @@ class SecretMessage {
         state: SecretSendState.values[((j['st'] as num?)?.toInt() ?? 1).clamp(0, SecretSendState.values.length - 1)],
         expiresAt: j['exp'] == null ? null : DateTime.parse(j['exp'] as String),
         ciphertext: j['ct'] as String?,
+        replyText: j['r'] as String?,
       );
 }
 
@@ -242,7 +246,12 @@ class SecretStore extends ChangeNotifier {
         final j = Map<String, dynamic>.from(raw as Map);
         final id = (j['id'] as num).toInt();
         seen.add(id);
-        await _applyServerChat(j);
+        // one chat that fails (a key problem) must not stop the others or the waiting messages
+        try {
+          await _applyServerChat(j);
+        } catch (e) {
+          debugPrint('secret chat $id: $e');
+        }
       }
       // chats the server no longer lists for this device (expired long ago)
       for (final c in chats.values.where((c) => !seen.contains(c.id) && c.status != 'closed').toList()) {
@@ -250,7 +259,11 @@ class SecretStore extends ChangeNotifier {
       }
       final pending = await services.api.get('/secret-chats/pending') as List;
       for (final m in pending) {
-        await _receive(Map<String, dynamic>.from(m as Map));
+        try {
+          await _receive(Map<String, dynamic>.from(m as Map));
+        } catch (e) {
+          debugPrint('secret message: $e');
+        }
       }
       _changed();
     } catch (e) {
@@ -483,6 +496,7 @@ class SecretStore extends ChangeNotifier {
           media: mediaJson is Map ? (SecretMedia.fromJson(Map<String, dynamic>.from(mediaJson))..mediaId = (m['media_id'] as num?)?.toInt()) : null,
           ttl: ttl,
           sentAt: at,
+          replyText: plain['r'] is String ? (plain['r'] as String) : null,
         );
         list.insert(0, msg);
         chat.lastActivity = DateTime.now();
@@ -502,11 +516,24 @@ class SecretStore extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------------ sending
-  Future<void> sendText(int chatId, String text) => _send(chatId, {'k': 'text', 'text': text}, kind: 'text', text: text);
+  Future<void> sendText(int chatId, String text, {SecretMessage? replyTo}) {
+    final quote = replyTo == null ? null : _quoteOf(replyTo);
+    return _send(chatId, {'k': 'text', 'text': text, if (quote != null) 'r': quote}, kind: 'text', text: text, replyText: quote);
+  }
+
+  /// The words a reply shows of the message it answers (short; part of the encrypted message).
+  static String _quoteOf(SecretMessage m) {
+    final t = (m.text.isNotEmpty ? m.text : m.preview).replaceAll('\n', ' ').trim();
+    return t.length > 120 ? '${t.substring(0, 120)}…' : t;
+  }
+
+  /// Big files are read into memory to be encrypted: above this the phone could run out of it.
+  static const maxFileBytes = 50 * 1024 * 1024;
 
   /// Encrypts the file on the phone, uploads the encrypted blob, then sends its key inside the message.
   Future<void> sendFile(int chatId, String path, {required bool image}) async {
     final f = File(path);
+    if (await f.length() > maxFileBytes) throw ApiException(413, 'file_too_large', 'Files in a vault chat can be up to 50 MB');
     final bytes = await f.readAsBytes();
     final (enc, key, nonce) = await E2E.encryptFile(bytes);
     final dir = await getTemporaryDirectory();
@@ -542,7 +569,7 @@ class SecretStore extends ChangeNotifier {
     await _send(chatId, {'k': 'ttl', 'ttl': ttl}, kind: 'service', silentLocal: true);
   }
 
-  Future<void> _send(int chatId, Map<String, dynamic> plain, {required String kind, String text = '', SecretMedia? media, bool silentLocal = false}) async {
+  Future<void> _send(int chatId, Map<String, dynamic> plain, {required String kind, String text = '', SecretMedia? media, bool silentLocal = false, String? replyText}) async {
     final c = chats[chatId];
     final state = _keys[chatId];
     if (c == null || state == null || !state.ready || !c.isActive) throw ApiException(400, 'secret_not_ready', 'This vault chat is not ready yet');
@@ -570,6 +597,7 @@ class SecretStore extends ChangeNotifier {
       sentAt: DateTime.now(),
       state: SecretSendState.sending,
       ciphertext: ct,
+      replyText: replyText,
     );
     if (!silentLocal) {
       messages.putIfAbsent(chatId, () => []).insert(0, msg);
@@ -737,8 +765,9 @@ class SecretStore extends ChangeNotifier {
     }
     if (changed) {
       _changed();
-    } else if (messages.values.any((l) => l.any((m) => m.expiresAt != null))) {
-      notifyListeners(); // countdown labels
+    } else if (openChatId != null && (messages[openChatId]?.any((m) => m.expiresAt != null) ?? false)) {
+      // countdown labels: only while that chat is on screen (not a rebuild of everything every second)
+      notifyListeners();
     }
   }
 
