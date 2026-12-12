@@ -1638,3 +1638,10 @@ END $$;
 -- story replies / reactions / mentions keep their story's picture after it expires (media.getAccessible)
 CREATE INDEX IF NOT EXISTS stories_media_idx ON stories (media_id);
 CREATE INDEX IF NOT EXISTS messages_story_ref_idx ON messages ((meta->'story'->>'id')) WHERE meta->'story' IS NOT NULL;
+
+-- verification: the team can ask the applicant for more (the request stays open), and the applicant can withdraw it
+ALTER TABLE verify_requests ADD COLUMN IF NOT EXISTS info_request VARCHAR(500);
+ALTER TABLE verify_requests ADD COLUMN IF NOT EXISTS info_asked_at TIMESTAMPTZ;
+ALTER TABLE verify_requests ADD COLUMN IF NOT EXISTS extra JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE verify_requests DROP CONSTRAINT IF EXISTS verify_requests_status_check;
+ALTER TABLE verify_requests ADD CONSTRAINT verify_requests_status_check CHECK (status IN ('open', 'approved', 'declined', 'withdrawn'));

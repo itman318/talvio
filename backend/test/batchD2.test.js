@@ -1136,6 +1136,64 @@ test('@HushaviaVerifyBot: step-by-step form with review → admin approves → b
   assert.match(said.text, new RegExp(req.ref));
 });
 
+test('@HushaviaVerifyBot: already verified, ask for more info, the answer is added, withdraw', async () => {
+  const vb = require('../src/services/verifybot.service');
+  const sysbots = require('../src/services/sysbots.service');
+  const botId = await sysbots.ensureOne('verify');
+  const last = async (chatId) => (await db.one('SELECT text FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1', [chatId, botId])).text;
+  const fan = await signup('+923260000093', 'Fan');
+  await db.query(`UPDATE users SET created_at = now() - interval '60 days', last_name = 'Ali', username = 'fan_ali_pk', avatar_media_id = $2, password_hash = 'x', premium_until = now() + interval '12 months' WHERE id = $1`, [fan.id, (await fakeUpload(fan.id)).id]);
+  await db.query(`INSERT INTO payment_orders (user_id, months, amount_pkr, provider, status, txn_ref, paid_at) VALUES ($1, 12, 0, 'admin', 'paid', 'VT12F', now())`, [fan.id]);
+  const chat = await chats.getOrCreatePrivate(fan.id, botId);
+  const say = (text) => vb.onMessage(fan.id, chat.id, { text });
+  // a person who already has the badge isn't sent through the form again
+  await db.query('UPDATE users SET is_verified = TRUE WHERE id = $1', [fan.id]);
+  await vb.onCallback(fan.id, chat.id, 'k:person');
+  assert.match(await last(chat.id), /already have the \*\*Verified profile\*\* badge/);
+  await vb.onCallback(fan.id, chat.id, 'home');
+  assert.match(await last(chat.id), /Your badges[\s\S]*Verified profile/);
+  // business request
+  await vb.onCallback(fan.id, chat.id, 'k:business');
+  await vb.onCallback(fan.id, chat.id, 'go');
+  await say('Ali Mobiles');
+  await say('Mobile phones');
+  await say('Hall Road, Lahore');
+  await vb.onCallback(fan.id, chat.id, 'skip');
+  await say('https://alimobiles.example.com');
+  await say('+923001112223');
+  await vb.onMessage(fan.id, chat.id, { type: 'image', media_id: (await fakeUpload(fan.id)).id, text: '' });
+  await vb.onCallback(fan.id, chat.id, 'skip');
+  await vb.onCallback(fan.id, chat.id, 'send');
+  const req = (await vb.adminList({})).items.find((r) => r.user.id === fan.id);
+  assert.ok(req);
+  // the reviewer asks for more; the request stays open and the person is told
+  await rejects(vb.adminAsk(boss, req.id, { question: 'no' }), 'invalid_input');
+  await vb.adminAsk(boss, req.id, { question: 'Please send a photo of your shop board.' });
+  assert.match(await last(chat.id), /A bit more is needed[\s\S]*shop board/);
+  await vb.onCallback(fan.id, chat.id, 'home');
+  assert.match(await last(chat.id), /The team asked for more/);
+  // the reply (a new photo) is added to the request and the reviewer can open it
+  const board = await fakeUpload(fan.id);
+  await vb.onMessage(fan.id, chat.id, { type: 'image', media_id: board.id, text: 'Our board' });
+  assert.match(await last(chat.id), /Added to request/);
+  const again = (await vb.adminList({})).items.find((r) => r.id === req.id);
+  assert.equal(again.info_request, null);
+  assert.equal(again.extra.length, 1);
+  assert.equal(again.extra[0].media_id, board.id);
+  assert.equal(again.extra[0].question, 'Please send a photo of your shop board.');
+  assert.equal((await vb.reviewerProof(boss, req.id, board.id)).id, board.id);
+  // with nothing asked, text goes to the normal flow, not into the request
+  await say('hello');
+  assert.equal((await vb.adminList({})).items.find((r) => r.id === req.id).extra.length, 1);
+  // withdraw
+  await vb.onCallback(fan.id, chat.id, 'wd');
+  await vb.onCallback(fan.id, chat.id, 'wd!');
+  assert.match(await last(chat.id), /withdrawn/);
+  assert.equal((await db.one('SELECT status FROM verify_requests WHERE id = $1', [req.id])).status, 'withdrawn');
+  await rejects(vb.adminAsk(boss, req.id, { question: 'Anything else?' }), 'already_decided');
+  assert.ok((await vb.adminList({ status: 'withdrawn' })).items.some((r) => r.id === req.id));
+});
+
 test('@HushaviaPlusBot: status, perks, buying Plus with coins in two taps', async () => {
   const pb = require('../src/services/plusbot.service');
   const sysbots = require('../src/services/sysbots.service');

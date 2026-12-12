@@ -81,6 +81,8 @@ const BOTS = {
     about: 'Tell us who you are, add proof, and the Hushavia team checks it. Approved accounts get a verified badge.',
     commands: [
       { command: 'start', description: 'Ask for verification' },
+      { command: 'status', description: 'My requests' },
+      { command: 'help', description: 'How it works' },
       { command: 'cancel', description: 'Stop' },
     ],
   },

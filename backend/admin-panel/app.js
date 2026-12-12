@@ -2194,7 +2194,7 @@
   // ------------------------------------------------------------------ verification requests (@HushaviaVerifyBot)
   const verState = { status: 'open' };
   async function pageVerification() {
-    const tabs = el('div', { class: 'tabs' }, [['open', 'Waiting'], ['approved', 'Approved'], ['declined', 'Declined']].map(([v, l]) => el('button', {
+    const tabs = el('div', { class: 'tabs' }, [['open', 'Waiting'], ['approved', 'Approved'], ['declined', 'Declined'], ['withdrawn', 'Withdrawn']].map(([v, l]) => el('button', {
       class: verState.status === v ? 'active' : '',
       onclick: () => { verState.status = v; pageVerification(); },
     }, l)));
@@ -2211,7 +2211,26 @@
       const info = r.fields
         ? el('div', { class: 'kv', style: 'margin-top:10px' }, r.fields.map((f) => [el('div', {}, f.label), el('div', { style: 'white-space:pre-wrap' }, f.value)]))
         : el('div', { style: 'white-space:pre-wrap;margin-top:8px' }, r.details);
-      const note = el('input', { placeholder: 'Note to the person (required when declining)' });
+      const note = el('input', { placeholder: 'Note to the person (required when declining) — or what you need when asking for more' });
+      const ask = async () => {
+        const q = note.value.trim();
+        if (q.length < 5) { toast('Write what you need from the person (at least 5 characters)', true); return; }
+        const ok = await action(() => api('POST', `/verify-requests/${r.id}/ask`, { question: q }), 'Asked — the person was messaged');
+        if (ok) pageVerification();
+      };
+      // what the applicant sent after being asked for more
+      const extra = (r.extra || []).length
+        ? el('div', { class: 'card', style: 'margin:10px 0;background:var(--hover)' },
+          el('strong', {}, 'Added after a question'),
+          ...r.extra.map((x) => {
+            const box = el('div', { style: 'margin-top:8px' },
+              el('div', { class: 'muted', style: 'font-size:12px' }, `Asked: ${x.question || '—'} · ${fmtDate(x.at)}`),
+              x.text ? el('div', { style: 'white-space:pre-wrap' }, x.text) : null);
+            if (x.media_id) mediaPreview({ admin_url: `/api/admin/verify-requests/${r.id}/media/${x.media_id}`, mime: 'image/jpeg', name: 'Added photo' }).then((n) => box.append(n));
+            return box;
+          }))
+        : null;
+      const waiting = r.info_request ? el('div', { class: 'muted', style: 'margin:8px 0' }, `⏳ Waiting for the person to answer: “${r.info_request}” (asked ${fmtDate(r.info_asked_at)})`) : null;
       const decide = async (approve) => {
         const ok = await action(() => api('POST', `/verify-requests/${r.id}`, { approve, note: note.value.trim() }), approve ? 'Approved — badge given' : 'Declined');
         if (ok) pageVerification();
@@ -2226,10 +2245,13 @@
           el('span', { class: 'muted' }, fmtDate(r.created_at))),
         info,
         pics,
+        extra,
+        waiting,
         r.status === 'open'
           ? el('div', {}, el('div', { class: 'field' }, note),
             el('div', { class: 'btn-row' },
               el('button', { class: 'btn primary', onclick: () => decide(true) }, 'Approve & give badge'),
+              el('button', { class: 'btn', onclick: ask }, 'Ask for more info'),
               el('button', { class: 'btn danger', onclick: () => decide(false) }, 'Decline')))
           : el('div', { class: 'muted' }, `${r.status} by ${r.by || 'admin'}${r.note ? ` — ${r.note}` : ''}`));
     });

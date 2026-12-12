@@ -191,6 +191,7 @@ router.get('/verify-requests/:id/media/:mid', requireAdmin('users.verify'), h(as
   const proof = await require('../services/verifybot.service').reviewerProof(req.admin, req.params.id, req.params.mid);
   require('./routes.user').sendMedia(res, proof, false, null, true);
 }));
+router.post('/verify-requests/:id/ask', requireAdmin('users.verify'), h(async (req, res) => res.json(await require('../services/verifybot.service').adminAsk(req.admin, req.params.id, req.body))));
 router.post('/verify-requests/:id', requireAdmin('users.verify'), h(async (req, res) => res.json(await require('../services/verifybot.service').adminDecide(req.admin, req.params.id, req.body, req.ip))));
 
 // the official @HushaviaNews channel

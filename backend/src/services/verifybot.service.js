@@ -104,17 +104,37 @@ const bar = (i, n) => `${'▰'.repeat(i)}${'▱'.repeat(Math.max(0, n - i))}`;
 const DIV = '━━━━━━━━━━━━━━━━';
 
 // ------------------------------------------------------------------ screens
+/** Badges this account already has (shown on the home screen; the same kind can't be asked for twice). */
+async function badges(userId) {
+  const u = await db.one(`SELECT is_verified, ('verified_business' = ANY(COALESCE(tags, '{}'))) AS biz FROM users WHERE id = $1`, [userId]);
+  const chats = await db.many(
+    `SELECT c.title FROM chats c JOIN chat_members m ON m.chat_id = c.id AND m.user_id = $1 AND m.role = 'owner' WHERE c.is_verified ORDER BY c.id LIMIT 5`,
+    [userId],
+  );
+  return { person: !!(u && u.is_verified), business: !!(u && u.biz), chats: chats.map((c) => c.title) };
+}
+
 async function home(userId, chatId, messageId = null) {
-  const open = await db.one(`SELECT id, code, kind, created_at FROM verify_requests WHERE user_id = $1 AND status = 'open' ORDER BY id DESC LIMIT 1`, [userId]);
+  const open = await db.one(
+    `SELECT r.id, r.code, r.kind, r.created_at, r.info_request,
+            (SELECT count(*)::int FROM verify_requests q WHERE q.status = 'open' AND q.id <= r.id) AS place
+       FROM verify_requests r WHERE r.user_id = $1 AND r.status = 'open' ORDER BY r.id DESC LIMIT 1`,
+    [userId],
+  );
   const lines = [
     '🛡️ **Hushavia Verification**',
     DIV,
     'A verified badge tells people an account is really who it says it is. Every request is checked by a person on the Hushavia team.',
     '',
   ];
+  const have = await badges(userId);
+  const got = [have.person && '✅ Verified profile', have.business && '🏪 Verified business', ...have.chats.map((t) => `📣 ${t}`)].filter(Boolean);
+  if (got.length) lines.push('**Your badges**', ...got.map((g) => `     ${g}`), '');
   if (open) {
-    lines.push('⏳ **Request in review**', `Reference: ${ref(open)}`, `Type: ${KINDS[open.kind].label}`, `Sent: ${when(open.created_at)}`, '', 'We’ll message you here with the answer.');
-    return show(chatId, messageId, lines.join('\n'), [[btn('📄 My requests', 'status')]]);
+    lines.push('⏳ **Request in review**', `Reference: ${ref(open)}`, `Type: ${KINDS[open.kind].label}`, `Sent: ${when(open.created_at)}`);
+    if (open.info_request) lines.push('', '📝 **The team asked for more:**', open.info_request, '', '↳ Reply in this chat with text or a photo.');
+    else lines.push(`Place in the queue: ${open.place}`, '', 'We’ll message you here with the answer.');
+    return show(chatId, messageId, lines.join('\n'), [[btn('📄 My requests', 'status')], [btn('↩️ Withdraw request', 'wd')]]);
   }
   lines.push('**What would you like to verify?**', '');
   for (const k of Object.values(KINDS)) lines.push(`${k.icon} **${k.label}**`, `     ${k.intro}`);
@@ -144,7 +164,7 @@ async function help(chatId, messageId) {
 async function myRequests(userId, chatId, messageId) {
   const rows = await db.many('SELECT id, code, kind, status, admin_note, created_at FROM verify_requests WHERE user_id = $1 ORDER BY id DESC LIMIT 5', [userId]);
   if (!rows.length) return show(chatId, messageId, '📄 **My requests**\n' + DIV + '\nYou haven’t sent a request yet.', [[btn('⬅️ Back', 'home')]]);
-  const icon = { open: '⏳ In review', approved: '✅ Approved', declined: '❌ Not approved' };
+  const icon = { open: '⏳ In review', approved: '✅ Approved', declined: '❌ Not approved', withdrawn: '↩️ Withdrawn' };
   const parts = rows.map((r) => [`**${ref(r)}** · ${KINDS[r.kind].label}`, `${icon[r.status]} · ${when(r.created_at)}`, r.admin_note ? `💬 ${r.admin_note}` : null].filter(Boolean).join('\n'));
   return show(chatId, messageId, ['📄 **My requests**', DIV, parts.join('\n\n')].join('\n'), [[btn('⬅️ Back', 'home')]]);
 }
@@ -207,6 +227,10 @@ async function requirements(userId, chatId, kind, messageId) {
 async function start(userId, chatId, kind, messageId) {
   const open = await db.one(`SELECT id, code FROM verify_requests WHERE user_id = $1 AND status = 'open' LIMIT 1`, [userId]);
   if (open) return show(chatId, messageId, `⏳ Request **${ref(open)}** is still in review. Please wait for the answer before sending a new one.`, [[btn('📄 My requests', 'status')]]);
+  const have = await badges(userId);
+  if ((kind === 'person' && have.person) || (kind === 'business' && have.business)) {
+    return show(chatId, messageId, `${KINDS[kind].icon} You already have the **${KINDS[kind].label}** badge.`, [[btn('⬅️ Back', 'home')]]);
+  }
   if (!(await eligibility(userId)).ok) return requirements(userId, chatId, kind, messageId);
   const steps = STEPS[kind];
   const need = steps.filter((st) => !st.optional).map((st) => `•  ${st.label}`);
@@ -269,19 +293,45 @@ async function review(userId, chatId, d, messageId = null) {
   return m;
 }
 
-async function answer(userId, chatId, row, d) {
-  const st = STEPS[d.kind][d.i];
-  if (!st) return review(userId, chatId, d);
-  const nope = (t) => sys().say('verify', chatId, `⚠️ ${t}`);
-  if (st.type === 'photo') {
-    const own = row && row.media_id && row.type === 'image'
-      && await db.one(`UPDATE media m SET verification_proof = TRUE
+/** A photo sent in this chat as proof: new, the sender's own, not shared anywhere else. It is then marked so only reviewers can open it. */
+async function proofPhoto(userId, row) {
+  if (!(row && row.media_id && row.type === 'image')) return null;
+  return db.one(`UPDATE media m SET verification_proof = TRUE
         WHERE m.id = $1 AND m.uploader_id = $2 AND m.kind = 'image' AND NOT m.is_public
           AND NOT EXISTS (SELECT 1 FROM messages msg WHERE msg.media_id = m.id AND msg.id IS DISTINCT FROM $3::bigint)
           AND NOT EXISTS (SELECT 1 FROM users u WHERE u.avatar_media_id = m.id)
           AND NOT EXISTS (SELECT 1 FROM stories s WHERE s.media_id = m.id OR s.music_media_id = m.id)
           AND NOT EXISTS (SELECT 1 FROM support_messages sm WHERE sm.media_id = m.id)
         RETURNING m.id`, [row.media_id, userId, row.id || null]);
+}
+
+/** The team asked for more on an open request: the next text or photo is added to it. */
+async function infoReply(userId, chatId, row, open) {
+  const t = String((row && row.text) || '').trim();
+  let item;
+  if (row && row.media_id) {
+    const own = await proofPhoto(userId, row);
+    if (!own) return sys().say('verify', chatId, '⚠️ Send a new photo taken for this request (previously shared photos and other files aren’t accepted), or type your answer.');
+    item = { at: new Date().toISOString(), media_id: Number(own.id), text: t.slice(0, 500) || null };
+  } else {
+    if (t.length < 2) return sys().say('verify', chatId, '⚠️ Please type your answer or send a photo.');
+    item = { at: new Date().toISOString(), text: t.slice(0, 1000) };
+  }
+  await db.query(
+    `UPDATE verify_requests SET extra = extra || $2::jsonb, info_request = NULL,
+            media_ids = CASE WHEN $3::bigint IS NULL THEN media_ids ELSE media_ids || to_jsonb($3::bigint) END
+      WHERE id = $1 AND status = 'open'`,
+    [open.id, JSON.stringify([{ ...item, question: open.info_request }]), item.media_id || null],
+  );
+  return sys().say('verify', chatId, `✅ Added to request **${ref(open)}**. The team will continue the review — we’ll message you here.`, [[btn('📄 My requests', 'status')]]);
+}
+
+async function answer(userId, chatId, row, d) {
+  const st = STEPS[d.kind][d.i];
+  if (!st) return review(userId, chatId, d);
+  const nope = (t) => sys().say('verify', chatId, `⚠️ ${t}`);
+  if (st.type === 'photo') {
+    const own = await proofPhoto(userId, row);
     if (!own) return nope('Upload a new photo for this step. Previously shared photos and other file types aren’t accepted.');
     d.answers[st.key] = Number(own.id);
   } else {
@@ -294,7 +344,7 @@ async function answer(userId, chatId, row, d) {
       const m = /@?([A-Za-z0-9_]{4,32})/.exec(t);
       const c = m && await db.one(
         `SELECT c.id, c.title FROM chats c JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = $2 AND cm.role = 'owner'
-         WHERE lower(c.username) = lower($1) AND c.type <> 'private'`,
+         WHERE lower(c.username) = lower($1) AND c.type IN ('group', 'channel') AND c.is_public`,
         [m[1], userId],
       );
       if (!c) return nope('I couldn’t find a public channel or group with that @username that you own. Check it and try again.');
@@ -370,6 +420,11 @@ async function onMessage(userId, chatId, row) {
     return sys().say('verify', chatId, 'Cancelled — nothing was sent.', [[btn('🛡️ Start again', 'home')]]);
   }
   if (t === '/status') return myRequests(userId, chatId);
+  if (t === '/help') return help(chatId);
+  if (!t.startsWith('/')) {
+    const asked = await db.one(`SELECT id, code, info_request FROM verify_requests WHERE user_id = $1 AND status = 'open' AND info_request IS NOT NULL ORDER BY id DESC LIMIT 1`, [userId]);
+    if (asked) return infoReply(userId, chatId, row, asked);
+  }
   const d = await getDraft(userId);
   if (!d || t === '/start' || d.i < 0) return home(userId, chatId);
   if (d.i >= STEPS[d.kind].length) return sys().say('verify', chatId, '⚠️ Your answers are ready — press **✅ Submit request** above, or ✏️ to change one.');
@@ -388,6 +443,16 @@ async function onCallback(userId, chatId, data, messageId = null) {
   if (s === 'cancel') {
     await dropDraft(userId);
     return show(chatId, messageId, 'Cancelled — nothing was sent.', [[btn('🛡️ Start again', 'home')]]);
+  }
+  if (s === 'wd') {
+    return show(chatId, messageId, '↩️ **Withdraw your request?**\n' + DIV + '\nThe team stops reviewing it. You can send a new one later.', [[btn('Yes, withdraw', 'wd!')], [btn('⬅️ Keep it', 'home')]]);
+  }
+  if (s === 'wd!') {
+    const r = await db.one(
+      `UPDATE verify_requests SET status = 'withdrawn', decided_at = now(), info_request = NULL WHERE user_id = $1 AND status = 'open' RETURNING id, code`,
+      [userId],
+    );
+    return show(chatId, messageId, r ? `↩️ Request **${ref(r)}** withdrawn.` : 'There is no request in review.', [[btn('🛡️ Verification', 'home')]]);
   }
   const d = await getDraft(userId);
   if (!d) return home(userId, chatId, messageId);
@@ -422,7 +487,7 @@ async function onCallback(userId, chatId, data, messageId = null) {
 
 // ------------------------------------------------------------------ admin panel
 async function adminList(query = {}, admin = null) {
-  const status = ['open', 'approved', 'declined'].includes(query.status) ? query.status : 'open';
+  const status = ['open', 'approved', 'declined', 'withdrawn'].includes(query.status) ? query.status : 'open';
   const rows = await db.many(
     `SELECT r.*, u.first_name, u.last_name, u.username, u.phone, u.created_at AS user_created, u.is_verified, u.tags,
             c.title AS chat_title, c.username AS chat_username, c.member_count, a.name AS admin_name
@@ -443,6 +508,10 @@ async function adminList(query = {}, admin = null) {
       user: { id: Number(r.user_id), name: `${r.first_name || ''} ${r.last_name || ''}`.trim(), username: r.username, phone: r.phone, since: r.user_created, verified: r.is_verified, tags: r.tags || [] },
       chat: r.chat_id ? { id: Number(r.chat_id), title: r.chat_title, username: r.chat_username, members: Number(r.member_count || 0) } : null,
       status: r.status,
+      // asked for more and still waiting, and what the applicant has added since
+      info_request: r.info_request || null,
+      info_asked_at: r.info_asked_at ? new Date(r.info_asked_at).toISOString() : null,
+      extra: proofExpired(r) ? (r.extra || []).map((x) => ({ ...x, media_id: null })) : r.extra || [],
       note: r.admin_note,
       by: r.admin_name,
       created_at: new Date(r.created_at).toISOString(),
@@ -482,7 +551,7 @@ async function adminDecide(admin, idRaw, body = {}, ip) {
         await require('./tags.service').add(admin.id, req.user_id, { tag: 'verified_business', reason: note || 'Business documents checked' }, c);
       }
     }
-    await c.query('UPDATE verify_requests SET status = $2, admin_note = $3, decided_by = $4, decided_at = now() WHERE id = $1',
+    await c.query('UPDATE verify_requests SET status = $2, admin_note = $3, decided_by = $4, decided_at = now(), info_request = NULL WHERE id = $1',
       [id, approve ? 'approved' : 'declined', note, admin.id]);
     await c.query(`INSERT INTO admin_logs (admin_id, action, target_type, target_id, ip)
       VALUES ($1, $2, 'verification', $3, $4)`, [admin.id, approve ? 'verification.approve' : 'verification.decline', id, ip || null]);
@@ -494,6 +563,26 @@ async function adminDecide(admin, idRaw, body = {}, ip) {
     approve
       ? ['🎉 **Verification approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${KINDS[r.kind].label}`, '', 'Your badge is on now — people will see it on your profile.', ...(note ? ['', `💬 ${note}`] : [])].join('\n')
       : ['**Verification not approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${KINDS[r.kind].label}`, '', `💬 **Reason:** ${note}`, '', 'Check the current eligibility requirements before applying again.'].join('\n'))).catch(() => null);
+  return { ok: true };
+}
+
+/** The reviewer needs more (another document, a clearer photo, a link): the request stays open and the applicant is asked in the bot chat. */
+async function adminAsk(admin, idRaw, body = {}) {
+  const id = v.id(idRaw, 'request_id');
+  const question = v.str(body.question, { field: 'question', min: 5, max: 500, required: true });
+  const adminService = require('./admin.service'); // eslint-disable-line global-require
+  adminService.requirePerm(admin, 'users.verify');
+  const req = await db.one('SELECT * FROM verify_requests WHERE id = $1', [id]);
+  if (!req) throw notFound('request_not_found', 'Request not found');
+  if (req.kind === 'chat') adminService.requirePerm(admin, 'groups.verify');
+  const r = await db.one(
+    `UPDATE verify_requests SET info_request = $2, info_asked_at = now() WHERE id = $1 AND status = 'open' RETURNING *`,
+    [id, question],
+  );
+  if (!r) throw conflict('already_decided', 'Already decided');
+  await db.query(`INSERT INTO admin_logs (admin_id, action, target_type, target_id) VALUES ($1, 'verification.ask', 'verification', $2)`, [admin.id, id]);
+  await sysChat(r.user_id).then(({ chat }) => sys().say('verify', chat,
+    ['📝 **A bit more is needed**', DIV, `**Reference:** ${ref(r)}`, '', question, '', '↳ Reply here with text or a new photo. Your request stays in review.'].join('\n'))).catch(() => null);
   return { ok: true };
 }
 
@@ -519,4 +608,4 @@ async function reviewerProof(admin, requestId, mediaId) {
   return proof;
 }
 
-module.exports = { reviewerProof, eligibility, onMessage, onCallback, adminList, adminDecide, KINDS };
+module.exports = { reviewerProof, eligibility, onMessage, onCallback, adminList, adminDecide, adminAsk, KINDS };
