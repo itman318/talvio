@@ -1005,7 +1005,7 @@ test('business catalog: Plus only, order with coins moves coins once, price chan
   assert.equal((await db.one('SELECT coins FROM users WHERE id = $1', [buyer.id])).coins, 60);
   assert.equal((await db.one('SELECT coins FROM users WHERE id = $1', [seller.id])).coins, 0);
   const msg = await db.one(`SELECT text FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1`, [r.chat_id, buyer.id]);
-  assert.match(msg.text, /Order #\d+/);
+  assert.match(msg.text, /Order SO-[0-9A-F]{8}/);
   await catalog.update(seller.id, item.id, { sold_out: true });
   await rejects(catalog.buy(buyer.id, item.id, { expected_coins: 60 }), 'sold_out');
   await catalog.remove(seller.id, item.id);
@@ -1240,7 +1240,7 @@ test('order tracker: order in chat, seller moves it forward, buyer can cancel ea
 
   const o = await catalog.order(buyer.id, item.id, { qty: 2, note: 'Size 42' });
   const msg = await db.one(`SELECT text FROM messages WHERE chat_id = $1 ORDER BY id DESC LIMIT 1`, [o.chat_id]);
-  assert.match(msg.text, /Order #\d+/);
+  assert.match(msg.text, /Order SO-[0-9A-F]{8}/);
   assert.match(msg.text, /× 2/);
   const mine = await catalog.orders(seller.id, { role: 'seller' });
   assert.equal(mine.orders[0].status, 'received');
