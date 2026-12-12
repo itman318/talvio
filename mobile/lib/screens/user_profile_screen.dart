@@ -22,6 +22,7 @@ import 'shared_media_screen.dart';
 import 'story_screens.dart' show HighlightsRow;
 import '../widgets/emoji_status.dart';
 import '../widgets/profile_tags.dart';
+import '../widgets/skeleton.dart';
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({super.key, required this.userId});
@@ -130,7 +131,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: u == null
-          ? Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator())
+          ? (_error != null ? Center(child: Text(_error!)) : const ProfileSkeleton())
           : Stack(children: [
               ListView(
               padding: EdgeInsets.zero,
@@ -178,7 +179,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(colors: [Color(0xFFFF8A65), Color(0xFF8F72FF), Color(0xFF8E54E9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [BoxShadow(color: const Color(0xFF8F72FF).withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 6))],
                     ),
                     child: Row(children: [
@@ -190,7 +191,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
                           const SizedBox(height: 2),
                           Text(u.id == myId ? 'Everyone who opens your profile today sees the party 🎉' : 'Send a wish and make their day 🎉',
-                              style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+                              style: const TextStyle(color: Colors.white, fontSize: 12)),
                         ]),
                       ),
                       if (other)

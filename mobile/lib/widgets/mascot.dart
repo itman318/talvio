@@ -218,7 +218,7 @@ class TaviEmptyState extends StatelessWidget {
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
           if (text != null) ...[
             const SizedBox(height: 6),
-            Text(text!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.4, color: muted)),
+            Text(text!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.4, color: muted)),
           ],
           if (action != null) ...[const SizedBox(height: 18), action!],
         ]),

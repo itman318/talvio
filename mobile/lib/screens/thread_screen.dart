@@ -170,7 +170,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
       backgroundColor: colors.background,
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_isComments ? 'Comments' : widget.topic!.title, style: const TextStyle(fontSize: 17)),
+          Text(_isComments ? 'Comments' : widget.topic!.title, style: const TextStyle(fontSize: 18)),
           Text(chat.title, style: TextStyle(fontSize: 13, color: colors.meta)),
         ]),
       ),

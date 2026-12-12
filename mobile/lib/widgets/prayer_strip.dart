@@ -121,7 +121,7 @@ class _PrayerStripState extends State<PrayerStrip> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
             child: Row(children: [
-              Text(icon, style: const TextStyle(fontSize: 17)),
+              Text(icon, style: const TextStyle(fontSize: 18)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text.rich(

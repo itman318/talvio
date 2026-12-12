@@ -255,7 +255,7 @@ class _CallScreenState extends State<CallScreen> with SingleTickerProviderStateM
             boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 16, offset: Offset(0, 6))],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(16),
             child: RTCVideoView(c.localRenderer, mirror: c.frontCamera && !c.sharingScreen, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
           ),
         ),
@@ -470,7 +470,7 @@ class _NameAndStatus extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(c.video ? 'HUSHAVIA VIDEO CALL' : 'HUSHAVIA VOICE CALL',
-              style: const TextStyle(color: Colors.white54, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.6)),
+              style: const TextStyle(color: Colors.white54, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.6)),
         ),
       Text(
         peer?.name ?? '',
@@ -501,7 +501,7 @@ class _NameAndStatus extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.mic_off_rounded, color: Colors.white70, size: 15),
               const SizedBox(width: 5),
-              Text('${peer?.firstName ?? 'They'} is muted', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+              Text('${peer?.firstName ?? 'They'} is muted', style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ]),
           ),
         ),
@@ -660,7 +660,7 @@ class _WaitingBanner extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(who?.name ?? 'Someone', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              Text(w.video ? 'Waiting · video call' : 'Waiting · voice call', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+              Text(w.video ? 'Waiting · video call' : 'Waiting · voice call', style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ]),
           ),
           IconButton(

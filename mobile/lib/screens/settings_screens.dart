@@ -382,7 +382,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Container(
                         width: 36,
                         height: 36,
-                        decoration: BoxDecoration(gradient: Brand.plusGradient, borderRadius: BorderRadius.circular(11)),
+                        decoration: BoxDecoration(gradient: Brand.plusGradient, borderRadius: BorderRadius.circular(12)),
                         child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 20),
                       ),
                       const SizedBox(width: 13),
@@ -676,7 +676,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(color: color.withValues(alpha: dark ? 0.2 : 0.12), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: color.withValues(alpha: dark ? 0.2 : 0.12), borderRadius: BorderRadius.circular(12)),
             child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 12),
@@ -684,7 +684,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: Padding(
               padding: const EdgeInsets.only(top: 9),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: 0.3)),
+                Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: 0.3)),
                 field,
               ]),
             ),
@@ -705,7 +705,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           padding: const EdgeInsets.fromLTRB(16, 7, 16, 18),
           child: Text(t, style: TextStyle(fontSize: 13, height: 1.35, color: color ?? Brand.muted)),
         );
-    const field = TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500);
+    const field = TextStyle(fontSize: 16, fontWeight: FontWeight.w500);
 
     final userNote = _usernameStatus == null
         ? 'People can find you by this name. 5–32 letters, digits or _.'
@@ -820,13 +820,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   Container(
                     width: 34,
                     height: 34,
-                    decoration: BoxDecoration(color: Brand.rose.withValues(alpha: dark ? 0.2 : 0.12), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: Brand.rose.withValues(alpha: dark ? 0.2 : 0.12), borderRadius: BorderRadius.circular(12)),
                     child: const Icon(Icons.cake_rounded, size: 18, color: Brand.rose),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('BIRTHDAY', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: 0.3)),
+                      Text('BIRTHDAY', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: 0.3)),
                       const SizedBox(height: 3),
                       Text(_birthday?.label ?? 'Add your birthday',
                           style: field.copyWith(color: _birthday == null ? Brand.primary : null, fontWeight: _birthday == null ? FontWeight.w600 : FontWeight.w500)),
@@ -1278,7 +1278,7 @@ class _PrivacySettingScreenState extends State<PrivacySettingScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text('${PrivacyScreen.help[key] ?? ''} ${PrivacyScreen.noExceptions.contains(key) ? '' : 'Exceptions win over the choice above.'} People you block never see anything.',
-                  style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+                  style: TextStyle(color: Brand.muted, fontSize: 12)),
             ),
           ]),
         ),
@@ -1716,7 +1716,7 @@ class _PasskeysScreenState extends State<PasskeysScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Container(
                   padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: Brand.auroraSoft(Theme.of(context).brightness == Brightness.dark)),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), gradient: Brand.auroraSoft(Theme.of(context).brightness == Brightness.dark)),
                   child: const Row(children: [
                     Icon(Icons.fingerprint_rounded, size: 44, color: Brand.rose),
                     SizedBox(width: 14),
@@ -1833,9 +1833,9 @@ class _SecurityCheckupScreenState extends State<SecurityCheckupScreen> {
             const SizedBox(width: 18),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                Text(label, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
-                Text('$done of ${items.length} protections are on', style: const TextStyle(color: Colors.white, fontSize: 13.5)),
+                Text('$done of ${items.length} protections are on', style: const TextStyle(color: Colors.white, fontSize: 14)),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1853,7 +1853,15 @@ class _SecurityCheckupScreenState extends State<SecurityCheckupScreen> {
               color: i.$1 ? Brand.green : Brand.amber,
               title: i.$3,
               subtitle: i.$4,
-              trailing: i.$1 ? 'On' : 'Fix',
+              trailing: i.$1 ? 'On' : null,
+              // what still needs doing looks like a button, not a grey value
+              trailingWidget: i.$1
+                  ? null
+                  : Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(color: Brand.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                      child: const Text('Fix', style: TextStyle(color: Brand.primary, fontWeight: FontWeight.w700, fontSize: 13)),
+                    ),
               onTap: () => _go(i.$5),
             ),
         ]),

@@ -175,7 +175,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           ),
           const SizedBox(height: 10),
           Text('New members pay this to join, and again every 30 days from their balance. People already in the channel, and people you add yourself, stay for free. You receive the coins.',
-              style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
+              style: TextStyle(color: Brand.muted, fontSize: 12, height: 1.35)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -276,7 +276,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             title: Text('Tag for ${m.user.name}'),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(controller: c, autofocus: true, maxLength: 16, decoration: const InputDecoration(hintText: 'Mentor, VIP, Trader…')),
-              Text('Shown next to their name in the group.', style: TextStyle(fontSize: 12.5, color: Brand.muted)),
+              Text('Shown next to their name in the group.', style: TextStyle(fontSize: 12, color: Brand.muted)),
             ]),
             actions: [
               if (m.tag != null) TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Remove')),
@@ -338,7 +338,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF181C30) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Brand.primary.withValues(alpha: 0.18)),
       ),
       child: Column(children: [
@@ -514,7 +514,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
             decoration: BoxDecoration(color: (m.role == 'owner' ? Brand.premium : Brand.primary).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
             child: Text(m.title?.isNotEmpty == true ? m.title! : (m.role == 'owner' ? 'Owner' : 'Admin'),
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: m.role == 'owner' ? Brand.premium : Brand.primary)),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: m.role == 'owner' ? Brand.premium : Brand.primary)),
           ),
           onTap: () => _memberActions(chat, m),
         ),
@@ -555,7 +555,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
           child: Material(
             color: surface,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             clipBehavior: Clip.antiAlias,
             child: Padding(padding: pad, child: child),
           ),
@@ -592,7 +592,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               ]),
             ),
             const SizedBox(height: 3),
-            Text('${compactNumber(chat.memberCount)} subscriber${chat.memberCount == 1 ? '' : 's'}', style: TextStyle(color: Brand.muted, fontSize: 13.5)),
+            Text('${compactNumber(chat.memberCount)} subscriber${chat.memberCount == 1 ? '' : 's'}', style: TextStyle(color: Brand.muted, fontSize: 14)),
             const SizedBox(height: 6),
             InkWell(
               borderRadius: BorderRadius.circular(20),
@@ -652,9 +652,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     // ---- 3. numbers
     Widget number(String value, String label, {Color? color}) => Expanded(
           child: Column(children: [
-            Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: color)),
+            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: color)),
             const SizedBox(height: 2),
-            Text(label, textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: 11.5, color: Brand.muted, height: 1.2)),
+            Text(label, textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: 12, color: Brand.muted, height: 1.2)),
           ]),
         );
     final numbers = FutureBuilder<Map<String, dynamic>?>(
@@ -667,9 +667,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Material(
         color: surface,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           onTap: () => go(ChatStatsScreen(chat: chat)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
@@ -682,7 +682,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               ]),
               const SizedBox(height: 8),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('Last 30 days · All statistics', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Brand.primary)),
+                Text('Last 30 days · All statistics', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.primary)),
                 Icon(Icons.chevron_right_rounded, size: 16, color: Brand.primary),
               ]),
             ]),
@@ -710,7 +710,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Icon(icon, color: c, size: 25),
                         const SizedBox(height: 6),
-                        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c)),
+                        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c)),
                       ]),
                     ),
                     if (badge > 0) Positioned(top: 7, right: 9, child: CountBadge(badge)),
@@ -1001,7 +1001,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         Container(
           margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(20)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(chat.username != null ? 'PUBLIC LINK' : 'INVITE LINK', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Brand.muted)),
             const SizedBox(height: 8),
@@ -1056,7 +1056,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(color: (m.role == 'owner' ? Brand.premium : Brand.primary).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
               child: Text(m.title?.isNotEmpty == true ? m.title! : (m.role == 'owner' ? 'Owner' : 'Admin'),
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: m.role == 'owner' ? Brand.premium : Brand.primary)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: m.role == 'owner' ? Brand.premium : Brand.primary)),
             ),
             onTap: () => _memberActions(chat, m),
           ),
@@ -1452,7 +1452,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                             Text(lastSeenText(m.user),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12.5, color: m.user.online ? Brand.accent : Theme.of(context).colorScheme.onSurfaceVariant)),
+                                style: TextStyle(fontSize: 12, color: m.user.online ? Brand.accent : Theme.of(context).colorScheme.onSurfaceVariant)),
                           ]),
                         ),
                         if (m.isRestricted)
@@ -1461,7 +1461,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                             decoration: BoxDecoration(color: colorForId(m.user.id).withValues(alpha: dark ? 0.22 : 0.12), borderRadius: BorderRadius.circular(20)),
-                            child: Text(m.tag!, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: colorForId(m.user.id))),
+                            child: Text(m.tag!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colorForId(m.user.id))),
                           ),
                         if (m.role != 'member')
                           Container(
@@ -1471,7 +1471,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(m.title?.isNotEmpty == true ? m.title! : (m.role == 'owner' ? 'Owner' : 'Admin'),
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: m.role == 'owner' ? Brand.premium : Brand.primary)),
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: m.role == 'owner' ? Brand.premium : Brand.primary)),
                           ),
                       ]),
                     ),

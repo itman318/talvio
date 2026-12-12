@@ -45,7 +45,7 @@ class AuroraButton extends StatelessWidget {
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                     : Row(mainAxisSize: MainAxisSize.min, children: [
                         if (icon != null) ...[Icon(icon, color: Colors.white, size: 20), const SizedBox(width: 8)],
-                        Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15.5, letterSpacing: 0.1)),
+                        Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: 0.1)),
                       ]),
               ),
             ),
@@ -99,7 +99,7 @@ class CountBadge extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: muted ? null : Brand.aurora,
         color: muted ? Brand.faint : null,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(12),
       ),
       // widthFactor 1: the pill hugs the number (never stretches to fill a ListTile)
       child: Center(
@@ -186,7 +186,7 @@ class SettingsTile extends StatelessWidget {
             width: 36,
             height: 36,
             // soft tinted tile with the coloured glyph: calmer than solid colour blocks, and cheap to draw
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: color.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.20 : 0.12)),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: color.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.20 : 0.12)),
             child: Icon(icon, color: color, size: 19),
           ),
           const SizedBox(width: 14),
@@ -205,7 +205,7 @@ class SettingsTile extends StatelessWidget {
           if (trailing != null)
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: box.maxWidth * 0.38),
-              child: Padding(padding: const EdgeInsets.only(left: 10), child: Text(trailing!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant))),
+              child: Padding(padding: const EdgeInsets.only(left: 10), child: Text(trailing!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant))),
             ),
           if (trailingWidget != null) Padding(padding: const EdgeInsets.only(left: 8), child: trailingWidget!),
           if (onTap != null && !danger && trailingWidget == null) Icon(Icons.chevron_right_rounded, size: 21, color: scheme.onSurfaceVariant.withValues(alpha: 0.45)),
@@ -233,7 +233,7 @@ class EmptyState extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           AppMascot(pose: pose ?? taviPoseByName(const {'hello': 'wave', 'think': 'think', 'cool': 'cool'}[tali]) ?? TaviPose.idle, size: 150),
           const SizedBox(height: 12),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
           if (subtitle != null) ...[
             const SizedBox(height: 6),
             Text(subtitle!, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4)),
@@ -412,7 +412,7 @@ class ProfileHero extends StatelessWidget {
                   )
                 : Text(status!,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: statusColor ?? Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600, fontSize: 13.5)),
+                    style: TextStyle(color: statusColor ?? Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600, fontSize: 14)),
           ],
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 18),
@@ -546,7 +546,7 @@ class QuickTile extends StatelessWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(12),
                 gradient: LinearGradient(colors: [Color.lerp(color, Colors.white, 0.2)!, color], begin: Alignment.topLeft, end: Alignment.bottomRight),
               ),
               child: Icon(icon, color: Colors.white, size: 19),
@@ -858,18 +858,6 @@ class BrandHeaderCard extends StatelessWidget {
             decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(-1.2, 1.3), radius: 0.8, colors: [Color(0x3312B89C), Color(0x0012B89C)])),
           ),
         ),
-        // the signature line along the top edge
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: 3,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: plus ? const [Color(0xFFE6C987), Color(0xFFC9A45C), Color(0xFF7C5CFF)] : const [Color(0xFF7C5CFF), Color(0xFF6D4AFF), Color(0xFF12B89C)]),
-            ),
-          ),
-        ),
         Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: padding, child: child),
           if (footer != null) ...[
@@ -905,7 +893,7 @@ class HeaderChip extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icon, size: 17, color: fg),
             const SizedBox(width: 7),
-            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w700))),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 14, fontWeight: FontWeight.w700))),
           ]),
         ),
       ),

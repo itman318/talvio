@@ -383,10 +383,10 @@ class AppearanceScreen extends StatelessWidget {
                 const Spacer(),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: Container(height: 9, width: 30, decoration: BoxDecoration(color: Brand.primary, borderRadius: BorderRadius.circular(5))),
+                  child: Container(height: 9, width: 30, decoration: BoxDecoration(color: Brand.primary, borderRadius: BorderRadius.circular(6))),
                 ),
                 const SizedBox(height: 4),
-                Container(height: 9, width: 38, decoration: BoxDecoration(color: dark ? const Color(0xFF2B2838) : Colors.white, borderRadius: BorderRadius.circular(5))),
+                Container(height: 9, width: 38, decoration: BoxDecoration(color: dark ? const Color(0xFF2B2838) : Colors.white, borderRadius: BorderRadius.circular(6))),
               ]),
             ),
           );
@@ -414,7 +414,7 @@ class AppearanceScreen extends StatelessWidget {
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 17, color: on ? Brand.primary : scheme.onSurfaceVariant),
               const SizedBox(width: 5),
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: on ? FontWeight.w700 : FontWeight.w500))),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500))),
             ]),
           ]),
         ),
@@ -460,7 +460,7 @@ class AppearanceScreen extends StatelessWidget {
                   onChanged: prefs.setTextScale,
                 ),
               ),
-              Text('A', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+              Text('A', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
             ]),
           ),
           Padding(
@@ -930,7 +930,7 @@ class _ContentBodyState extends State<_ContentBody> {
       final t = para.toString().trim();
       para.clear();
       if (t.isEmpty || _q.isNotEmpty) return;
-      out.add(Padding(padding: const EdgeInsets.only(bottom: 12), child: SelectableText(t, style: TextStyle(height: 1.55, fontSize: 14.5, color: scheme.onSurface))));
+      out.add(Padding(padding: const EdgeInsets.only(bottom: 12), child: SelectableText(t, style: TextStyle(height: 1.55, fontSize: 14, color: scheme.onSurface))));
     }
 
     for (var i = 0; i < lines.length; i++) {
@@ -971,7 +971,7 @@ class _ContentBodyState extends State<_ContentBody> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(padding: const EdgeInsets.only(top: 8), child: Container(width: 6, height: 6, decoration: const BoxDecoration(color: Brand.primary, shape: BoxShape.circle))),
               const SizedBox(width: 10),
-              Expanded(child: SelectableText(t.substring(2), style: TextStyle(height: 1.5, fontSize: 14.5, color: scheme.onSurface))),
+              Expanded(child: SelectableText(t.substring(2), style: TextStyle(height: 1.5, fontSize: 14, color: scheme.onSurface))),
             ]),
           ));
         }
@@ -1004,7 +1004,7 @@ class _ContentBodyState extends State<_ContentBody> {
               tilePadding: const EdgeInsets.symmetric(horizontal: 14),
               childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               leading: const Icon(Icons.help_outline_rounded, color: Brand.primary),
-              title: Text(q, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+              title: Text(q, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
               children: [SelectableText(answer, style: TextStyle(height: 1.5, color: scheme.onSurfaceVariant))],
             ),
@@ -1019,21 +1019,21 @@ class _ContentBodyState extends State<_ContentBody> {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
       Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(gradient: Brand.auroraSoft(dark), borderRadius: BorderRadius.circular(22)),
+        decoration: BoxDecoration(gradient: Brand.auroraSoft(dark), borderRadius: BorderRadius.circular(20)),
         child: Row(children: [
           Container(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(15)),
+            decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(16)),
             child: Icon(widget.icon, color: Colors.white),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              Text(widget.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               if (updated != null) ...[
                 const SizedBox(height: 3),
-                Text(updated, style: TextStyle(fontSize: 12.5, color: Brand.muted)),
+                Text(updated, style: TextStyle(fontSize: 12, color: Brand.muted)),
               ],
             ]),
           ),

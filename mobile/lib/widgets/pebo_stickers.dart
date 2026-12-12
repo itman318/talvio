@@ -438,8 +438,8 @@ class _PeboPainter extends CustomPainter {
 
   void _sunglasses(Canvas c) {
     final frame = Paint()..color = const Color(0xFF111827);
-    final l = RRect.fromRectAndRadius(const Rect.fromLTWH(28, 48, 19, 13), const Radius.circular(5));
-    final r = RRect.fromRectAndRadius(const Rect.fromLTWH(53, 48, 19, 13), const Radius.circular(5));
+    final l = RRect.fromRectAndRadius(const Rect.fromLTWH(28, 48, 19, 13), const Radius.circular(6));
+    final r = RRect.fromRectAndRadius(const Rect.fromLTWH(53, 48, 19, 13), const Radius.circular(6));
     c.drawRRect(l, frame);
     c.drawRRect(r, frame);
     c.drawLine(const Offset(46, 52), const Offset(54, 52), _stroke(2.4, color: const Color(0xFF111827)));
@@ -535,7 +535,7 @@ class _PeboPainter extends CustomPainter {
       case PeboPose.gift:
         final bob = 2 * math.sin(_w * 2);
         final box = Rect.fromLTWH(36, 70 + bob, 28, 20);
-        c.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(3)), Paint()..color = const Color(0xFF8F72FF));
+        c.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(4)), Paint()..color = const Color(0xFF8F72FF));
         c.drawRect(Rect.fromLTWH(box.left - 2, box.top - 5, box.width + 4, 7), Paint()..color = const Color(0xFFFF3D6E));
         c.drawRect(Rect.fromLTWH(box.center.dx - 2.5, box.top - 5, 5, box.height + 5), Paint()..color = const Color(0xFFFFC94D));
         final bow = Path()

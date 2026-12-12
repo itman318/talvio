@@ -510,7 +510,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: BoxDecoration(color: facing ? Brand.accent : Brand.ink, borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(color: facing ? Brand.accent : Brand.ink, borderRadius: BorderRadius.circular(12)),
                       child: const Icon(Icons.mosque, color: Colors.white, size: 26),
                     ),
                     Container(width: 4, height: 80, color: facing ? Brand.accent : Brand.primary),

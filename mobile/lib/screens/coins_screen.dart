@@ -124,7 +124,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
             ),
           Padding(
             padding: EdgeInsets.fromLTRB(20, 4, 20, 12),
-            child: Text('You pay on a secure Stripe page. Hushavia never sees your card.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+            child: Text('You pay on a secure Stripe page. Hushavia never sees your card.', style: TextStyle(color: Brand.muted, fontSize: 12)),
           ),
         ]),
       ),
@@ -185,7 +185,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
               const SizedBox(height: 10),
               TextField(controller: note, maxLength: 120, decoration: const InputDecoration(labelText: 'Message (optional)', counterText: '')),
               const SizedBox(height: 4),
-              Text('A gift can’t be taken back.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+              Text('A gift can’t be taken back.', style: TextStyle(color: Brand.muted, fontSize: 12)),
             ]),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -281,11 +281,11 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(colors: [Color(0xFF2B2350), Color(0xFF4A2FD8), Color(0xFF7C5CFF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(24),
                     boxShadow: [BoxShadow(color: Brand.primary.withValues(alpha: 0.3), blurRadius: 24, offset: const Offset(0, 10))],
                   ),
                   child: Column(children: [
-                    const Text('Your balance', style: TextStyle(color: Colors.white70, fontSize: 13.5)),
+                    const Text('Your balance', style: TextStyle(color: Colors.white70, fontSize: 14)),
                     const SizedBox(height: 8),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const CoinIcon(size: 38),
@@ -307,7 +307,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   ]),
                 ),
                 const SizedBox(height: 20),
-                const Text('Get coins', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                const Text('Get coins', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                 const SizedBox(height: 2),
                 Text(info['deposit'] is Map ? 'From your wallet or any exchange' : 'Paid with USDT from your wallet', style: TextStyle(color: Brand.muted, fontSize: 13)),
                 const SizedBox(height: 10),
@@ -374,13 +374,13 @@ class _CoinsScreenState extends State<CoinsScreen> {
                               Expanded(
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   Row(children: [
-                                    Text(fmtCoins((p['total'] as num).toInt()), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19)),
+                                    Text(fmtCoins((p['total'] as num).toInt()), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
                                     if (p['badge'] != null) ...[
                                       const SizedBox(width: 8),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                         decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFC9701A), Color(0xFF6A4BE0)]), borderRadius: BorderRadius.circular(8)),
-                                        child: Text('${p['badge']}'.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+                                        child: Text('${p['badge']}'.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
                                       ),
                                     ],
                                   ]),
@@ -400,7 +400,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   }),
                 if ((info['plus'] as List).isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  const Text('Use your coins', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  const Text('Use your coins', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                   const SizedBox(height: 8),
                   Material(
                     color: card,
@@ -422,7 +422,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   ),
                 ],
                 const SizedBox(height: 20),
-                const Text('History', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                const Text('History', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                 const SizedBox(height: 8),
                 if ((info['history'] as List).isEmpty)
                   Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Center(child: Text('Nothing yet', style: TextStyle(color: Brand.muted))))
@@ -441,7 +441,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                           return ListTile(
                             dense: true,
                             leading: CircleAvatar(radius: 18, backgroundColor: k.$3.withValues(alpha: 0.14), child: Icon(k.$2, color: k.$3, size: 19)),
-                            title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                            title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                             subtitle: Text([_when(h['created_at'] as String?), if (h['note'] != null && '${h['note']}'.isNotEmpty) '${h['note']}'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: Text('${delta > 0 ? '+' : ''}${fmtCoins(delta)}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: delta > 0 ? Brand.green : null)),
                           );
@@ -449,7 +449,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                     ]),
                   ),
                 const SizedBox(height: 16),
-                Text('${info['rules'] ?? ''}', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
+                Text('${info['rules'] ?? ''}', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12, height: 1.35)),
               ]),
             ),
     );

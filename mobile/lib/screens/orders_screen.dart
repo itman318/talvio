@@ -162,14 +162,14 @@ class _OrderCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text('#${o['id']}', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              Text('#${o['id']}', style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w700, fontSize: 12)),
               const SizedBox(width: 8),
-              Text(_day(o['created_at'] as String?), style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+              Text(_day(o['created_at'] as String?), style: TextStyle(color: Brand.muted, fontSize: 12)),
               const Spacer(),
               _StatusChip(status: status),
             ]),
             const SizedBox(height: 8),
-            Text('${o['title']}${qty > 1 ? '  × $qty' : ''}', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+            Text('${o['title']}${qty > 1 ? '  × $qty' : ''}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
             Text(price, style: TextStyle(color: color == Brand.rose ? Brand.muted : Brand.primary, fontWeight: FontWeight.w700)),
             if (peer != null) ...[
@@ -179,7 +179,7 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text('${seller ? 'From' : 'Sold by'} ${peer.name}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Brand.muted)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: Brand.muted)),
                 ),
               ]),
             ],
@@ -238,7 +238,7 @@ class _Progress extends StatelessWidget {
             child: Icon(_icons[_steps[i]], size: 14, color: i <= at ? Colors.white : Brand.muted),
           ),
           const SizedBox(height: 4),
-          Text(_labels[_steps[i]]!, style: TextStyle(fontSize: 10.5, color: i <= at ? null : Brand.muted, fontWeight: i == at ? FontWeight.w800 : FontWeight.w500)),
+          Text(_labels[_steps[i]]!, style: TextStyle(fontSize: 10, color: i <= at ? null : Brand.muted, fontWeight: i == at ? FontWeight.w800 : FontWeight.w500)),
         ]),
         if (i < _steps.length - 1)
           Expanded(
@@ -291,7 +291,7 @@ Future<void> _openOrder(BuildContext context, Map<String, dynamic> o, bool selle
           Text('${o['title']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           if ((o['note'] ?? '').toString().isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('Note: ${o['note']}', style: const TextStyle(fontSize: 14.5)),
+            Text('Note: ${o['note']}', style: const TextStyle(fontSize: 14)),
           ],
           const SizedBox(height: 16),
           for (final h in history)
@@ -301,7 +301,7 @@ Future<void> _openOrder(BuildContext context, Map<String, dynamic> o, bool selle
                 Icon(_icons[h['status']] ?? Icons.circle, size: 20, color: _colorOf('${h['status']}')),
                 const SizedBox(width: 10),
                 Expanded(child: Text(_labels[h['status']] ?? '${h['status']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                Text(_when(h['at'] as String?), style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+                Text(_when(h['at'] as String?), style: TextStyle(color: Brand.muted, fontSize: 12)),
               ]),
             ),
           const SizedBox(height: 8),

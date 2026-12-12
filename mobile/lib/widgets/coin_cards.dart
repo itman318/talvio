@@ -155,7 +155,7 @@ class _GiveawayCardState extends State<GiveawayCard> {
           const Text('🎉', style: TextStyle(fontSize: 26)),
           const SizedBox(width: 8),
           const Expanded(child: Text('Giveaway', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18))),
-          if (g != null) Text('${g['entries']} joined', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+          if (g != null) Text('${g['entries']} joined', style: const TextStyle(color: Colors.white70, fontSize: 12)),
         ]),
         const SizedBox(height: 10),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -172,7 +172,7 @@ class _GiveawayCardState extends State<GiveawayCard> {
               padding: const EdgeInsets.only(top: 3),
               child: Text('🏆 ${'${w['name']}'.isEmpty ? '@${w['username']}' : w['name']}', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
             ),
-          if (list.length > 10) Text('and ${list.length - 10} more', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+          if (list.length > 10) Text('and ${list.length - 10} more', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
         ] else ...[
           Text(_clock(_left), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(height: 10),
@@ -246,7 +246,7 @@ Future<bool> sendGiftFlow(BuildContext context, int chatId, String peerName) asy
                           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                             Text('${g['emoji']}', style: const TextStyle(fontSize: 36)),
                             const SizedBox(height: 2),
-                            Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                             const SizedBox(height: 3),
                             Row(mainAxisSize: MainAxisSize.min, children: [
                               const CoinIcon(size: 13),
@@ -392,7 +392,7 @@ Future<bool> giveawayFlow(BuildContext context, int chatId) async {
               ]),
               const SizedBox(height: 14),
               Text('${fmtCoins(e * w)} coins are taken from your balance now and held until the draw. Coins for prizes nobody wins come back to you.',
-                  style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
+                  style: TextStyle(color: Brand.muted, fontSize: 12, height: 1.35)),
             ]),
           ),
           actions: [

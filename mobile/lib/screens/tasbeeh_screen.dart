@@ -155,6 +155,6 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
 
   Widget _stat(String label, String value) => Column(children: [
         Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        Text(label, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5)),
+        Text(label, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
       ]);
 }

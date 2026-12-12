@@ -70,7 +70,7 @@ class _CallBubbleState extends State<CallBubble> {
             padding: const EdgeInsets.symmetric(vertical: 5),
             color: Colors.black45,
             child: Text(c.statusText,
-                textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontFeatures: [FontFeature.tabularFigures()])),
+                textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
           ),
         ),
         Positioned(top: 4, right: 4, child: _end(c, 28)),
@@ -86,7 +86,7 @@ class _CallBubbleState extends State<CallBubble> {
         Expanded(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(p.firstName.isNotEmpty ? p.firstName : p.name,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
             Text(c.statusText,
                 maxLines: 1, style: const TextStyle(color: Colors.white70, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
           ]),

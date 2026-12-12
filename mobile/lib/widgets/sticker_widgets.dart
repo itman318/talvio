@@ -234,7 +234,7 @@ class _PackSheetState extends State<_PackSheet> {
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 14, 8),
         child: Row(children: [
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
           if (action != null) action,
         ]),
       ),
@@ -724,7 +724,7 @@ class _StickerPanelState extends State<StickerPanel> {
         padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Text(title.toUpperCase(), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Brand.muted)),
+          child: Text(title.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Brand.muted)),
         ),
       ),
       Expanded(
@@ -941,9 +941,9 @@ class _GifPanelState extends State<GifPanel> {
             hintText: 'Search GIFs',
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 11),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: const BorderSide(color: Brand.primary, width: 1.4)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: Brand.primary, width: 1.4)),
             suffixIcon: _q.text.isEmpty
                 ? null
                 : IconButton(
@@ -1005,7 +1005,7 @@ class _GifPanelState extends State<GifPanel> {
               ),
       ),
       if (_loading && _results.isNotEmpty) const LinearProgressIndicator(minHeight: 2),
-      Padding(padding: EdgeInsets.only(bottom: 4, top: 2), child: Text('Powered by Tenor', style: TextStyle(fontSize: 10.5, color: Brand.muted))),
+      Padding(padding: EdgeInsets.only(bottom: 4, top: 2), child: Text('Powered by Tenor', style: TextStyle(fontSize: 10, color: Brand.muted))),
     ]);
   }
 }
@@ -1350,7 +1350,7 @@ class _EmojiStickerSuggestionsState extends State<EmojiStickerSuggestions> {
       margin: const EdgeInsets.fromLTRB(10, 0, 10, 6),
       decoration: BoxDecoration(
         color: (dark ? const Color(0xFF151A2E) : Colors.white).withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.3 : 0.08), blurRadius: 14, offset: const Offset(0, 4))],
       ),
       child: ListView(

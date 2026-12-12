@@ -40,12 +40,12 @@ class LinkPreviewCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (site.isNotEmpty) Text(site, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              if (site.isNotEmpty) Text(site, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 12)),
               if (title != null) Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: onSurface)),
               if (desc != null)
                 Text(desc, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: onSurface.withAlpha(190), height: 1.3)),
               if (image != null && saver)
-                Padding(padding: EdgeInsets.only(top: 4), child: Text('Image hidden — data saver', style: TextStyle(fontSize: 11.5, color: Brand.muted))),
+                Padding(padding: EdgeInsets.only(top: 4), child: Text('Image hidden — data saver', style: TextStyle(fontSize: 12, color: Brand.muted))),
             ]),
           ),
         ]),

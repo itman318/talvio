@@ -143,7 +143,7 @@ class _MessageMenu extends StatelessWidget {
             for (var i = 0; i < bar.length; i++) _Reaction(emoji: bar[i], selected: bar[i] == myReaction, delay: i, animation: animation),
             if (more)
               InkWell(
-                borderRadius: BorderRadius.circular(21),
+                borderRadius: BorderRadius.circular(20),
                 onTap: () => Navigator.pop(context, 'react_more'),
                 child: Container(
                   width: 42,
@@ -182,7 +182,7 @@ class _MessageMenu extends StatelessWidget {
                           Container(
                             width: 38,
                             height: 38,
-                            decoration: BoxDecoration(color: fg.withValues(alpha: dark ? 0.08 : 0.05), borderRadius: BorderRadius.circular(13)),
+                            decoration: BoxDecoration(color: fg.withValues(alpha: dark ? 0.08 : 0.05), borderRadius: BorderRadius.circular(12)),
                             child: Icon(it.icon, size: 20, color: fg.withValues(alpha: 0.75)),
                           ),
                           const SizedBox(height: 4),
@@ -190,7 +190,7 @@ class _MessageMenu extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1),
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: fg.withValues(alpha: 0.8))),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg.withValues(alpha: 0.8))),
                         ]),
                       ),
                     ),
@@ -270,7 +270,7 @@ class _Reaction extends StatelessWidget {
     return ScaleTransition(
       scale: a,
       child: InkWell(
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(20),
         onTap: () => Navigator.pop(context, 'react:$emoji'),
         child: Container(
           width: 42,

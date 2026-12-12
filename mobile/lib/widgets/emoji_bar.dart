@@ -63,7 +63,7 @@ class _PremiumEmojiCategoryBarState extends State<PremiumEmojiCategoryBar> {
                       curve: Curves.easeOut,
                       decoration: BoxDecoration(
                         gradient: i == sel ? Brand.aurora : null,
-                        borderRadius: BorderRadius.circular(11),
+                        borderRadius: BorderRadius.circular(12),
                         boxShadow: i == sel ? [BoxShadow(color: Brand.rose.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 2))] : null,
                       ),
                       alignment: Alignment.center,

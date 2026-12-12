@@ -136,7 +136,7 @@ class _ForwardScreenState extends State<ForwardScreen> {
           const Text('Forward', style: TextStyle(fontWeight: FontWeight.w800)),
           Text(
             _selected.isEmpty ? (count == 1 ? '1 message · pick up to $_max chats' : '$count messages · pick up to $_max chats') : '${_selected.length} of $_max selected',
-            style: TextStyle(fontSize: 12.5, color: _selected.isEmpty ? Brand.muted : Brand.primary, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 12, color: _selected.isEmpty ? Brand.muted : Brand.primary, fontWeight: FontWeight.w600),
           ),
         ]),
       ),
@@ -227,7 +227,7 @@ class _ForwardScreenState extends State<ForwardScreen> {
                                 ]),
                                 const SizedBox(height: 4),
                                 Text(c.isSavedMessages ? 'My Notes' : c.title.split(' ').first,
-                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                               ]),
                             ),
                           ),
@@ -292,7 +292,7 @@ class _ForwardScreenState extends State<ForwardScreen> {
                                   child: Text(sub,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 13.5, color: sub == 'online' ? Brand.accent : Brand.muted, fontWeight: sub == 'online' ? FontWeight.w600 : FontWeight.w400)),
+                                      style: TextStyle(fontSize: 14, color: sub == 'online' ? Brand.accent : Brand.muted, fontWeight: sub == 'online' ? FontWeight.w600 : FontWeight.w400)),
                                 ),
                             ]),
                           ),
@@ -307,7 +307,7 @@ class _ForwardScreenState extends State<ForwardScreen> {
                                     height: 26,
                                     decoration: const BoxDecoration(gradient: Brand.mineGradient, shape: BoxShape.circle),
                                     alignment: Alignment.center,
-                                    child: Text('${_selected.indexOf(c.id) + 1}', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                                    child: Text('${_selected.indexOf(c.id) + 1}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                                   )
                                 : Container(
                                     key: const ValueKey('off'),

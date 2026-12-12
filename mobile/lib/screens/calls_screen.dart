@@ -13,6 +13,7 @@ import '../utils/format.dart';
 import '../widgets/avatar.dart';
 import '../widgets/call_preview.dart';
 import '../theme/brand.dart';
+import '../widgets/skeleton.dart';
 
 /// Starts a call after the usual checks (feature switch, already on a call).
 Future<void> startCall(BuildContext context, AppUser user, {required bool video}) async {
@@ -136,7 +137,7 @@ class _CallsScreenState extends State<CallsScreen> {
         ),
       ),
       body: calls == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const ChatListSkeleton(rows: 7)
           : calls.isEmpty
               ? EmptyState(
                   pose: _missedOnly ? TaviPose.cool : TaviPose.sleep,
@@ -230,7 +231,7 @@ class CallLogBubble extends StatelessWidget {
             Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(isMine ? Icons.call_made : (red ? Icons.call_missed : Icons.call_received), size: 14, color: red ? Colors.red : (isMine ? accent : Brand.accent)),
               const SizedBox(width: 3),
-              Text(sec > 0 ? formatCallDuration(sec) : (status == 'failed' ? 'Failed' : ''), style: const TextStyle(fontSize: 12.5)),
+              Text(sec > 0 ? formatCallDuration(sec) : (status == 'failed' ? 'Failed' : ''), style: const TextStyle(fontSize: 12)),
             ]),
           ]),
           const SizedBox(width: 6),

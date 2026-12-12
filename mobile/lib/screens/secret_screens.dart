@@ -112,7 +112,7 @@ class SecretChatTile extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
           decoration: BoxDecoration(color: _green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-          child: Text('VAULT', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: _Vault.of(context).accent)),
+          child: Text('VAULT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: _Vault.of(context).accent)),
         ),
       ]),
       subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -122,7 +122,7 @@ class SecretChatTile extends StatelessWidget {
           Container(
             margin: const EdgeInsets.only(top: 4),
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(gradient: _Vault.of(context).mine, borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(gradient: _Vault.of(context).mine, borderRadius: BorderRadius.circular(12)),
             child: Text('${chat.unread}', style: const TextStyle(color: Colors.white, fontSize: 12)),
           ),
       ]),
@@ -293,11 +293,11 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(chat.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              Text(chat.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               Row(children: [
                 Icon(Icons.shield_rounded, size: 13, color: v.accent),
                 const SizedBox(width: 4),
-                Flexible(child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: v.accent, fontWeight: FontWeight.w600))),
+                Flexible(child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: v.accent, fontWeight: FontWeight.w600))),
               ]),
             ]),
           ),
@@ -319,7 +319,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
                     Icon(chat.ttl == 0 ? Icons.timer_outlined : Icons.timer_rounded, size: 20, color: chat.ttl == 0 ? null : v.accent),
                     if (chat.ttl > 0) ...[
                       const SizedBox(width: 4),
-                      Text(ttlLabel(chat.ttl), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: v.accent)),
+                      Text(ttlLabel(chat.ttl), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: v.accent)),
                     ],
                   ]),
                 ),
@@ -373,7 +373,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(color: v.field, borderRadius: BorderRadius.circular(22)),
+                      decoration: BoxDecoration(color: v.field, borderRadius: BorderRadius.circular(20)),
                       child: TextField(
                         controller: _text,
                         minLines: 1,
@@ -446,7 +446,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.shield_outlined, size: 13, color: v.accent),
             const SizedBox(width: 5),
-            Flexible(child: Text(m.text, textAlign: TextAlign.center, style: TextStyle(color: v.accent, fontSize: 12.5, fontWeight: FontWeight.w600))),
+            Flexible(child: Text(m.text, textAlign: TextAlign.center, style: TextStyle(color: v.accent, fontSize: 12, fontWeight: FontWeight.w600))),
           ]),
         ),
       );
@@ -473,7 +473,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
         break;
     }
     const r = Radius.circular(18);
-    const tail = Radius.circular(5);
+    const tail = Radius.circular(6);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
@@ -493,7 +493,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
             if (m.text.isNotEmpty)
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text(m.text, style: TextStyle(fontSize: 15.5, height: 1.3, color: mine ? Colors.white : v.otherText)),
+                child: Text(m.text, style: TextStyle(fontSize: 16, height: 1.3, color: mine ? Colors.white : v.otherText)),
               ),
             const SizedBox(height: 3),
             Row(mainAxisSize: MainAxisSize.min, children: [
@@ -525,7 +525,7 @@ class _Intro extends StatelessWidget {
             Container(
               width: 30,
               height: 30,
-              decoration: BoxDecoration(color: _green.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(9)),
+              decoration: BoxDecoration(color: _green.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
               child: Icon(i, size: 17, color: v.accent),
             ),
             const SizedBox(width: 12),
@@ -550,7 +550,7 @@ class _Intro extends StatelessWidget {
               child: const Icon(Icons.shield_rounded, color: Colors.white, size: 32),
             ),
             const SizedBox(height: 12),
-            Text('Vault chat', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: v.otherText)),
+            Text('Vault chat', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: v.otherText)),
             const SizedBox(height: 4),
             Text('Only you two can read this', style: TextStyle(color: v.meta)),
             const SizedBox(height: 14),
@@ -620,7 +620,7 @@ class _SecretMediaViewState extends State<_SecretMediaView> {
           ),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 320), child: Image.file(File(path), fit: BoxFit.cover, cacheWidth: 900)),
         ),
       );
@@ -689,8 +689,8 @@ class SecretKeyScreen extends StatelessWidget {
               children: hex
                   .map((h) => Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(color: v.other, borderRadius: BorderRadius.circular(10), border: Border.all(color: v.border)),
-                        child: Text(h, style: TextStyle(fontFamily: 'monospace', fontSize: 17, letterSpacing: 1, fontWeight: FontWeight.w600, color: v.otherText)),
+                        decoration: BoxDecoration(color: v.other, borderRadius: BorderRadius.circular(12), border: Border.all(color: v.border)),
+                        child: Text(h, style: TextStyle(fontFamily: 'monospace', fontSize: 18, letterSpacing: 1, fontWeight: FontWeight.w600, color: v.otherText)),
                       ))
                   .toList(),
             ),

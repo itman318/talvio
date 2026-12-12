@@ -72,7 +72,7 @@ class ProfileTags extends StatelessWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(TagLook.all[t]!.icon, size: 15, color: TagLook.all[t]!.color),
                   const SizedBox(width: 5),
-                  Text(TagLook.all[t]!.label, style: TextStyle(color: TagLook.all[t]!.color, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  Text(TagLook.all[t]!.label, style: TextStyle(color: TagLook.all[t]!.color, fontWeight: FontWeight.w700, fontSize: 12)),
                 ]),
               ),
             ),

@@ -471,11 +471,11 @@ class _ChatStatsScreenState extends State<ChatStatsScreen> {
                       const SizedBox(height: 6),
                       Row(children: [
                         Icon(Icons.visibility_rounded, size: 15, color: Brand.muted),
-                        Text(' ${compactNumber(n(m['views']))}   ', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+                        Text(' ${compactNumber(n(m['views']))}   ', style: TextStyle(color: Brand.muted, fontSize: 12)),
                         Icon(Icons.favorite_rounded, size: 15, color: Brand.muted),
-                        Text(' ${compactNumber(n(m['reactions']))}   ', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+                        Text(' ${compactNumber(n(m['reactions']))}   ', style: TextStyle(color: Brand.muted, fontSize: 12)),
                         Icon(Icons.shortcut_rounded, size: 15, color: Brand.muted),
-                        Text(' ${compactNumber(n(m['shares']))}', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+                        Text(' ${compactNumber(n(m['shares']))}', style: TextStyle(color: Brand.muted, fontSize: 12)),
                       ]),
                     ]),
                   );
@@ -505,7 +505,7 @@ class _Bars extends StatelessWidget {
                     decoration: BoxDecoration(
                       gradient: v == 0 ? null : Brand.aurora,
                       color: v == 0 ? Colors.black12 : null,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                     ),
                   ),
                 ),

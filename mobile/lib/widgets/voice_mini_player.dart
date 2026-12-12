@@ -37,12 +37,12 @@ class VoiceMiniPlayer extends StatelessWidget {
                       ),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text(vp.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                          Text(vp.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                           StreamBuilder<Duration>(
                             stream: vp.player.positionStream,
                             builder: (_, snap) => Text(
                               '${vp.earpiece ? 'Earpiece · ' : ''}Voice message · ${duration((snap.data ?? Duration.zero).inSeconds)}',
-                              style: TextStyle(fontSize: 11.5, color: Brand.muted),
+                              style: TextStyle(fontSize: 12, color: Brand.muted),
                             ),
                           ),
                         ]),

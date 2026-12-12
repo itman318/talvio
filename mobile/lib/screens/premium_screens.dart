@@ -198,7 +198,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(colors: [Color(0xFFFFB347), Color(0xFF8F72FF), Color(0xFF8E54E9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                  borderRadius: BorderRadius.circular(26),
+                  borderRadius: BorderRadius.circular(24),
                   boxShadow: [BoxShadow(color: const Color(0xFF8F72FF).withValues(alpha: 0.3), blurRadius: 24, offset: const Offset(0, 10))],
                 ),
                 child: Column(children: [
@@ -213,7 +213,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                             ? 'More space, more style, no ads. We are putting the finishing touches on it.'
                             : 'More space, more style, no ads — and you support an independent app.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 14.5, height: 1.35),
+                    style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.35),
                   ),
                 ]),
               ),
@@ -233,10 +233,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       child: const Text('COMING SOON', style: TextStyle(color: premiumColor, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.2)),
                     ),
                     const SizedBox(height: 10),
-                    const Text('Hushavia Plus is almost here', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                    const Text('Hushavia Plus is almost here', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                     const SizedBox(height: 4),
                     Text('Everything in Hushavia stays free. Plus will add extras on top — here is what is coming.',
-                        textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 13.5, height: 1.35)),
+                        textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 14, height: 1.35)),
                     const SizedBox(height: 10),
                     TextButton.icon(
                       onPressed: () => showInfo(context, 'We will tell you in the app when Hushavia Plus starts'),
@@ -249,7 +249,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
               if (!comingSoon) ...[
               const SizedBox(height: 18),
               Row(children: [
-                Text(info['is_premium'] == true ? 'Extend your plan' : 'Choose a plan', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                Text(info['is_premium'] == true ? 'Extend your plan' : 'Choose a plan', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                 const Spacer(),
                 if (info['currency'] != null)
                   Container(
@@ -291,7 +291,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                                   gradient: const LinearGradient(colors: [Color(0xFFFFB347), Color(0xFF8F72FF)]),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Text(badge.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.6)),
+                                child: Text(badge.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.6)),
                               ),
                             Row(children: [
                               Text('${plan['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
@@ -323,7 +323,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   child: Row(children: [
                     const Icon(Icons.info_outline_rounded, color: Brand.amber),
                     const SizedBox(width: 10),
-                    Expanded(child: Text('${info['payments_note']}', style: const TextStyle(fontSize: 13.5))),
+                    Expanded(child: Text('${info['payments_note']}', style: const TextStyle(fontSize: 14))),
                   ]),
                 )
               else if ((info['methods'] as List).isEmpty && info['coins'] == null)
@@ -356,7 +356,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 ),
               ],
               const SizedBox(height: 14),
-              Text(comingSoon ? 'What is coming' : 'What you get', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+              Text(comingSoon ? 'What is coming' : 'What you get', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
               const SizedBox(height: 8),
               Container(
                 decoration: BoxDecoration(color: dark ? const Color(0xFF1A1E33) : Colors.white, borderRadius: BorderRadius.circular(20)),
@@ -366,7 +366,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       leading: Container(
                         width: 38,
                         height: 38,
-                        decoration: BoxDecoration(color: _perkColors[i % _perkColors.length], borderRadius: BorderRadius.circular(11)),
+                        decoration: BoxDecoration(color: _perkColors[i % _perkColors.length], borderRadius: BorderRadius.circular(12)),
                         child: Icon(_perkIcons['${(p as Map)['key']}'] ?? Icons.check_rounded, color: Colors.white, size: 21),
                       ),
                       title: Text('${p['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -595,7 +595,7 @@ Future<void> showPlusFeature(BuildContext context, {required IconData icon, requ
           Container(
             width: 68,
             height: 68,
-            decoration: BoxDecoration(gradient: Brand.plusGradient, borderRadius: BorderRadius.circular(22)),
+            decoration: BoxDecoration(gradient: Brand.plusGradient, borderRadius: BorderRadius.circular(20)),
             child: Icon(icon, color: Colors.white, size: 34),
           ),
           const SizedBox(height: 14),
@@ -605,10 +605,10 @@ Future<void> showPlusFeature(BuildContext context, {required IconData icon, requ
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(color: Brand.premium.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
             child: Text(available ? '⭐ Hushavia Plus' : '⭐ Hushavia Plus · coming soon',
-                style: const TextStyle(color: Brand.premium, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                style: const TextStyle(color: Brand.premium, fontWeight: FontWeight.w800, fontSize: 12)),
           ),
           const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, height: 1.4, fontSize: 14.5)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, height: 1.4, fontSize: 14)),
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,

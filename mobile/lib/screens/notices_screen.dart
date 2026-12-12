@@ -142,15 +142,15 @@ class _NoticesScreenState extends State<NoticesScreen> {
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(13)),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
                   child: Icon(icon, color: color, size: 21),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Expanded(child: Text('${n['title']}', style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w700, fontSize: 14.5))),
-                      Text(messageTime(at), style: TextStyle(fontSize: 11.5, color: Brand.muted)),
+                      Expanded(child: Text('${n['title']}', style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w700, fontSize: 14))),
+                      Text(messageTime(at), style: TextStyle(fontSize: 12, color: Brand.muted)),
                     ]),
                     if ('${n['body'] ?? ''}'.isNotEmpty) ...[
                       const SizedBox(height: 3),

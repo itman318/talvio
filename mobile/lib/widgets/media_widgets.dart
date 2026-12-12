@@ -396,7 +396,7 @@ class _MessageVideoState extends State<MessageVideo> {
     return InkWell(
       onTap: message.isLocal ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(message: message))),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         child: SizedBox(
           width: w,
           height: h,
@@ -739,7 +739,7 @@ class _VoicePlayerState extends State<VoicePlayer> {
                 Row(children: [
                   Text(
                     started ? '${duration(pos.inSeconds)} / ${duration(total > 0 ? total : (len ~/ 1000))}' : duration(total),
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.withValues(alpha: 0.9), fontFeatures: const [FontFeature.tabularFigures()]),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.withValues(alpha: 0.9), fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                   if (fresh) ...[
                     const SizedBox(width: 6),
@@ -763,10 +763,10 @@ class _VoicePlayerState extends State<VoicePlayer> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: vp.speed == 1.0 ? c.withValues(alpha: 0.14) : c,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(speedLabel(vp.speed),
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: vp.speed == 1.0 ? c : (widget.isMine && !softMineOf(context) ? Brand.ink : Colors.white))),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: vp.speed == 1.0 ? c : (widget.isMine && !softMineOf(context) ? Brand.ink : Colors.white))),
                       ),
                     ),
                 ]),
@@ -837,7 +837,7 @@ class AudioFilePlayer extends StatelessWidget {
                 ]),
                 const SizedBox(height: 6),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(4),
                   child: LayoutBuilder(
                     builder: (ctx, box) => GestureDetector(
                       onTapUp: mine ? (d) => vp.seekFraction(d.localPosition.dx / box.maxWidth) : null,
@@ -853,7 +853,7 @@ class AudioFilePlayer extends StatelessWidget {
                           ? '${duration(pos.inSeconds)} / ${duration(lenMs ~/ 1000)}'
                           : '${md.duration != null ? '${duration(md.duration!)} · ' : ''}${fileSize(md.size)}',
                       maxLines: 1,
-                      style: TextStyle(fontSize: 11.5, color: isMine ? MineInk.muted(context) : Brand.muted, fontFeatures: const [FontFeature.tabularFigures()]),
+                      style: TextStyle(fontSize: 12, color: isMine ? MineInk.muted(context) : Brand.muted, fontFeatures: const [FontFeature.tabularFigures()]),
                     ),
                   ),
                   if (isMine && !message.isLocal) ...[const SizedBox(width: 6), PlayedMark(played: message.played, video: false, color: MineInk.muted(context))],
@@ -1019,7 +1019,7 @@ class PlayedMark extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
         decoration: BoxDecoration(
           color: onDark ? Colors.black.withValues(alpha: 0.65) : (played ? (dark ? const Color(0xFF174C40) : const Color(0xFFDDF4E8)) : Colors.transparent),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 13, color: fg),

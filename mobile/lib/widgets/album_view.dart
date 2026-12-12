@@ -175,7 +175,7 @@ class AlbumBubble extends StatelessWidget {
                 child: IgnorePointer(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.black.withAlpha(175), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: Colors.black.withAlpha(175), borderRadius: BorderRadius.circular(12)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Text(messageTime(last.createdAt), style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600)),
                       if (isMine) ...[const SizedBox(width: 3), _tick(context, Colors.white.withAlpha(200), onPhoto: true)],
@@ -190,7 +190,7 @@ class AlbumBubble extends StatelessWidget {
               child: Theme(
                 data: isMine && !soft ? _ink : Theme.of(context),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  if (caption.isNotEmpty) MessageText(caption, style: TextStyle(fontSize: 15.5, height: 1.35, color: textColor)),
+                  if (caption.isNotEmpty) MessageText(caption, style: TextStyle(fontSize: 16, height: 1.35, color: textColor)),
                   for (final m in withReactions) ReactionChips(message: m),
                   const SizedBox(height: 2),
                   Align(

@@ -159,7 +159,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: Brand.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SelectableText(_xpub!, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
+              SelectableText(_xpub!, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
               const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: () {
@@ -180,7 +180,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
         TextField(
           controller: _dest,
           autocorrect: false,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
           decoration: const InputDecoration(labelText: 'Collect into (your BNB Smart Chain address, e.g. SafePal)', hintText: '0x…'),
         ),
         const SizedBox(height: 12),
@@ -191,7 +191,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
           label: const Text('Collect now'),
         ),
         const SizedBox(height: 14),
-        for (final l in _log) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $l', style: const TextStyle(fontSize: 13.5))),
+        for (final l in _log) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $l', style: const TextStyle(fontSize: 14))),
       ]),
     );
   }

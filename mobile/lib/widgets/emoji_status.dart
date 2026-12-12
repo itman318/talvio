@@ -134,7 +134,7 @@ class _PickerState extends State<_Picker> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Row(children: [
-              const Expanded(child: Text('Emoji status', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+              const Expanded(child: Text('Emoji status', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
               if (current != null)
                 TextButton.icon(
                   onPressed: _busy ? null : () => _set(null),

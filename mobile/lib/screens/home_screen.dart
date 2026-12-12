@@ -36,6 +36,7 @@ import '../widgets/premium.dart';
 import '../widgets/tali_emoji.dart';
 import '../core/chat_lock.dart';
 import '../widgets/emoji_status.dart';
+import '../widgets/skeleton.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -273,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
           }),
           Expanded(
             child: !store.chatsLoaded
-                ? const Center(child: CircularProgressIndicator())
+                ? const ChatListSkeleton()
                 : RefreshIndicator(
                     onRefresh: () => _refresh(store),
                     child: showFound
@@ -538,7 +539,7 @@ class ChatTile extends StatelessWidget {
                 child: Text(chat.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w600, fontSize: 15.5, letterSpacing: -0.2)),
+                    style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w600, fontSize: 16, letterSpacing: -0.2)),
               ),
               if (chat.isVerified) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified_rounded, size: 16, color: Brand.sky)),
               EmojiStatusBadge(chat.peer, size: 15),
@@ -793,7 +794,7 @@ class _ArchivedChatsScreenState extends State<ArchivedChatsScreen> {
         future: _future,
         builder: (ctx, snap) {
           if (!snap.hasData) {
-            return snap.hasError ? Center(child: Text('${snap.error}')) : const Center(child: CircularProgressIndicator());
+            return snap.hasError ? Center(child: Text('${snap.error}')) : const ChatListSkeleton(rows: 5);
           }
           final list = snap.data!;
           if (list.isEmpty) return const Center(child: Text('No archived chats'));

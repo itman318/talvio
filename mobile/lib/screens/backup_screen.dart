@@ -146,7 +146,7 @@ class _BackupScreenState extends State<BackupScreen> {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             gradient: const LinearGradient(colors: [Brand.ink, Brand.inkSoft], begin: Alignment.topLeft, end: Alignment.bottomRight),
           ),
           child: Row(children: [
@@ -285,7 +285,7 @@ class _BackupChatScreen extends StatelessWidget {
                 if (bytes != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(bytes, width: 240, fit: BoxFit.cover)),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(bytes, width: 240, fit: BoxFit.cover)),
                   ),
                 Text(m.type == 'text' ? m.text : m.preview, style: TextStyle(color: mine || dark ? Colors.white : Brand.ink)),
                 const SizedBox(height: 2),

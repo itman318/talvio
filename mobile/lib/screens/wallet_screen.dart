@@ -101,7 +101,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     child: const Icon(Icons.lock_rounded, color: Brand.primary, size: 42),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Wallet is locked', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                  const Text('Wallet is locked', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: Brand.primary),
@@ -141,7 +141,7 @@ class _Welcome extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 2),
-                Text(s, style: TextStyle(color: Brand.muted, fontSize: 13.5, height: 1.35)),
+                Text(s, style: TextStyle(color: Brand.muted, fontSize: 14, height: 1.35)),
               ]),
             ),
           ]),
@@ -297,7 +297,7 @@ class _PhraseScreenState extends State<_PhraseScreen> {
                     decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12)),
                     child: Row(children: [
                       SizedBox(width: 24, child: Text('${i + 1}', style: const TextStyle(color: Brand.faint, fontWeight: FontWeight.w600))),
-                      Text(words[i], style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                      Text(words[i], style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                     ]),
                   ),
               ],
@@ -355,7 +355,7 @@ class _Warn extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Padding(padding: EdgeInsets.only(top: 1), child: Icon(Icons.shield_rounded, size: 17, color: Color(0xFFE08A1E))),
                 const SizedBox(width: 8),
-                Expanded(child: Text(l, style: const TextStyle(fontSize: 13.5, height: 1.35))),
+                Expanded(child: Text(l, style: const TextStyle(fontSize: 14, height: 1.35))),
               ]),
             ),
         ]),
@@ -817,7 +817,7 @@ class _WalletHomeState extends State<_WalletHome> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(8)),
-                    child: const Text('TRON TEST', style: TextStyle(color: Colors.amber, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.4)),
+                    child: const Text('TRON TEST', style: TextStyle(color: Colors.amber, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.4)),
                   ),
                 if (_loading && _assets.isNotEmpty)
                   const Padding(padding: EdgeInsets.only(left: 8), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54))),
@@ -872,7 +872,7 @@ class _WalletHomeState extends State<_WalletHome> {
                 borderRadius: BorderRadius.circular(14),
                 child: ListTile(
                   leading: const Icon(Icons.history_edu_rounded, color: Color(0xFFE08A1E)),
-                  title: const Text('An earlier wallet was found on this phone', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  title: const Text('An earlier wallet was found on this phone', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                   subtitle: const Text('Tap to see its 12 words and write them down — its coins are still there.'),
                   onTap: () async {
                     if (!await WalletStore.confirmOwner(context, 'Show the earlier wallet’s recovery phrase') || !mounted) return;
@@ -949,7 +949,7 @@ class _ManageCoinsScreenState extends State<_ManageCoinsScreen> {
           title: Row(children: [
             Text(a.symbol),
             const SizedBox(width: 6),
-            Text(a.networkName, style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+            Text(a.networkName, style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
           subtitle: a.balance != null && a.balance! > BigInt.zero ? Text('${Units.format(a.balance!, decimals: a.decimals, maxFraction: 4)} ${a.symbol}') : null,
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1058,7 +1058,7 @@ class _AddressBookScreenState extends State<_AddressBookScreen> {
           return Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(edit == null ? 'New address' : 'Edit name', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              Text(edit == null ? 'New address' : 'Edit name', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 14),
               TextField(
                 controller: name,
@@ -1202,7 +1202,7 @@ class _AddressBookScreenState extends State<_AddressBookScreen> {
                         child: Text(x.name.isEmpty ? '?' : x.name.substring(0, 1).toUpperCase(), style: const TextStyle(color: Brand.primary, fontWeight: FontWeight.w800)),
                       ),
                       title: Text(x.name),
-                      subtitle: Text('${_familyName(_familyOf(x.address) ?? '?')} · ${_short(x.address)}', style: const TextStyle(fontSize: 12.5)),
+                      subtitle: Text('${_familyName(_familyOf(x.address) ?? '?')} · ${_short(x.address)}', style: const TextStyle(fontSize: 12)),
                       trailing: const Icon(Icons.chevron_right_rounded),
                     ),
                 ]),
@@ -1324,7 +1324,7 @@ class _CardAction extends StatelessWidget {
               child: Column(children: [
                 Icon(icon, color: Colors.white, size: 22),
                 const SizedBox(height: 4),
-                Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
               ]),
             ),
           ),
@@ -1340,7 +1340,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.fromLTRB(20, 22, trailing == null ? 20 : 8, 6),
         child: Row(children: [
-          Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.2))),
+          Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: -0.2))),
           if (trailing != null) trailing!,
         ]),
       );
@@ -1358,7 +1358,7 @@ class _Note extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(icon, color: color, size: 19),
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5, height: 1.35))),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 14, height: 1.35))),
         ]),
       );
 }
@@ -1426,7 +1426,7 @@ class _AssetTile extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(6)),
-          child: Text(a.networkName, style: TextStyle(fontSize: 10.5, color: Brand.muted, fontWeight: FontWeight.w600)),
+          child: Text(a.networkName, style: TextStyle(fontSize: 10, color: Brand.muted, fontWeight: FontWeight.w600)),
         ),
       ]),
       subtitle: Row(children: [
@@ -1488,7 +1488,7 @@ void _txSheet(BuildContext context, WalletTx tx, bool incoming, TronNet tron) {
   Widget row(String k, String v, {bool copy = false}) => ListTile(
         dense: true,
         title: Text(k, style: TextStyle(color: Brand.muted, fontSize: 13)),
-        subtitle: SelectableText(v, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+        subtitle: SelectableText(v, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
         trailing: copy
             ? IconButton(
                 icon: const Icon(Icons.copy_rounded, size: 18),
@@ -2268,7 +2268,7 @@ class _ConfirmSheet extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Confirm transfer', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const Text('Confirm transfer', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 14),
           Text('${Units.format(amount, decimals: asset.decimals)} ${asset.symbol}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
           if (asset.price != null) Text('≈ ${usd(Units.toDouble(amount, decimals: asset.decimals) * asset.price!)}', style: TextStyle(color: Brand.muted)),
@@ -2532,7 +2532,7 @@ class _AssetScreenState extends State<_AssetScreen> {
                 Text('Your balance', style: TextStyle(color: Brand.muted)),
                 const SizedBox(height: 2),
                 Text(a.balance == null ? '—' : '${Units.format(a.balance!, decimals: a.decimals, maxFraction: 6)} ${a.symbol}',
-                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 if (a.balance != null && a.price != null) Text(usd(a.value), style: TextStyle(color: Brand.muted)),
               ]),
             ),
@@ -2778,7 +2778,7 @@ Future<Map<String, dynamic>?> walletRequestForChat(BuildContext context, {bool i
           title: Text(invoice ? 'New invoice' : 'Ask for ${a.symbol}'),
           scrollable: true,
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('${a.symbol} on ${a.networkName} · paid to your own wallet', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+            Text('${a.symbol} on ${a.networkName} · paid to your own wallet', style: TextStyle(color: Brand.muted, fontSize: 12)),
             const SizedBox(height: 10),
             if (invoice) ...[
               TextField(

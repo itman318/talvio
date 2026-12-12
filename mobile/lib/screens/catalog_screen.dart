@@ -192,8 +192,8 @@ class _Tile extends StatelessWidget {
                   top: 8,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(10)),
-                    child: const Text('Sold out', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(12)),
+                    child: const Text('Sold out', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                 ),
             ]),
@@ -201,9 +201,9 @@ class _Tile extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(11, 9, 11, 11),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+              Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               const SizedBox(height: 3),
-              Text(item.price, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.primary, fontWeight: FontWeight.w800, fontSize: 13.5)),
+              Text(item.price, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.primary, fontWeight: FontWeight.w800, fontSize: 14)),
             ]),
           ),
         ]),
@@ -281,7 +281,7 @@ class _ProductSheetState extends State<_ProductSheet> {
               maxLines: 3,
               decoration: const InputDecoration(hintText: 'Note for the seller — size, colour, address (optional)'),
             ),
-            Text('The order is sent in your chat. You can follow it in Orders.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+            Text('The order is sent in your chat. You can follow it in Orders.', style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -324,9 +324,9 @@ class _ProductSheetState extends State<_ProductSheet> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(it.title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+            Text(it.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
             const SizedBox(height: 6),
-            Text(it.price, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Brand.primary)),
+            Text(it.price, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.primary)),
             if (it.sold > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${it.sold} sold', style: TextStyle(color: Brand.muted, fontSize: 13))),
             if (it.description.isNotEmpty) ...[
               const SizedBox(height: 12),

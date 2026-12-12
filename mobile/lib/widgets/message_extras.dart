@@ -296,7 +296,7 @@ class ChecklistText extends StatelessWidget {
       if (items.length > 1)
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('$doneCount of ${items.length} done', style: TextStyle(fontSize: 11.5, color: base.color?.withValues(alpha: 0.6))),
+          child: Text('$doneCount of ${items.length} done', style: TextStyle(fontSize: 12, color: base.color?.withValues(alpha: 0.6))),
         ),
     ]);
   }

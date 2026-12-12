@@ -63,7 +63,7 @@ class _ChatThemeScreenState extends State<ChatThemeScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             child: SizedBox(
               height: 230,
               child: ChatThemeScope(

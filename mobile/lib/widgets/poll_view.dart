@@ -73,7 +73,7 @@ class _PollViewState extends State<PollView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(p.question, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
+          Text(p.question, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
           const SizedBox(height: 2),
           Text(p.isClosed ? 'Final results · $kind' : (p.closeAt != null ? '$kind · ${_endsIn(p.closeAt!)}' : kind),
               style: TextStyle(fontSize: 12, color: muted)),

@@ -166,7 +166,7 @@ class _PhoneRequiredScreenState extends State<PhoneRequiredScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          Text('Add the phone number you use on this phone.', style: TextStyle(fontSize: 15.5, color: scheme.onSurface)),
+          Text('Add the phone number you use on this phone.', style: TextStyle(fontSize: 16, color: scheme.onSurface)),
           const SizedBox(height: 20),
           InkWell(
             onTap: _busy ? null : _chooseCountry,
@@ -214,7 +214,7 @@ class _PhoneRequiredScreenState extends State<PhoneRequiredScreen> {
                   'SMS verification isn’t available in your country yet, so your account is verified by email.\n\n'
                   'Please enter your real number — Hushavia may ask you to verify it by SMS at any time. '
                   'Your number can’t be changed until it has been verified.',
-                  style: TextStyle(fontSize: 13.5, height: 1.45, color: dark ? const Color(0xFFF3E6C4) : const Color(0xFF5C4210)),
+                  style: TextStyle(fontSize: 14, height: 1.45, color: dark ? const Color(0xFFF3E6C4) : const Color(0xFF5C4210)),
                 ),
               ),
             ]),
@@ -227,7 +227,7 @@ class _PhoneRequiredScreenState extends State<PhoneRequiredScreen> {
           ),
           const SizedBox(height: 12),
           Text('Your number stays private: it isn’t shown on your profile or used to find you until it’s verified.',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: Brand.muted)),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Brand.muted)),
         ],
       ),
     );

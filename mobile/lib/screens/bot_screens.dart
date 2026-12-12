@@ -91,17 +91,17 @@ class _MyBotsScreenState extends State<MyBotsScreen> {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             onTap: _openBotForge,
             child: Ink(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(22)),
+              decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
                 const AppMascot(pose: TaviPose.think, size: 64),
                 const SizedBox(width: 14),
                 const Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('BotForge', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                    Text('BotForge', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                     SizedBox(height: 3),
                     Text('Create and manage bots right in a chat: /newbot, /mybots, /setcommands…',
                         style: TextStyle(color: Colors.white, fontSize: 13)),
@@ -169,9 +169,9 @@ Future<void> showTokenDialog(BuildContext context, String token, {String? classi
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.muted)),
+              Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.muted)),
               const SizedBox(height: 2),
-              SelectableText(value, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
+              SelectableText(value, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
             ]),
           ),
           IconButton(tooltip: 'Copy', icon: const Icon(Icons.copy_rounded, size: 18), onPressed: () => copy(ctx, value, what)),
@@ -186,11 +186,11 @@ Future<void> showTokenDialog(BuildContext context, String token, {String? classi
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Keep it secret — anyone with the key controls your bot. It is shown only now, copy it.'),
           box(ctx, 'HUSHAVIA KEY', token, 'Key'),
-          Text('Hushavia Bot API v2: ${AppConfig.serverUrl}/api/bots/v2/<method>, header X-Bot-Key', style: TextStyle(fontSize: 11.5, color: Brand.muted)),
+          Text('Hushavia Bot API v2: ${AppConfig.serverUrl}/api/bots/v2/<method>, header X-Bot-Key', style: TextStyle(fontSize: 12, color: Brand.muted)),
           if (classicToken != null) ...[
             const SizedBox(height: 14),
             const Text('Already have a bot?', style: TextStyle(fontWeight: FontWeight.w800)),
-            const Text('Bots built with popular bot libraries run on Hushavia by changing only the server address. Use these two values:', style: TextStyle(fontSize: 12.5)),
+            const Text('Bots built with popular bot libraries run on Hushavia by changing only the server address. Use these two values:', style: TextStyle(fontSize: 12)),
             box(ctx, 'SERVER ADDRESS', '${AppConfig.serverUrl}/api/classic', 'Address'),
             box(ctx, 'CLASSIC TOKEN', classicToken, 'Token'),
           ],
@@ -384,7 +384,7 @@ class _BotEditScreenState extends State<BotEditScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: (b.status == 'active' ? Brand.green : const Color(0xFFE5484D)).withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Text(b.status == 'active' ? 'Active' : 'Disabled',
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: b.status == 'active' ? Brand.green : const Color(0xFFE5484D))),

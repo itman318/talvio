@@ -93,7 +93,7 @@ class _LoginActivityScreenState extends State<LoginActivityScreen> {
                         blocked > 0
                             ? '$blocked blocked login attempt${blocked == 1 ? '' : 's'} in the last 60 days. If it wasn’t you, keep your login codes private and use a strong two-step password.'
                             : 'No suspicious activity. You’ll get an alert whenever a new device logs in.',
-                        style: const TextStyle(fontSize: 13.5, height: 1.35),
+                        style: const TextStyle(fontSize: 14, height: 1.35),
                       ),
                     ),
                   ]),
@@ -122,7 +122,7 @@ class _LoginActivityScreenState extends State<LoginActivityScreen> {
       leading: Container(
         width: 38,
         height: 38,
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(11)),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
         child: Icon(icon, color: color, size: 21),
       ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),

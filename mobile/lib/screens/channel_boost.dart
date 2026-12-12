@@ -47,7 +47,7 @@ Future<void> showChannelBoost(BuildContext context, Chat chat) async {
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Promote channel', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                      const Text('Promote channel', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 3),
                       Text(
                         until != null && until.isAfter(DateTime.now())

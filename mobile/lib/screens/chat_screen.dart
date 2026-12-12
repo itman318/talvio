@@ -80,6 +80,7 @@ import '../widgets/sticker_widgets.dart';
 import '../widgets/contact_card.dart';
 import '../widgets/emoji_status.dart';
 import '../widgets/signal_card.dart';
+import '../widgets/skeleton.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.chatId, this.initial, this.quote, this.jumpTo});
@@ -365,7 +366,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 bot == null ? 'Asking the bot…' : '@${bot['username']}${(bot['placeholder'] ?? '').toString().isNotEmpty ? ' · ${bot['placeholder']}' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Brand.muted),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.muted),
               ),
             ),
             if (_inlineLoading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -383,10 +384,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     : Container(
                         width: 40,
                         height: 40,
-                        decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(10)),
+                        decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(12)),
                         child: const Icon(Icons.article_rounded, color: Colors.white, size: 20),
                       ),
-                title: Text('${r['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                title: Text('${r['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 subtitle: '${r['description'] ?? ''}'.isEmpty ? null : Text('${r['description']}', maxLines: 2, overflow: TextOverflow.ellipsis),
                 onTap: () => _sendInline(r),
               ),
@@ -494,14 +495,14 @@ class _ChatScreenState extends State<ChatScreen> {
     Widget b(String tip, Widget child, String mark) => Tooltip(
           message: tip,
           child: InkWell(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             onTap: () => _wrapSelection(mark),
             child: SizedBox(width: 44, height: 38, child: Center(child: child)),
           ),
         );
     Widget act(String tip, Widget child, VoidCallback onTap) => Tooltip(
           message: tip,
-          child: InkWell(borderRadius: BorderRadius.circular(10), onTap: onTap, child: SizedBox(width: 44, height: 38, child: Center(child: child))),
+          child: InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: SizedBox(width: 44, height: 38, child: Center(child: child))),
         );
     return Container(
       margin: const EdgeInsets.fromLTRB(4, 0, 4, 6),
@@ -516,10 +517,10 @@ class _ChatScreenState extends State<ChatScreen> {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
-              b('Bold', const Text('B', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)), '**'),
-              b('Italic', const Text('I', style: TextStyle(fontSize: 17, fontStyle: FontStyle.italic, fontWeight: FontWeight.w600)), '_'),
-              b('Underline', const Text('U', style: TextStyle(fontSize: 17, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)), '++'),
-              b('Strikethrough', const Text('S', style: TextStyle(fontSize: 17, decoration: TextDecoration.lineThrough, fontWeight: FontWeight.w600)), '~'),
+              b('Bold', const Text('B', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)), '**'),
+              b('Italic', const Text('I', style: TextStyle(fontSize: 18, fontStyle: FontStyle.italic, fontWeight: FontWeight.w600)), '_'),
+              b('Underline', const Text('U', style: TextStyle(fontSize: 18, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)), '++'),
+              b('Strikethrough', const Text('S', style: TextStyle(fontSize: 18, decoration: TextDecoration.lineThrough, fontWeight: FontWeight.w600)), '~'),
               act('Quote', const Icon(Icons.format_quote_rounded, size: 21), _quoteSelection),
               act('Link', const Icon(Icons.link_rounded, size: 21), _linkSelection),
               b('Monospace', const Text('</>', style: TextStyle(fontSize: 14, fontFamily: 'monospace', fontWeight: FontWeight.w700)), '`'),
@@ -1050,7 +1051,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(13),
+                                borderRadius: BorderRadius.circular(12),
                                 gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
                                 boxShadow: [BoxShadow(color: colors.last.withValues(alpha: 0.19), blurRadius: 5, offset: const Offset(0, 2))],
                               ),
@@ -1381,7 +1382,7 @@ class _ChatScreenState extends State<ChatScreen> {
             padding: const EdgeInsets.only(right: 6),
             decoration: BoxDecoration(
               color: dark ? const Color(0xFF1C2033) : Colors.white,
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(color: Brand.primary.withValues(alpha: 0.25)),
             ),
             child: Row(children: [
@@ -1432,7 +1433,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(duration(pos > Duration.zero ? pos.inSeconds : _reviewSeconds),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
                     ]);
                   },
                 ),
@@ -2099,7 +2100,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (chat == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator()),
+        body: _error != null ? Center(child: Text(_error!)) : const MessagesSkeleton(),
       );
     }
     // locked & protected chats: no screenshots
@@ -2198,7 +2199,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           Padding(padding: const EdgeInsets.only(right: 3), child: Icon(activityIcon(store.typingAction(chat)), size: 14, color: Brand.primary)),
                         Flexible(
                           child: Text(typing.replaceAll('…', ''),
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Brand.primary)),
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Brand.primary)),
                         ),
                         const SizedBox(width: 4),
                         const TypingDots(size: 4),
@@ -2208,7 +2209,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: typing != null || chat.peer?.online == true ? FontWeight.w600 : FontWeight.w500,
                               color: typing != null ? Brand.primary : (chat.peer?.online == true ? Brand.accent : Brand.muted))),
                   ],
@@ -2323,7 +2324,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF2C46B) : const Color(0xFF8A5A12))),
                       const SizedBox(width: 8),
-                      Text('Connecting…', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF2C46B) : const Color(0xFF8A5A12))),
+                      Text('Connecting…', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFF2C46B) : const Color(0xFF8A5A12))),
                     ]),
                   ),
           ),
@@ -2480,7 +2481,7 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.shield_rounded, size: 16, color: warn),
                 const SizedBox(width: 6),
-                Flexible(child: Text(ScamGuard.title(kind), style: const TextStyle(color: warn, fontWeight: FontWeight.w700, fontSize: 12.5))),
+                Flexible(child: Text(ScamGuard.title(kind), style: const TextStyle(color: warn, fontWeight: FontWeight.w700, fontSize: 12))),
                 const SizedBox(width: 2),
                 const Icon(Icons.chevron_right_rounded, size: 16, color: warn),
               ]),
@@ -2505,7 +2506,7 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(child: Text(ScamGuard.title(kind), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
             ]),
             const SizedBox(height: 10),
-            Text(ScamGuard.tip(kind), style: const TextStyle(fontSize: 14.5, height: 1.4)),
+            Text(ScamGuard.tip(kind), style: const TextStyle(fontSize: 14, height: 1.4)),
             const SizedBox(height: 8),
             Text('${chat.title} is not in your contacts.', style: TextStyle(color: Brand.muted, fontSize: 13)),
             const SizedBox(height: 16),
@@ -2558,7 +2559,7 @@ class _ChatScreenState extends State<ChatScreen> {
         const Icon(Icons.keyboard_double_arrow_down_rounded, size: 16, color: Brand.primary),
         const SizedBox(width: 6),
         Text(_unreadAtOpen > 99 ? '99+ unread messages' : '$_unreadAtOpen unread message${_unreadAtOpen == 1 ? '' : 's'}',
-            style: const TextStyle(color: Brand.primary, fontWeight: FontWeight.w700, fontSize: 12.5)),
+            style: const TextStyle(color: Brand.primary, fontWeight: FontWeight.w700, fontSize: 12)),
       ]),
     );
   }
@@ -2663,7 +2664,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               constraints: const BoxConstraints(minWidth: 20),
-              decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(12)),
               child: Text(_newBelow > 99 ? '99+' : '$_newBelow',
                   textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
             ),
@@ -2676,7 +2677,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final top = (_topH > 0 ? _topH : MediaQuery.paddingOf(context).top + _headerH) + 6;
     final bottom = _bottomH + 6;
     Widget padded(Widget w) => Padding(padding: EdgeInsets.only(top: top, bottom: bottom), child: w);
-    if (_loading && messages.isEmpty) return padded(_slow ? const Center(child: CircularProgressIndicator()) : const SizedBox.shrink());
+    if (_loading && messages.isEmpty) return padded(_slow ? const MessagesSkeleton() : const SizedBox.shrink());
     if (messages.isEmpty && chat.isBot) {
       return padded(BotIntro(chat: chat, onStart: () => _store.sendText(chatId, '/start')));
     }
@@ -2871,7 +2872,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: const Icon(Icons.lock_rounded, color: Colors.white, size: 44),
           ),
           const SizedBox(height: 16),
-          const Text('This chat is locked', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const Text('This chat is locked', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Text('Use your fingerprint or screen lock to open it.', style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 20),
@@ -2915,7 +2916,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: const Icon(Icons.pin_rounded, color: Colors.white, size: 44),
           ),
           const SizedBox(height: 16),
-          const Text('This chat has a passcode', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const Text('This chat has a passcode', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 20),
           SizedBox(width: 220, child: AuroraButton(label: 'Enter passcode', icon: Icons.dialpad_rounded, onPressed: () => _enterCode(chat))),
           const SizedBox(height: 8),
@@ -3012,7 +3013,7 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: const BoxConstraints(maxWidth: 300),
         decoration: BoxDecoration(
           color: dark ? Colors.black.withValues(alpha: 0.35) : Colors.white.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: dark ? null : [BoxShadow(color: Brand.ink.withValues(alpha: 0.08), blurRadius: 24, offset: const Offset(0, 8))],
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -3024,7 +3025,7 @@ class _ChatScreenState extends State<ChatScreen> {
             Text('Tap Tavi to say hi', style: TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           Text(cleared != null ? '🧹 Chat history cleared' : (chat.isSavedMessages ? 'Your notes' : 'No messages yet'),
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
             cleared != null
@@ -3035,7 +3036,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ? 'Save notes, links and files here. Add #tags to find them later, or send a checklist.'
                     : (canSend ? 'Send a message or tap a greeting below.' : 'Nothing has been posted yet.'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.35, fontSize: 13.5),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.35, fontSize: 14),
           ),
           if (canSend && !chat.isSavedMessages) ...[
             const SizedBox(height: 14),
@@ -3201,7 +3202,7 @@ class _ChatScreenState extends State<ChatScreen> {
       child: DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: ConstrainedBox(
@@ -3326,7 +3327,7 @@ class _ChatScreenState extends State<ChatScreen> {
               textAlignVertical: TextAlignVertical.top,
               textCapitalization: TextCapitalization.sentences,
               enableIMEPersonalizedLearning: !context.read<AppPrefs>().incognitoKeyboard,
-              style: const TextStyle(fontSize: 17, height: 1.45),
+              style: const TextStyle(fontSize: 18, height: 1.45),
               decoration: const InputDecoration(border: InputBorder.none, filled: false, hintText: 'Write your message…'),
             ),
           ),
@@ -3464,7 +3465,7 @@ class _ChatScreenState extends State<ChatScreen> {
       margin: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: dark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFE9ECF3)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -3590,14 +3591,14 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: BorderRadius.circular(24),
                 onTap: () => _chatMenu('mute', chat),
                 child: SizedBox(
                   height: 50,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Icon(chat.isMuted ? Icons.notifications_active_outlined : Icons.notifications_off_outlined, size: 20, color: Brand.primary),
                     const SizedBox(width: 8),
-                    Text(chat.isMuted ? 'Unmute' : 'Mute', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: Brand.primary)),
+                    Text(chat.isMuted ? 'Unmute' : 'Mute', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Brand.primary)),
                   ]),
                 ),
               ),
@@ -3634,7 +3635,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Row(children: [
               Icon(chat.peer?.blockedMe == true || chat.peer?.blocked == true ? Icons.block_rounded : Icons.info_outline_rounded, color: Brand.muted, size: 22),
               const SizedBox(width: 10),
-              Expanded(child: Text(blockedText, style: TextStyle(color: Brand.muted, fontSize: 13.5, height: 1.3))),
+              Expanded(child: Text(blockedText, style: TextStyle(color: Brand.muted, fontSize: 14, height: 1.3))),
               if (blockedAction != null) blockedAction else const SizedBox(width: 6),
             ]),
           ),
@@ -3670,7 +3671,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 7),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           const Text('Replying privately', style: TextStyle(color: Brand.violet, fontWeight: FontWeight.w700, fontSize: 13)),
-                          Text(taliToPlain(quote.preview), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5)),
+                          Text(taliToPlain(quote.preview), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
                         ]),
                       ),
                     ),
@@ -3713,7 +3714,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 ),
                                 const SizedBox(height: 1),
                                 Text(_editing != null ? taliToPlain(banner.preview) : replyLabel(banner.type, banner.text, media: banner.media),
-                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5)),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
                               ]),
                             ),
                           ),
@@ -3763,7 +3764,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       padding: const EdgeInsets.only(left: 2, right: 4),
                       decoration: BoxDecoration(
                         color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1C2033) : Colors.white,
-                        borderRadius: BorderRadius.circular(26),
+                        borderRadius: BorderRadius.circular(24),
                         border: Border.all(color: (_recPaused ? Brand.amber : const Color(0xFFE5484D)).withValues(alpha: 0.3)),
                       ),
                       child: Row(children: [
@@ -3777,7 +3778,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         else
                           const RecordingDot(),
                         const SizedBox(width: 8),
-                        Text(duration(_recSeconds), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+                        Text(duration(_recSeconds), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
                         const SizedBox(width: 10),
                         Expanded(child: LiveWave(levels: _levels, color: _recPaused ? Brand.muted : Brand.primary)),
                         IconButton(

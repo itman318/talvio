@@ -107,7 +107,7 @@ class MessageBubble extends StatelessWidget {
     }
     switch (m.type) {
       case 'image':
-        return ClipRRect(borderRadius: BorderRadius.circular(10), child: MessageImage(message: m));
+        return ClipRRect(borderRadius: BorderRadius.circular(12), child: MessageImage(message: m));
       case 'video':
         return MessageVideo(message: m, isMine: isMine);
       case 'voice':
@@ -206,7 +206,7 @@ class MessageBubble extends StatelessWidget {
                 StickerView(message: m),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(color: Colors.black.withAlpha(175), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: Colors.black.withAlpha(175), borderRadius: BorderRadius.circular(12)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(messageTime(m.createdAt), style: const TextStyle(fontSize: 11, color: Colors.white)),
                   if (isMine) ...[const SizedBox(width: 3), _ticks(context, onOverlay: true)],
@@ -269,7 +269,7 @@ class MessageBubble extends StatelessWidget {
       if (m.viaBot != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 3),
-          child: Text('via @${m.viaBot}', style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 12.5)),
+          child: Text('via @${m.viaBot}', style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 12)),
         ),
       if (m.forwardedFromName != null)
         Padding(
@@ -308,12 +308,12 @@ class MessageBubble extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(m.replyTo!.senderName.isEmpty ? chat.title : m.replyTo!.senderName,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 12)),
                       Text(
                         replyLabel(m.replyTo!.type, m.replyTo!.text, deleted: m.replyTo!.deleted, media: m.replyTo!.media),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, color: textColor.withAlpha(215)),
+                        style: TextStyle(fontSize: 14, color: textColor.withAlpha(215)),
                       ),
                     ],
                   ),
@@ -335,7 +335,7 @@ class MessageBubble extends StatelessWidget {
             child: IgnorePointer(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(color: Colors.black.withAlpha(175), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: Colors.black.withAlpha(175), borderRadius: BorderRadius.circular(12)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (m.editedAt != null) const Text('edited · ', style: TextStyle(fontSize: 11, color: Colors.white)),
                   Text(messageTime(m.createdAt), style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600)),
@@ -348,12 +348,12 @@ class MessageBubble extends StatelessWidget {
       if (m.type != 'text' && hasText) const SizedBox(height: 4),
       if (hasText)
         if (m.type == 'text' && hasChecklist(m.text))
-          ChecklistText(message: m, canTick: isMine && !m.isLocal, style: TextStyle(fontSize: 15.5, height: 1.35, color: textColor))
+          ChecklistText(message: m, canTick: isMine && !m.isLocal, style: TextStyle(fontSize: 16, height: 1.35, color: textColor))
         else if (inlineMeta)
           Stack(children: [
             MessageText(
               m.text,
-              style: TextStyle(fontSize: 15.5, height: 1.35, color: textColor),
+              style: TextStyle(fontSize: 16, height: 1.35, color: textColor),
               onCommand: onCommand,
               // an invisible copy of the time keeps its place free at the end of the text
               trailing: WidgetSpan(
@@ -366,7 +366,7 @@ class MessageBubble extends StatelessWidget {
             Positioned(right: 0, bottom: 1.5, child: _metaRow(context, meta)),
           ])
         else
-          MessageText(m.text, style: TextStyle(fontSize: 15.5, height: 1.35, color: textColor), onCommand: onCommand),
+          MessageText(m.text, style: TextStyle(fontSize: 16, height: 1.35, color: textColor), onCommand: onCommand),
       if (m.linkPreview != null && m.type == 'text') LinkPreviewCard(data: m.linkPreview!, accent: accent),
       ReactionChips(message: m),
       if (m.inlineKeyboard.isNotEmpty) InlineKeyboard(message: m, botId: m.senderId, botName: m.sender?.name ?? chat.title),
@@ -379,14 +379,14 @@ class MessageBubble extends StatelessWidget {
             if (m.authorSignature != null) ...[
               Icon(Icons.edit_rounded, size: 12, color: meta),
               const SizedBox(width: 3),
-              Flexible(child: Text(m.authorSignature!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: meta, fontWeight: FontWeight.w600))),
+              Flexible(child: Text(m.authorSignature!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: meta, fontWeight: FontWeight.w600))),
             ],
             const Spacer(),
             const SizedBox(width: 10),
             if (m.tips > 0) ...[
               const CoinIcon(size: 13),
               const SizedBox(width: 3),
-              Text(fmtCoins(m.tips), style: TextStyle(fontSize: 11.5, color: meta, fontWeight: FontWeight.w700)),
+              Text(fmtCoins(m.tips), style: TextStyle(fontSize: 12, color: meta, fontWeight: FontWeight.w700)),
               const SizedBox(width: 8),
             ],
             if (!m.isLocal) ...[
@@ -396,9 +396,9 @@ class MessageBubble extends StatelessWidget {
             if (m.editedAt != null)
               GestureDetector(
                 onTap: m.isLocal ? null : () => showEditHistory(context, m),
-                child: Padding(padding: const EdgeInsets.only(right: 6), child: Text('edited', style: TextStyle(fontSize: 11.5, color: meta, fontStyle: FontStyle.italic))),
+                child: Padding(padding: const EdgeInsets.only(right: 6), child: Text('edited', style: TextStyle(fontSize: 12, color: meta, fontStyle: FontStyle.italic))),
               ),
-            Text(messageTime(m.createdAt), style: TextStyle(fontSize: 11.5, color: meta, fontFeatures: const [FontFeature.tabularFigures()])),
+            Text(messageTime(m.createdAt), style: TextStyle(fontSize: 12, color: meta, fontFeatures: const [FontFeature.tabularFigures()])),
             if (m.isLocal) ...[const SizedBox(width: 3), _ticks(context)],
           ]),
         ),

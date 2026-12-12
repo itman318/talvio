@@ -80,7 +80,7 @@ class _MonetizeScreenState extends State<MonetizeScreen> {
                     Icon(s['monetized'] == true ? Icons.verified_rounded : Icons.monetization_on_rounded, color: Colors.white, size: 32),
                     const SizedBox(height: 8),
                     Text(s['monetized'] == true ? 'This channel earns' : 'Earn from your channel',
-                        style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 4),
                     Text(
                       '• ${(s['shares'] as Map)['ads_percent']}% of the ad money for views in your channel\n'
@@ -101,7 +101,7 @@ class _MonetizeScreenState extends State<MonetizeScreen> {
                   ]),
                 ],
                 const SizedBox(height: 18),
-                const Text('Requirements', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                const Text('Requirements', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                 const SizedBox(height: 8),
                 Material(
                   color: card,
@@ -131,7 +131,7 @@ class _MonetizeScreenState extends State<MonetizeScreen> {
                   ),
                 const SizedBox(height: 10),
                 Text('Earnings come as coins. Channels that break the rules (fake views, scams, stolen content) lose monetization and their earnings can be removed.',
-                    textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12.5, height: 1.35)),
+                    textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12, height: 1.35)),
               ]),
             ),
     );
@@ -148,7 +148,7 @@ class _MonetizeScreenState extends State<MonetizeScreen> {
               Flexible(child: Text(fmtCoins(((v as num?) ?? 0).toInt()), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
             ]),
             const SizedBox(height: 2),
-            Text(label, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 11.5)),
+            Text(label, textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),
       );

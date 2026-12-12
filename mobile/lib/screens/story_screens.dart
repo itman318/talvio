@@ -86,7 +86,7 @@ class _StoryAvatar extends StatelessWidget {
               padding: const EdgeInsets.all(2.5),
               // Unseen stories get the Ember gradient ring; seen ones a quiet outline.
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(20),
                 gradient: ring == Brand.primary ? Brand.storyGradient : null,
                 border: ring == null || ring == Brand.primary ? null : Border.all(color: ring!, width: 2),
               ),
@@ -684,7 +684,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> with SingleTicker
                             padding: const EdgeInsets.only(bottom: 10),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(30)),
+                              decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(28)),
                               child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                                 for (final e in reactions)
                                   InkWell(

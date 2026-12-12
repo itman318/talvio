@@ -395,7 +395,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF15151C),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
@@ -465,7 +465,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     final e = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)), 
       context: context,
       backgroundColor: const Color(0xFF15151C),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         child: GridView.count(
           crossAxisCount: 8,
@@ -831,7 +831,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                       Positioned(right: -4, top: -2, child: Container(width: 7, height: 7, decoration: const BoxDecoration(color: Brand.primary, shape: BoxShape.circle))),
                   ]),
                   const SizedBox(height: 6),
-                  Text(a.$2, style: TextStyle(color: _adjustKey == a.$1 ? Brand.primary : Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  Text(a.$2, style: TextStyle(color: _adjustKey == a.$1 ? Brand.primary : Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
                 ]),
               ),
             ),
@@ -864,7 +864,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                     border: Border.all(color: _filter == i ? Brand.primary : Colors.transparent, width: 2.5),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(12),
                     child: Stack(fit: StackFit.expand, children: [
                       ColorFiltered(colorFilter: ColorFilter.matrix(_filters[i].$2.matrix()), child: RawImage(image: image, fit: BoxFit.cover, filterQuality: FilterQuality.low)),
                       if (_filters[i].$2.vignette > 0) CustomPaint(painter: _VignettePainter(_filters[i].$2.vignette)),
@@ -872,7 +872,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(_filters[i].$1, style: TextStyle(color: _filter == i ? Brand.primary : Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                Text(_filters[i].$1, style: TextStyle(color: _filter == i ? Brand.primary : Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
               ]),
             ),
           ),
@@ -955,7 +955,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                   Positioned(right: -5, top: -3, child: Container(width: 7, height: 7, decoration: const BoxDecoration(color: Brand.primary, shape: BoxShape.circle))),
               ]),
               const SizedBox(height: 4),
-              Text(active ? 'Done' : label, style: TextStyle(color: active ? Brand.primary : Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600)),
+              Text(active ? 'Done' : label, style: TextStyle(color: active ? Brand.primary : Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
             ]),
           ),
         ),
@@ -1077,7 +1077,7 @@ class _StyleChip extends StatelessWidget {
           ),
           child: Container(
             padding: style == _TextStyle.box ? const EdgeInsets.symmetric(horizontal: 6, vertical: 1) : null,
-            decoration: style == _TextStyle.box ? BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)) : null,
+            decoration: style == _TextStyle.box ? BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)) : null,
             child: Text('Aa', style: _textStyleFor(style, color, 15)),
           ),
         ),

@@ -214,7 +214,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               _remember(v);
               _run();
             },
-            style: const TextStyle(fontSize: 15.5),
+            style: const TextStyle(fontSize: 16),
             decoration: InputDecoration(
               hintText: widget.chatId != null ? 'Search in this chat' : 'Search people, groups, channels, bots…',
               border: InputBorder.none,
@@ -396,7 +396,7 @@ class _FilterChip extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 16, color: selected ? Colors.white : Brand.muted),
             const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: selected ? Colors.white : null)),
+            Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: selected ? Colors.white : null)),
           ]),
         ),
       ),
@@ -447,7 +447,7 @@ class _Hl extends StatelessWidget {
   }
 }
 
-const _titleStyle = TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5);
+const _titleStyle = TextStyle(fontWeight: FontWeight.w700, fontSize: 16);
 
 Widget _verified(bool v) => v ? const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified_rounded, size: 16, color: Brand.primary)) : const SizedBox.shrink();
 
@@ -474,7 +474,7 @@ class _MyChatTile extends StatelessWidget {
       trailing: chat.unreadCount > 0
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(12)),
               child: Text('${chat.unreadCount}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
             )
           : null,
@@ -573,7 +573,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(gradient: Brand.aurora, borderRadius: BorderRadius.circular(14)),
-        child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+        child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
       );
 }
 
@@ -604,13 +604,13 @@ class _ChannelCard extends StatelessWidget {
             Avatar(id: (info['chat_id'] as num).toInt(), name: '${info['title']}', url: url == null ? null : AppConfig.absolute(url), size: 58),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Flexible(child: Text('${info['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5))),
+              Flexible(child: Text('${info['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
               _verified(info['is_verified'] == true),
             ]),
-            Text(info['count_hidden'] == true ? 'Official' : '${compactNumber(n)} subscribers', style: TextStyle(fontSize: 11.5, color: Brand.muted)),
+            Text(info['count_hidden'] == true ? 'Official' : '${compactNumber(n)} subscribers', style: TextStyle(fontSize: 12, color: Brand.muted)),
             const Spacer(),
             info['is_member'] == true
-                ? const Text('Joined', style: TextStyle(color: Brand.green, fontWeight: FontWeight.w700, fontSize: 12.5))
+                ? const Text('Joined', style: TextStyle(color: Brand.green, fontWeight: FontWeight.w700, fontSize: 12))
                 : const _Pill('Join'),
           ]),
         ),

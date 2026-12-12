@@ -112,7 +112,7 @@ class VoiceChatScreen extends StatelessWidget {
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(vc.title.isNotEmpty ? vc.title : (vc.anyVideo ? 'Video chat' : 'Voice chat'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           Text('${vc.chatTitle} · ${vc.participants.length} ${vc.participants.length == 1 ? 'participant' : 'participants'}',
-              style: const TextStyle(fontSize: 12.5, color: Colors.white60)),
+              style: const TextStyle(fontSize: 12, color: Colors.white60)),
         ]),
         actions: [
           if (vc.canManage)
@@ -229,7 +229,7 @@ class VoiceChatScreen extends StatelessWidget {
         color: const Color(0xFF1A1D33),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(16),
         child: Stack(fit: StackFit.expand, children: [
           if (r != null)
             RTCVideoView(r, mirror: mirror, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
@@ -243,7 +243,7 @@ class VoiceChatScreen extends StatelessWidget {
               Flexible(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(12)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(p.muted ? Icons.mic_off_rounded : Icons.mic_rounded, size: 13, color: Colors.white),
                     const SizedBox(width: 4),
@@ -312,7 +312,7 @@ class VoiceChatScreen extends StatelessWidget {
           Text(isMe ? 'You' : p.user.firstName.isNotEmpty ? p.user.firstName : p.user.name,
               maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
           Text(p.handRaised ? 'wants to speak' : (p.speaking ? 'speaking' : (p.muted ? (p.canSpeak ? 'muted' : 'listening') : 'unmuted')),
-              style: TextStyle(color: p.speaking ? const Color(0xFF7DF3DB) : Colors.white38, fontSize: 11.5)),
+              style: TextStyle(color: p.speaking ? const Color(0xFF7DF3DB) : Colors.white38, fontSize: 12)),
         ]),
       ),
     );
@@ -367,7 +367,7 @@ class VoiceChatScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 8),
-      Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
+      Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
     ]);
   }
 }

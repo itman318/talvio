@@ -174,7 +174,7 @@ class _CryptoCardState extends State<CryptoCard> {
               padding: const EdgeInsets.only(top: 3),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('•  ', style: TextStyle(color: sub)),
-                Expanded(child: Text('$l', style: TextStyle(color: fg.withValues(alpha: .85), fontSize: 13.5))),
+                Expanded(child: Text('$l', style: TextStyle(color: fg.withValues(alpha: .85), fontSize: 14))),
               ]),
             ),
           const SizedBox(height: 8),
@@ -184,10 +184,10 @@ class _CryptoCardState extends State<CryptoCard> {
         ] else
           const SizedBox(height: 8),
         Text('$_amount ${c['symbol']}', style: TextStyle(color: fg, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-        Text('on $_network${c['testnet'] == true ? ' (test)' : ''} · to ${_short('${c['to']}')}', style: TextStyle(color: sub, fontSize: 12.5)),
+        Text('on $_network${c['testnet'] == true ? ' (test)' : ''} · to ${_short('${c['to']}')}', style: TextStyle(color: sub, fontSize: 12)),
         if ((c['note'] ?? '').toString().isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text('${c['note']}', style: TextStyle(color: fg, fontSize: 14.5)),
+          Text('${c['note']}', style: TextStyle(color: fg, fontSize: 14)),
         ],
         const SizedBox(height: 10),
         if (sent || paid)
@@ -196,7 +196,7 @@ class _CryptoCardState extends State<CryptoCard> {
             child: Row(children: [
               Icon(icon, size: 16, color: color),
               const SizedBox(width: 6),
-              Expanded(child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12.5))),
+              Expanded(child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12))),
               Icon(Icons.open_in_new_rounded, size: 14, color: sub),
             ]),
           )
@@ -206,10 +206,10 @@ class _CryptoCardState extends State<CryptoCard> {
                 color: c['testnet'] == true ? const Color(0xFFE0A43A) : const Color(0xFFE5484D)),
             const SizedBox(width: 6),
             Expanded(child: Text(c['testnet'] == true ? 'Test network — not real money' : 'Unverified token — this may not be real ${c['symbol']}',
-                style: TextStyle(color: c['testnet'] == true ? const Color(0xFFE0A43A) : const Color(0xFFE5484D), fontWeight: FontWeight.w700, fontSize: 12.5))),
+                style: TextStyle(color: c['testnet'] == true ? const Color(0xFFE0A43A) : const Color(0xFFE5484D), fontWeight: FontWeight.w700, fontSize: 12))),
           ])
         else if (widget.isMine)
-          Text(inv != null ? 'Not paid yet' : 'Waiting for payment', style: TextStyle(color: sub, fontSize: 12.5, fontStyle: FontStyle.italic)),
+          Text(inv != null ? 'Not paid yet' : 'Waiting for payment', style: TextStyle(color: sub, fontSize: 12, fontStyle: FontStyle.italic)),
         // the transfer that paid it failed on the network: the payer can pay again
         if (paid && !widget.isMine && (_check == CardCheck.failed || _check == CardCheck.mismatch || _check == CardCheck.oldTransfer)) const SizedBox(height: 8),
         if (!sent && !widget.isMine && (!paid || _check == CardCheck.failed || _check == CardCheck.mismatch || _check == CardCheck.oldTransfer))

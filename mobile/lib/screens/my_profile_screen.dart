@@ -27,6 +27,7 @@ import 'story_screens.dart' show HighlightsRow, MyHighlightsScreen;
 import '../widgets/emoji_status.dart';
 import '../widgets/profile_tags.dart';
 import 'folder_support_screens.dart' show NewTicketScreen;
+import '../widgets/skeleton.dart';
 
 /// "Finish your profile": shown until photo, username, bio and birthday are set.
 Widget _completeCard(BuildContext context, AppUser me, VoidCallback edit) {
@@ -87,7 +88,7 @@ class MyProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final me = context.watch<AuthState>().me;
-    if (me == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (me == null) return const Scaffold(body: ProfileSkeleton());
     void go(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     final link = (me.username ?? '').isEmpty ? null : publicChatLink(me.username!);
     final top = MediaQuery.viewPaddingOf(context).top; // the tab bar may have removed padding.top
@@ -122,11 +123,11 @@ class MyProfileScreen extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Your profile shows a warning', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: Color(0xFFE5484D))),
+                  const Text('Your profile shows a warning', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFFE5484D))),
                   const SizedBox(height: 8),
                   ProfileTags(me.tags.where((t) => TagLook.all[t]?.warning == true)),
                   const SizedBox(height: 8),
-                  const Text('People who open your profile or chat with you see it. If you think it’s a mistake, tell us what happened.', style: TextStyle(fontSize: 13.5, height: 1.35)),
+                  const Text('People who open your profile or chat with you see it. If you think it’s a mistake, tell us what happened.', style: TextStyle(fontSize: 14, height: 1.35)),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
@@ -267,15 +268,15 @@ class _InfoRow extends StatelessWidget {
           child: Row(children: [
             Container(
               width: 36, height: 36,
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
               child: Icon(icon, size: 19, color: color),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 1),
-                Text(caption, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text(caption, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ]),
             ),
             const SizedBox(width: 8),
@@ -343,12 +344,13 @@ class _StatsStripState extends State<_StatsStrip> {
           light: widget.onCard,
           icon: Icons.workspace_premium_rounded,
           color: Brand.premium,
-          value: widget.me.isPremium ? 'Active' : (auth.plusAvailable ? 'Get it' : 'Soon'),
+          // each tile shows a state, like the coin balance next to it (not a button word)
+          value: widget.me.isPremium ? 'Active' : (auth.plusAvailable ? 'Off' : 'Soon'),
           label: 'Plus',
           onTap: () => go(const PremiumScreen()),
         ),
       if (auth.feature('wallet'))
-        _Stat(light: widget.onCard, icon: Icons.account_balance_wallet_rounded, color: const Color(0xFF12B89C), value: 'Open', label: 'Wallet', onTap: () => go(const WalletScreen())),
+        _Stat(light: widget.onCard, icon: Icons.account_balance_wallet_rounded, color: const Color(0xFF12B89C), value: 'USDT', label: 'Wallet', onTap: () => go(const WalletScreen())),
     ];
     if (tiles.isEmpty) return const SizedBox.shrink();
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -392,13 +394,13 @@ class _Stat extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, maxLines: 1, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: light ? Colors.white : null, fontFeatures: const [FontFeature.tabularFigures()])),
+            child: Text(value, maxLines: 1, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: light ? Colors.white : null, fontFeatures: const [FontFeature.tabularFigures()])),
           ),
           const SizedBox(height: 3),
           Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 13.5, color: color),
             const SizedBox(width: 4),
-            Text(label, maxLines: 1, style: TextStyle(fontSize: 12.5, color: light ? Colors.white.withValues(alpha: 0.65) : Brand.muted, fontWeight: FontWeight.w600)),
+            Text(label, maxLines: 1, style: TextStyle(fontSize: 12, color: light ? Colors.white.withValues(alpha: 0.65) : Brand.muted, fontWeight: FontWeight.w600)),
           ]),
         ]),
       ),
@@ -432,7 +434,7 @@ class _Header extends StatelessWidget {
                 child: Icon(icon, size: 22, color: main ? const Color(0xFF151A2E) : Colors.white),
               ),
               const SizedBox(height: 4),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.85))),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.85))),
             ]),
           ),
         ),
@@ -478,7 +480,7 @@ class _Header extends StatelessWidget {
               child: Column(children: [
                 Row(children: [
                   const SizedBox(width: 8),
-                  const Expanded(child: Text('Profile', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.5))),
+                  const Expanded(child: Text('Profile', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.5))),
                   IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined, color: Colors.white), onPressed: onSettings),
                 ]),
                 const SizedBox(height: 8),
@@ -519,12 +521,12 @@ class _Header extends StatelessWidget {
                     onTap: me.username == null ? onEdit : null,
                     child: Text(me.username != null ? '@${me.username}' : 'Add a username',
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.7))),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.7))),
                   )),
                   const SizedBox(width: 10),
                   const DecoratedBox(decoration: BoxDecoration(color: Color(0xFF3FE0C0), shape: BoxShape.circle), child: SizedBox(width: 7, height: 7)),
                   const SizedBox(width: 5),
-                  const Text('online', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF3FE0C0))),
+                  const Text('online', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF3FE0C0))),
                 ]),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
@@ -534,7 +536,7 @@ class _Header extends StatelessWidget {
                         textAlign: TextAlign.center,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14.5, height: 1.4, color: Colors.white.withValues(alpha: me.bio.isEmpty ? 0.6 : 0.85), fontWeight: me.bio.isEmpty ? FontWeight.w600 : FontWeight.w400)),
+                        style: TextStyle(fontSize: 14, height: 1.4, color: Colors.white.withValues(alpha: me.bio.isEmpty ? 0.6 : 0.85), fontWeight: me.bio.isEmpty ? FontWeight.w600 : FontWeight.w400)),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -607,7 +609,7 @@ class _Line extends StatelessWidget {
           child: Row(children: [
             Icon(icon, size: 22, color: Brand.primary),
             const SizedBox(width: 14),
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600))),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
             Icon(Icons.chevron_right_rounded, size: 21, color: scheme.onSurfaceVariant.withValues(alpha: 0.45)),
           ]),
         ),

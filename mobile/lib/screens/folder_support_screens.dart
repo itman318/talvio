@@ -198,7 +198,7 @@ Widget _statusChip(String status) {
   final (label, color) = _status(status);
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-    decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(10)),
+    decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
     child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
   );
 }
@@ -273,7 +273,7 @@ class _SupportListScreenState extends State<SupportListScreen> {
           Container(
             width: 42,
             height: 42,
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(13)),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
             child: Icon(icon, color: color, size: 22),
           ),
           if (x.unread)
@@ -294,7 +294,7 @@ class _SupportListScreenState extends State<SupportListScreen> {
             const SizedBox(width: 6),
             Text('#${x.number}', style: TextStyle(fontSize: 12, color: Brand.muted, fontWeight: FontWeight.w600)),
             const SizedBox(width: 6),
-            Expanded(child: Text(x.lastMessage ?? label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+            Expanded(child: Text(x.lastMessage ?? label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
           ]),
         ),
         onTap: () async {
@@ -321,7 +321,7 @@ class _SupportListScreenState extends State<SupportListScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('How can we help?', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                          Text('How can we help?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                           SizedBox(height: 3),
                           Text('Open a request to read replies and message our support team.', style: TextStyle(fontSize: 13, color: Brand.muted)),
                         ]),
@@ -348,7 +348,7 @@ class _SupportListScreenState extends State<SupportListScreen> {
                                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                                   Icon(e.value.$2, color: e.value.$3, size: 24),
                                   const SizedBox(height: 6),
-                                  Text(e.value.$1, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.15)),
+                                  Text(e.value.$1, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.15)),
                                 ]),
                               ),
                             ),
@@ -593,7 +593,7 @@ class _TicketScreenState extends State<TicketScreen> {
               border: mine ? null : Border.all(color: Theme.of(context).brightness == Brightness.dark ? Colors.white12 : const Color(0xFFE8EBF2), width: 0.8),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (!mine) const Text('Hushavia Support', style: TextStyle(fontWeight: FontWeight.w800, color: Brand.primary, fontSize: 12.5)),
+              if (!mine) const Text('Hushavia Support', style: TextStyle(fontWeight: FontWeight.w800, color: Brand.primary, fontSize: 12)),
               if (m.mediaUrl != null) ...[
                 const SizedBox(height: 4),
                 _SupportPicture(message: m),

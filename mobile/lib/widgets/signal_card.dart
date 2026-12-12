@@ -127,7 +127,9 @@ class SignalCard extends StatelessWidget {
     return GestureDetector(
       onTap: canManage ? () => _manage(context, s) : null,
       child: Container(
-        width: 270,
+        // fills the bubble (a channel post is wide), but never wider than reads well
+        width: double.infinity,
+        constraints: const BoxConstraints(maxWidth: 380),
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
         decoration: BoxDecoration(
@@ -140,14 +142,16 @@ class SignalCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(color: side, borderRadius: BorderRadius.circular(8)),
-              child: Text(sell ? 'SELL' : 'BUY', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 0.6)),
+              child: Text(sell ? 'SELL' : 'BUY', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: 0.6)),
             ),
             const SizedBox(width: 9),
-            Expanded(child: Text('${s['symbol']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink))),
+            Expanded(child: Text('${s['symbol']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: isMine ? Colors.white.withValues(alpha: 0.22) : statusColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
-              child: Text(statusText, style: TextStyle(color: isMine ? Colors.white : statusColor, fontWeight: FontWeight.w700, fontSize: 12)),
+              // on dark cards the chip is lighter and stronger so "Won" / "Lost" stays readable
+              decoration: BoxDecoration(color: isMine ? Colors.white.withValues(alpha: 0.22) : statusColor.withValues(alpha: dark ? 0.24 : 0.14), borderRadius: BorderRadius.circular(20)),
+              child: Text(statusText,
+                  style: TextStyle(color: isMine ? Colors.white : dark ? Color.lerp(statusColor, Colors.white, 0.35) : statusColor, fontWeight: FontWeight.w700, fontSize: 12)),
             ),
           ]),
           const SizedBox(height: 8),
@@ -195,7 +199,7 @@ class SignalCard extends StatelessWidget {
                 closedAt == null
                     ? 'Opened ${_when(message.createdAt)}'
                     : 'Opened ${_when(message.createdAt)} · Closed ${_when(closedAt)} · ${_span(closedAt.difference(message.createdAt))}',
-                style: TextStyle(fontSize: 11.5, color: soft),
+                style: TextStyle(fontSize: 12, color: soft),
               ),
             ),
           ]),
@@ -205,7 +209,7 @@ class SignalCard extends StatelessWidget {
               child: Row(children: [
                 Icon(Icons.touch_app_rounded, size: 14, color: soft),
                 const SizedBox(width: 4),
-                Text('Tap to mark a target or the stop loss', style: TextStyle(fontSize: 11.5, color: soft)),
+                Text('Tap to mark a target or the stop loss', style: TextStyle(fontSize: 12, color: soft)),
               ]),
             ),
         ]),
@@ -394,7 +398,7 @@ Future<void> composeSignal(BuildContext context, int chatId) async {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              const Text('New trade signal', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const Text('New trade signal', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 14),
               SegmentedButton<String>(
                 segments: const [
@@ -585,7 +589,9 @@ class SignalUpdateView extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 270,
+        // fills the bubble (a channel post is wide), but never wider than reads well
+        width: double.infinity,
+        constraints: const BoxConstraints(maxWidth: 380),
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
         decoration: BoxDecoration(
@@ -604,21 +610,21 @@ class SignalUpdateView extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Row(children: [
-                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink))),
+                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink))),
                   if (showResult)
                     Container(
                       margin: const EdgeInsets.only(left: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(color: (result.$3 > 0 ? green : red).withValues(alpha: mine ? 0.2 : 0.14), borderRadius: BorderRadius.circular(8)),
                       child: Text(result.$1,
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: result.$3 > 0 ? green : red, fontFeatures: const [FontFeature.tabularFigures()])),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: result.$3 > 0 ? green : red, fontFeatures: const [FontFeature.tabularFigures()])),
                     ),
                 ]),
                 const SizedBox(height: 2),
                 Text(line,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: soft, fontFeatures: const [FontFeature.tabularFigures()])),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: soft, fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
             ),
           ]),
@@ -630,12 +636,12 @@ class SignalUpdateView extends StatelessWidget {
                 Expanded(
                   child: Container(
                     height: 5,
-                    decoration: BoxDecoration(color: k < hit ? green : soft.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(3)),
+                    decoration: BoxDecoration(color: k < hit ? green : soft.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
               ],
               const SizedBox(width: 8),
-              Text(hit >= targets ? 'All targets' : '$hit of $targets', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: hit >= targets ? green : soft)),
+              Text(hit >= targets ? 'All targets' : '$hit of $targets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: hit >= targets ? green : soft)),
             ]),
           ],
         ]),

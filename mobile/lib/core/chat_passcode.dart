@@ -138,7 +138,7 @@ class _PinPadState extends State<_PinPad> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(widget.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          Text(widget.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           if (widget.subtitle != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.subtitle!, style: TextStyle(color: Brand.muted))),
           const SizedBox(height: 18),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [

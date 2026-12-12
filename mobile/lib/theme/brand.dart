@@ -123,12 +123,12 @@ class Brand {
         indicatorColor: dark ? primaryLight : primary,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
-        labelStyle: const TextStyle(fontFamily: font, fontWeight: FontWeight.w700, fontSize: 14.5),
-        unselectedLabelStyle: const TextStyle(fontFamily: font, fontWeight: FontWeight.w600, fontSize: 14.5),
+        labelStyle: const TextStyle(fontFamily: font, fontWeight: FontWeight.w700, fontSize: 14),
+        unselectedLabelStyle: const TextStyle(fontFamily: font, fontWeight: FontWeight.w600, fontSize: 14),
       ),
       tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(color: dark ? const Color(0xFF262B49) : ink, borderRadius: BorderRadius.circular(10)),
-        textStyle: const TextStyle(fontFamily: font, color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),
+        decoration: BoxDecoration(color: dark ? const Color(0xFF262B49) : ink, borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontFamily: font, color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         waitDuration: const Duration(milliseconds: 400),
       ),
@@ -151,7 +151,7 @@ class Brand {
         surfaceTintColor: Colors.transparent,
         backgroundColor: bg,
         foregroundColor: scheme.onSurface,
-        titleTextStyle: TextStyle(fontFamily: font, fontSize: 21, fontWeight: FontWeight.w700, color: scheme.onSurface, letterSpacing: -0.5),
+        titleTextStyle: TextStyle(fontFamily: font, fontSize: 20, fontWeight: FontWeight.w700, color: scheme.onSurface, letterSpacing: -0.5),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
@@ -206,8 +206,8 @@ class Brand {
         prefixIconColor: WidgetStateColor.resolveWith((st) => st.contains(WidgetState.focused) ? scheme.primary : scheme.onSurfaceVariant),
         suffixIconColor: scheme.onSurfaceVariant,
         helperStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-        counterStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11.5),
-        errorStyle: TextStyle(color: dark ? const Color(0xFFFF6369) : const Color(0xFFC62F35), fontSize: 12.5, fontWeight: FontWeight.w600),
+        counterStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+        errorStyle: TextStyle(color: dark ? const Color(0xFFFF6369) : const Color(0xFFC62F35), fontSize: 12, fontWeight: FontWeight.w600),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       ),
       cardTheme: CardThemeData(
@@ -246,15 +246,15 @@ class Brand {
       listTileTheme: ListTileThemeData(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         iconColor: scheme.onSurfaceVariant,
-        titleTextStyle: TextStyle(fontFamily: font, fontSize: 15.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
-        subtitleTextStyle: TextStyle(fontFamily: font, fontSize: 13.5, color: scheme.onSurfaceVariant),
+        titleTextStyle: TextStyle(fontFamily: font, fontSize: 16, fontWeight: FontWeight.w600, color: scheme.onSurface),
+        subtitleTextStyle: TextStyle(fontFamily: font, fontSize: 14, color: scheme.onSurfaceVariant),
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant.withValues(alpha: 0.7), thickness: 0.8, space: 1),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        titleTextStyle: TextStyle(fontFamily: font, fontSize: 19, fontWeight: FontWeight.w800, color: scheme.onSurface),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        titleTextStyle: TextStyle(fontFamily: font, fontSize: 20, fontWeight: FontWeight.w800, color: scheme.onSurface),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: surface,
@@ -266,7 +266,7 @@ class Brand {
         color: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: scheme.outlineVariant)),
-        textStyle: TextStyle(fontFamily: font, fontSize: 14.5, color: scheme.onSurface),
+        textStyle: TextStyle(fontFamily: font, fontSize: 14, color: scheme.onSurface),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -283,7 +283,7 @@ class Brand {
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? primary : null),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       radioTheme: RadioThemeData(fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? primary : scheme.onSurfaceVariant)),
     );

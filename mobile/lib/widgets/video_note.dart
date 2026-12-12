@@ -127,7 +127,7 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble> {
               bottom: s * 0.1,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(12)),
                 child: Text(duration(secs), style: const TextStyle(color: Colors.white, fontSize: 12)),
               ),
             ),

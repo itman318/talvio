@@ -83,7 +83,7 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen> {
             'A proxy helps when Hushavia is slow or blocked on your network. All your messages, calls signalling, photos '
             'and files go through it. Only use proxies you trust — the owner can see when and how much you connect '
             '(not what you write in secret chats). If some photos don’t load right after switching, reopen the app.',
-            style: TextStyle(color: Brand.muted, fontSize: 12.5),
+            style: TextStyle(color: Brand.muted, fontSize: 12),
           ),
         ),
       ]),
@@ -216,7 +216,7 @@ Future<void> confirmAddProxy(BuildContext context, ProxyServer p) async {
           if (p.username.isNotEmpty) _row('Username', p.username),
           if (p.password.isNotEmpty) _row('Password', '••••••'),
           const SizedBox(height: 10),
-          Text('Only connect to proxies you trust.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+          Text('Only connect to proxies you trust.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 12)),
           const SizedBox(height: 14),
           AuroraButton(label: 'Connect proxy', icon: Icons.link_rounded, onPressed: () => Navigator.pop(ctx, true)),
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),

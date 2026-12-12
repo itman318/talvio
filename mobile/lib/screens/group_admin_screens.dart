@@ -111,7 +111,7 @@ Future<int?> pickRestriction(BuildContext context, {required String name, requir
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Align(alignment: Alignment.centerLeft, child: Text('Mute $name in this group', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          child: Align(alignment: Alignment.centerLeft, child: Text('Mute $name in this group', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
         ),
         for (final (m, label) in const [(60, 'For 1 hour'), (1440, 'For 1 day'), (10080, 'For 1 week'), (525600, 'For 1 year')])
           ListTile(leading: const Icon(Icons.volume_off_rounded), title: Text(label), onTap: () => Navigator.pop(ctx, m)),
@@ -259,7 +259,7 @@ class _RecentActionsScreenState extends State<RecentActionsScreen> {
                       final (icon, color, text) = _describe(e);
                       return ListTile(
                         leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.14), child: Icon(icon, color: color, size: 20)),
-                        title: Text(text, style: const TextStyle(fontSize: 14.5)),
+                        title: Text(text, style: const TextStyle(fontSize: 14)),
                         subtitle: Text(fmt.format(DateTime.parse('${e['created_at']}').toLocal())),
                       );
                     },
@@ -798,7 +798,7 @@ Future<void> pickChannelCategory(BuildContext context, Chat chat) async {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Align(alignment: Alignment.centerLeft, child: Text('Category in the channel directory', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            child: Align(alignment: Alignment.centerLeft, child: Text('Category in the channel directory', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
           ),
           for (final e in channelCategories.entries)
             ListTile(
@@ -953,7 +953,7 @@ class _ChannelDirectoryScreenState extends State<ChannelDirectoryScreen> {
                                 margin: const EdgeInsets.only(left: 6),
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                 decoration: BoxDecoration(color: Brand.violet.withValues(alpha: .14), borderRadius: BorderRadius.circular(6)),
-                                child: const Text('Promoted', style: TextStyle(color: Brand.violet, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                                child: const Text('Promoted', style: TextStyle(color: Brand.violet, fontSize: 10, fontWeight: FontWeight.w800)),
                               ),
                           ]),
                           subtitle: Text(
@@ -1178,7 +1178,7 @@ class _GroupProtectionScreenState extends State<GroupProtectionScreen> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
           child: Text('Admins and the owner are never limited. Everything here is also logged in Recent actions.',
-              style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+              style: TextStyle(color: Brand.muted, fontSize: 12)),
         ),
       ]),
     );
@@ -1225,7 +1225,7 @@ class MemberPermissionsScreen extends StatelessWidget {
         ]),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Text('Text messages are always allowed. Admins can send everything.', style: TextStyle(color: Brand.muted, fontSize: 12.5)),
+          child: Text('Text messages are always allowed. Admins can send everything.', style: TextStyle(color: Brand.muted, fontSize: 12)),
         ),
       ]),
     );

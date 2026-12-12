@@ -91,12 +91,12 @@ class _DepositScreenState extends State<DepositScreen> {
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
                 Container(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                  decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(22)),
+                  decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
                   child: Column(children: [
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Text('1 USDT = ', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                      const Text('1 USDT = ', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                       const CoinIcon(size: 20),
-                      Text(' ${d['coins_per_usdt']} coins', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      Text(' ${d['coins_per_usdt']} coins', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                     ]),
                     const SizedBox(height: 4),
                     Text('Send USDT on ${d['network_name']} only', style: TextStyle(color: Brand.muted, fontSize: 13)),
@@ -149,7 +149,7 @@ class _DepositScreenState extends State<DepositScreen> {
                         '• Only USDT on ${d['network_name']}. Other coins or networks are lost.\n'
                         '• Smallest deposit: ${d['min_usd']} USDT. Less gives no coins.\n'
                         '• From an exchange (Binance, etc.) choose the network “BSC / BEP-20”.',
-                        style: const TextStyle(fontSize: 13.5, height: 1.45)),
+                        style: const TextStyle(fontSize: 14, height: 1.45)),
                   ]),
                 ),
                 const SizedBox(height: 14),
@@ -161,7 +161,7 @@ class _DepositScreenState extends State<DepositScreen> {
                 ),
                 if ((d['deposits'] as List? ?? const []).isNotEmpty) ...[
                   const SizedBox(height: 20),
-                  const Text('Deposits', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  const Text('Deposits', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                   const SizedBox(height: 8),
                   Material(
                     color: card,
