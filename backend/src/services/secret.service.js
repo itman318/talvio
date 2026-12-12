@@ -96,9 +96,22 @@ async function create(userId, sessionId, body = {}) {
   if (peerId === userId) throw badRequest('invalid_input', 'You can’t start a vault chat with yourself');
   const me = await db.one('SELECT * FROM users WHERE id = $1', [userId]);
   moderation.assertNotRestricted(me);
-  const peer = await db.one('SELECT id, status, is_bot FROM users WHERE id = $1', [peerId]);
+  const peer = await db.one('SELECT id, status, is_bot, first_name, privacy_messages FROM users WHERE id = $1', [peerId]);
   if (!peer || peer.status !== 'active' || peer.is_bot) throw notFound('user_not_found', 'User not found');
   if (await userService.isBlockedEither(userId, peerId)) throw forbidden('blocked', 'You can’t start a vault chat with this user');
+  // "Who can message me: My contacts" covers vault chats too (the same test as for a normal first message)
+  if (peer.privacy_messages === 'contacts') {
+    const ok = await db.one(
+      `SELECT (EXISTS (SELECT 1 FROM contacts WHERE owner_id = $2 AND contact_id = $1)
+               OR EXISTS (SELECT 1 FROM privacy_exceptions WHERE owner_id = $2 AND target_id = $1 AND setting = 'messages' AND allow)
+               OR EXISTS (SELECT 1 FROM messages m JOIN chats c ON c.id = m.chat_id AND c.type = 'private'
+                           JOIN chat_members a ON a.chat_id = c.id AND a.user_id = $1
+                          WHERE m.sender_id = $2 AND m.type <> 'system'))
+         AND NOT EXISTS (SELECT 1 FROM privacy_exceptions WHERE owner_id = $2 AND target_id = $1 AND setting = 'messages' AND NOT allow) AS ok`,
+      [userId, peerId],
+    );
+    if (!ok.ok) throw forbidden('privacy_messages', `${peer.first_name || 'This user'} only accepts messages from their contacts`);
+  }
   rateLimit.enforce(`secret:new:${userId}`, 10, 60 * 60 * 1000, 'You started too many vault chats. Try again later.');
   const open = await db.one(
     `SELECT count(*)::int AS n FROM secret_chats WHERE status <> 'closed' AND (initiator_session_id = $1 OR peer_session_id = $1)`,

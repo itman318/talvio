@@ -168,6 +168,10 @@ test('validation: keys, ciphertext size, timer values, self & blocked users, fea
   await users.block(C.id, A.id);
   await rejects(secret.create(A.id, A.sid, { user_id: C.id, public_key: keyPair().pub }), 'blocked');
   await users.unblock(C.id, A.id);
+  // "who can message me: my contacts" stops strangers starting a vault chat too
+  await db.query(`UPDATE users SET privacy_messages = 'contacts' WHERE id = $1`, [C.id]);
+  await rejects(secret.create(A.id, A.sid, { user_id: C.id, public_key: keyPair().pub }), 'privacy_messages');
+  await db.query(`UPDATE users SET privacy_messages = 'everyone' WHERE id = $1`, [C.id]);
 
   const { secret_chat: sc } = await secret.create(A.id, A.sid, { user_id: C.id, public_key: keyPair().pub });
   await secret.accept(C.id, C.sid, sc.id, { public_key: keyPair().pub });

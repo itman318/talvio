@@ -697,7 +697,11 @@ class SecretStore extends ChangeNotifier {
   Future<void> deleteMessages(int chatId, List<SecretMessage> list, {bool forBoth = true}) async {
     final ids = list.map((m) => m.serverId).whereType<int>().toList();
     if (forBoth && ids.isNotEmpty && chats[chatId]?.isActive == true) {
-      await services.socket.request('secret:delete', {'secret_chat_id': chatId, 'message_ids': ids}).catchError((_) => <String, dynamic>{});
+      // the server takes up to 500 at a time (Clear history can send more)
+      for (var i = 0; i < ids.length; i += 500) {
+        final part = ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
+        await services.socket.request('secret:delete', {'secret_chat_id': chatId, 'message_ids': part}).catchError((_) => <String, dynamic>{});
+      }
     }
     for (final m in list) {
       _deleteFile(m);
