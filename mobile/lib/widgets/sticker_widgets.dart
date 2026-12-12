@@ -272,8 +272,16 @@ class _GifViewState extends State<GifView> {
             constraints: const BoxConstraints(maxWidth: 240, maxHeight: 260),
             child: AspectRatio(
               aspectRatio: (w > 0 && h > 0) ? w / h : 1.3,
-              child: Image.network(url, fit: BoxFit.cover, gaplessPlayback: true,
-                  errorBuilder: (_, __, ___) => Container(color: Colors.black12, child: const Center(child: Icon(Icons.gif_box_outlined)))),
+              // kept on the phone (not fetched again on every open) and decoded at the size shown
+              child: CachedNetworkImage(
+                imageUrl: url,
+                cacheManager: imageStore,
+                fit: BoxFit.cover,
+                memCacheWidth: (240 * MediaQuery.devicePixelRatioOf(context)).round(),
+                fadeInDuration: Duration.zero,
+                placeholder: (_, __) => const ColoredBox(color: Color(0x14000000)),
+                errorWidget: (_, __, ___) => Container(color: Colors.black12, child: const Center(child: Icon(Icons.gif_box_outlined))),
+              ),
             ),
           ),
           Positioned(
@@ -995,8 +1003,15 @@ class _GifPanelState extends State<GifPanel> {
                         borderRadius: BorderRadius.circular(12),
                         child: ColoredBox(
                           color: placeholder,
-                          child: Image.network('${g['preview']}', fit: BoxFit.cover, gaplessPlayback: true,
-                              errorBuilder: (_, __, ___) => Center(child: Icon(Icons.gif_box_outlined, color: Brand.muted))),
+                          // a grid of moving pictures: each one small in memory and kept on the phone
+                          child: CachedNetworkImage(
+                            imageUrl: '${g['preview']}',
+                            cacheManager: imageStore,
+                            fit: BoxFit.cover,
+                            memCacheWidth: (180 * MediaQuery.devicePixelRatioOf(context)).round(),
+                            fadeInDuration: Duration.zero,
+                            errorWidget: (_, __, ___) => Center(child: Icon(Icons.gif_box_outlined, color: Brand.muted)),
+                          ),
                         ),
                       ),
                     );
@@ -1249,12 +1264,19 @@ class _StickerPackScreenState extends State<StickerPackScreen> {
 }
 
 /// Network image for stickers and pack covers.
-Widget netImage(String url, {BoxFit? fit, ImageErrorWidgetBuilder? errorBuilder}) => CachedNetworkImage(
-      cacheManager: imageStore,
-      imageUrl: url, // stickers are kept on the phone: a pack opens instantly the second time
-      fit: fit,
-      fadeInDuration: const Duration(milliseconds: 120),
-      errorWidget: errorBuilder == null ? null : (ctx, _, err) => errorBuilder(ctx, err, null),
+Widget netImage(String url, {BoxFit? fit, ImageErrorWidgetBuilder? errorBuilder}) => LayoutBuilder(
+      // decoded at the size it is shown (a 512 px sticker drawn at 80 px needs a fraction of the memory)
+      builder: (context, box) {
+        final side = box.maxWidth.isFinite ? box.maxWidth : (box.maxHeight.isFinite ? box.maxHeight : 200.0);
+        return CachedNetworkImage(
+          cacheManager: imageStore,
+          imageUrl: url, // stickers are kept on the phone: a pack opens instantly the second time
+          fit: fit,
+          memCacheWidth: (side * MediaQuery.devicePixelRatioOf(context)).round().clamp(64, 1024),
+          fadeInDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 120),
+          errorWidget: errorBuilder == null ? null : (ctx, _, err) => errorBuilder(ctx, err, null),
+        );
+      },
     );
 
 // ------------------------------------------------------------------ emoji → sticker suggestions

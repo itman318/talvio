@@ -20,7 +20,15 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(opacity: Tween(begin: 0.45, end: 1.0).animate(_c), child: widget.child);
+  Widget build(BuildContext context) {
+    // with animations turned off on the phone the shapes stay still
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.stop();
+      return Opacity(opacity: 0.7, child: widget.child);
+    }
+    if (!_c.isAnimating) _c.repeat(reverse: true);
+    return FadeTransition(opacity: Tween(begin: 0.45, end: 1.0).animate(_c), child: widget.child);
+  }
 }
 
 Color _shade(BuildContext context) =>

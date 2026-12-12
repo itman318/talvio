@@ -29,6 +29,8 @@ class BirthdayCelebrationState extends State<BirthdayCelebration> with SingleTic
 
   @override
   Widget build(BuildContext context) {
+    // the phone is set to show fewer animations (or battery saver asks for it): no fireworks
+    if (MediaQuery.disableAnimationsOf(context)) return const SizedBox.expand();
     return IgnorePointer(
       child: RepaintBoundary(
         child: AnimatedBuilder(

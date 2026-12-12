@@ -209,7 +209,7 @@ class _MessageImageState extends State<MessageImage> {
               height: h,
               gaplessPlayback: true,
               cacheWidth: (math.max(w, h * ratio) * dpr).round(),
-              frameBuilder: (ctx, child, frame, sync) => sync
+              frameBuilder: (ctx, child, frame, sync) => sync || MediaQuery.disableAnimationsOf(ctx)
                   ? child
                   : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 180), child: child),
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
