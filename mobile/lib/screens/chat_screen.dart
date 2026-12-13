@@ -28,7 +28,6 @@ import 'chat_theme_screen.dart';
 import '../theme/chat_theme.dart';
 import '../widgets/video_note.dart';
 import '../widgets/tali_emoji.dart';
-import '../widgets/emoji_bar.dart';
 import '../widgets/emoji_tab.dart';
 import '../widgets/message_menu.dart';
 import 'global_search_screen.dart';
