@@ -19,7 +19,7 @@ void main() {
         slivers: [
           ValueListenableBuilder<double>(
             valueListenable: gap,
-            builder: (_, height, _) =>
+            builder: (context, height, child) =>
                 ChatComposerSpacing(child: SizedBox(height: height)),
           ),
           SliverFixedExtentList(
@@ -76,7 +76,7 @@ void main() {
               KeyboardPanelSlot(
                 open: false,
                 toKeyboard: false,
-                builder: (_, _) => throw StateError('Emoji panel is closed'),
+                builder: (height, bottomSafe) => throw StateError('Emoji panel is closed'),
               ),
             ],
           ),
