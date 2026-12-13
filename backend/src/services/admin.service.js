@@ -85,6 +85,8 @@ function pageParams(query) {
 // failed admin logins: the admins get one email when they pile up (at most one per hour)
 const failed = { n: 0, ips: new Set(), codes: 0, since: 0, mailedAt: 0 };
 function noteFailedLogin(ip, wrongCode = false) {
+  // the server's own checks (diagnose) come from the machine itself: never a reason to alarm the admins
+  if (/^(::ffff:)?127\.|^::1$/.test(String(ip || ''))) return;
   const now = Date.now();
   if (now - failed.since > 60 * 60 * 1000) Object.assign(failed, { n: 0, ips: new Set(), codes: 0, since: now });
   failed.n += 1;

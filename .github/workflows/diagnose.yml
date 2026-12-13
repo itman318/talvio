@@ -175,7 +175,7 @@ jobs:
           echo "auto security updates: $(cat /etc/apt/apt.conf.d/20auto-upgrades 2>/dev/null | tr '\n' ' ')"
           echo "turn blocks localhost: $(grep -c 'denied-peer-ip=127' /etc/turnserver.conf)"
           echo "hidden file: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/.env) (expect 404)"
-          echo "faked address: $(for i in $(seq 1 14); do curl -s -o /dev/null -w '%{http_code} ' -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: 9.9.9.$i" -d '{"email":"nobody@example.com","password":"x"}' http://127.0.0.1/api/admin/login; done) (expect 401 ×10 then 429)"
+          echo "faked address: $(for i in $(seq 1 14); do curl -s -o /dev/null -w '%{http_code} ' -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: 9.9.9.$i" -d '{"email":"nobody@example.com","password":"x"}' http://127.0.0.1/api/admin/login; done) (expect 401 each: no panel address → refused before the password check; from this machine, so no alert email)"
           echo "open ports: $(ss -tlnH | awk '{print $4}' | sort -u | tr '\n' ' ')"
           echo "firewall: $(ufw status | grep -c ALLOW) rules · $(ufw status | head -1)"
           echo "ssh root/password: $(sshd -T 2>/dev/null | grep -E '^(permitrootlogin|passwordauthentication|maxauthtries)' | tr '\n' ' ')"
