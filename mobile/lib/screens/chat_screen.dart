@@ -30,6 +30,7 @@ import '../theme/chat_theme.dart';
 import '../widgets/video_note.dart';
 import '../widgets/tali_emoji.dart';
 import '../widgets/emoji_tab.dart';
+import '../widgets/chat_composer_spacing.dart';
 import '../widgets/message_menu.dart';
 import 'global_search_screen.dart';
 import '../core/chat_links.dart';
@@ -210,7 +211,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _bottomN = ValueNotifier<double>(72);
 
   void _onBottomHeight(double h) {
-    if ((h - _bottomN.value).abs() > 0.5) _bottomN.value = h;
+    if (mounted && (h - _bottomN.value).abs() > 0.5) _bottomN.value = h;
   }
 
 
@@ -572,10 +573,6 @@ class _ChatScreenState extends State<ChatScreen> {
     _chat = widget.initial;
     _text.text = _prefs.draft(widget.chatId) ?? '';
     _text.addListener(_onInlineText);
-    // the box gets focus another way (starting a reply…): the keyboard is coming
-    _focus.addListener(() {
-      if (_focus.hasFocus && !_emojiOpen) KeyboardPanelSlot.expectKeyboard();
-    });
     final services = context.read<AppServices>();
     Timer(const Duration(milliseconds: 300), () => QuickReplies.load(services));
     Timer(const Duration(milliseconds: 600), EmojiTab.warmUp); // the emoji panel then opens at once
@@ -2210,6 +2207,7 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Scaffold(
       backgroundColor: ChatColors.of(context).background,
       extendBodyBehindAppBar: true,
+      resizeToAvoidBottomInset: true,
       appBar: _selected.isNotEmpty ? _selectionBar(chat) : _glassHeader(
         title: InkWell(
           onTap: () => _openInfo(chat),
@@ -2920,7 +2918,7 @@ class _ChatScreenState extends State<ChatScreen> {
         // the space under the newest message follows the message bar's height on its own
         ValueListenableBuilder<double>(
           valueListenable: _bottomN,
-          builder: (_, b, __) => SliverToBoxAdapter(child: SizedBox(height: b + 6)),
+          builder: (_, b, __) => ChatComposerSpacing(child: SizedBox(height: b + 6)),
         ),
         SliverPadding(padding: EdgeInsets.only(top: top), sliver: SliverList(delegate: list)),
       ],
@@ -3263,7 +3261,6 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Opens the keyboard for the message box — also when the box already has focus but the keyboard
   /// was closed (Back, a scroll, a sheet): some phones don't reopen it on a plain tap then.
   void _openKeyboard() {
-    if (!_emojiOpen) KeyboardPanelSlot.expectKeyboard(); // from the panel its own space is kept
     if (_emojiOpen) {
       setState(() {
         _emojiOpen = false;
@@ -3327,10 +3324,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 }
                 return AdaptiveTextSelectionToolbar.buttonItems(anchors: state.contextMenuAnchors, buttonItems: items);
               },
-              onTap: _openKeyboard,
+              // EditableText already requests the IME on a normal tap. Only close
+              // the emoji panel here; do not request a second keyboard animation.
+              onTap: () {
+                if (_emojiOpen) _openKeyboard();
+              },
               decoration: InputDecoration(
                 hintText: _editing != null ? 'Edit message' : _replyTo != null ? 'Write a reply' : chat.slowModeSec > 0 && !chat.isAdmin ? 'Message (slow mode: ${chat.slowModeSec}s)' : 'Message',
-                hintStyle: TextStyle(color: iconColor, fontSize: 16),
+                hintStyle: TextStyle(color: iconColor, fontSize: 16, height: 1.3),
                 filled: false,
                 isDense: true,
                 contentPadding: const EdgeInsets.fromLTRB(2, 14.5, 2, 14.5),
