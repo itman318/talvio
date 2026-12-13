@@ -242,13 +242,10 @@ class _MessageMenuState extends State<_MessageMenu> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.pop(context),
-          // the chat dims a little; the tapped message stays bright, so it's clear what the menu is for
+          // the chat dims a little, evenly (no highlight on the message)
           child: FadeTransition(
             opacity: curved,
-            child: CustomPaint(
-              painter: _DimPainter(hole: anchor, color: Colors.black.withValues(alpha: dark ? 0.42 : 0.22)),
-              child: const SizedBox.expand(),
-            ),
+            child: ColoredBox(color: Colors.black.withValues(alpha: dark ? 0.32 : 0.16), child: const SizedBox.expand()),
           ),
         ),
       ),
@@ -298,22 +295,4 @@ class _Reaction extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DimPainter extends CustomPainter {
-  _DimPainter({required this.hole, required this.color});
-  final Rect hole;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(Offset.zero & size)
-      ..addRRect(RRect.fromRectAndRadius(hole.inflate(2), const Radius.circular(18)));
-    canvas.drawPath(path, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_DimPainter old) => old.hole != hole || old.color != color;
 }
