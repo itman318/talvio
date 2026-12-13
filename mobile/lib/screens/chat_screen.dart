@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import '../widgets/coin_cards.dart';
@@ -30,6 +29,7 @@ import '../theme/chat_theme.dart';
 import '../widgets/video_note.dart';
 import '../widgets/tali_emoji.dart';
 import '../widgets/emoji_bar.dart';
+import '../widgets/emoji_tab.dart';
 import '../widgets/message_menu.dart';
 import 'global_search_screen.dart';
 import '../core/chat_links.dart';
@@ -110,6 +110,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _text = EmojiTextController();
   final _focus = FocusNode();
   bool _emojiOpen = false;
+  bool _panelToKeyboard = false; // the panel closed to open the keyboard (its space is kept meanwhile)
   final _msgKeys = <Object, GlobalKey>{}; // by ChatStore.keyOf: stays the same from "sending" to "sent"
   GlobalKey? _keyForId(int id) {
     for (final m in _store.messagesOf(chatId)) {
@@ -1699,6 +1700,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (_editing == null) _draftBeforeEdit = _text.text;
           _editing = m;
           _replyTo = null;
+          if (_emojiOpen) _panelToKeyboard = true;
           _emojiOpen = false;
           _text.value = TextEditingValue(text: m.text, selection: TextSelection.collapsed(offset: m.text.length));
         });
@@ -2149,7 +2151,10 @@ class _ChatScreenState extends State<ChatScreen> {
         if (_selected.isNotEmpty) {
           setState(_selected.clear);
         } else if (_emojiOpen) {
-          setState(() => _emojiOpen = false);
+          setState(() {
+            _emojiOpen = false;
+            _panelToKeyboard = false;
+          });
         }
       },
       child: ChatThemeScope(
@@ -3174,12 +3179,20 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _toggleEmoji() {
     if (_emojiOpen) {
-      setState(() => _emojiOpen = false);
+      setState(() {
+        _emojiOpen = false;
+        _panelToKeyboard = true;
+      });
       _focus.requestFocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
     } else {
+      // the panel opens at once, under the keyboard that slides away: the message box stays put
       _focus.unfocus();
       SystemChannels.textInput.invokeMethod('TextInput.hide');
-      setState(() => _emojiOpen = true);
+      setState(() {
+        _emojiOpen = true;
+        _panelToKeyboard = false;
+      });
     }
   }
 
@@ -3187,7 +3200,12 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Opens the keyboard for the message box — also when the box already has focus but the keyboard
   /// was closed (Back, a scroll, a sheet): some phones don't reopen it on a plain tap then.
   void _openKeyboard() {
-    if (_emojiOpen) setState(() => _emojiOpen = false);
+    if (_emojiOpen) {
+      setState(() {
+        _emojiOpen = false;
+        _panelToKeyboard = true;
+      });
+    }
     if (!_focus.hasFocus) _focus.requestFocus();
     SystemChannels.textInput.invokeMethod<void>('TextInput.show');
   }
@@ -3257,9 +3275,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 focusedBorder: InputBorder.none,
                 counterText: '',
               ),
+              // only the parts that depend on the text redraw while typing (not the whole chat)
               onChanged: (v) {
                 if (v.isNotEmpty) _store.sendTyping(chatId);
-                setState(() {});
               },
             ),
           ),
@@ -3278,7 +3296,9 @@ class _ChatScreenState extends State<ChatScreen> {
         // send / voice button sits inside the box, at its right end; long text adds "full screen" above it
         Padding(
           padding: const EdgeInsets.fromLTRB(2, 4, 4, 4),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: ListenableBuilder(
+            listenable: _text,
+            builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
             if ('\n'.allMatches(_text.text).length >= 3 || _text.text.length > 220)
               SizedBox(
                 width: 42,
@@ -3292,6 +3312,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             _sendOrMic(),
           ]),
+          ),
         ),
       ]),
       ),
@@ -3383,14 +3404,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
 
-  Widget _emojiPanel() {
+  Widget _emojiPanel(double height) {
     final auth = context.read<AuthState>();
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = dark ? const Color(0xFF12152A) : Colors.white;
-    // wait until the keyboard has gone down (both at once would not fit)
-    if (MediaQuery.viewInsetsOf(context).bottom > 0) return const SizedBox.shrink();
-    // small phones: keep room for the messages above
-    final pickerH = (MediaQuery.of(context).size.height * 0.31).clamp(170.0, 330.0);
     final tabs = <(IconData, String, int)>[
       (Icons.emoji_emotions_rounded, 'Emoji', 0),
       if (auth.feature('stickers')) (Icons.sticky_note_2_rounded, 'Stickers', 1),
@@ -3401,67 +3418,25 @@ class _ChatScreenState extends State<ChatScreen> {
     final Widget body;
     switch (_panelTab) {
       case 1:
-        body = SizedBox(height: pickerH + 55, child: StickerPanel(chatId: chatId));
+        body = StickerPanel(chatId: chatId);
         break;
       case 2:
-        body = SizedBox(
-          height: pickerH + 55,
-          child: GifPanel(
-            chatId: chatId,
-            onSearchTap: () {
-              setState(() => _emojiOpen = false);
-              showStickerGifSheet(context, chatId, openGifs: true);
-            },
-          ),
+        body = GifPanel(
+          chatId: chatId,
+          onSearchTap: () {
+            setState(() {
+              _emojiOpen = false;
+              _panelToKeyboard = false;
+            });
+            showStickerGifSheet(context, chatId, openGifs: true);
+          },
         );
         break;
       default:
-        body = Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(
-            height: pickerH,
-            child: EmojiPicker(
-              textEditingController: _text,
-              onEmojiSelected: (_, __) => setState(() {}),
-              onBackspacePressed: () => setState(() {}),
-              config: Config(
-                height: pickerH,
-                checkPlatformCompatibility: true,
-                emojiViewConfig: EmojiViewConfig(
-                  backgroundColor: bg,
-                  columns: MediaQuery.of(context).size.width > 600 ? 12 : 8,
-                  emojiSizeMax: 32,
-                  verticalSpacing: 4,
-                  horizontalSpacing: 2,
-                  buttonMode: ButtonMode.MATERIAL,
-                  recentsLimit: 32,
-                  gridPadding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                  noRecents: Text('No recent emoji', style: TextStyle(fontSize: 15, color: Brand.muted)),
-                ),
-                categoryViewConfig: CategoryViewConfig(
-                  backgroundColor: bg,
-                  indicatorColor: Brand.primary,
-                  iconColorSelected: Brand.primary,
-                  iconColor: Brand.muted,
-                  dividerColor: Colors.transparent,
-                  extraTab: CategoryExtraTab.BACKSPACE,
-                  backspaceColor: Brand.muted,
-                  customCategoryView: (config, state, tab, page) => PremiumEmojiCategoryBar(config, state, tab, page),
-                ),
-                skinToneConfig: SkinToneConfig(dialogBackgroundColor: bg, indicatorColor: Brand.muted),
-                bottomActionBarConfig: BottomActionBarConfig(
-                  enabled: false,
-                  showBackspaceButton: false,
-                  backgroundColor: bg,
-                  buttonColor: bg,
-                  buttonIconColor: Brand.muted,
-                ),
-                searchViewConfig: SearchViewConfig(backgroundColor: bg, buttonIconColor: Brand.muted),
-              ),
-            ),
-          ),
-        ]);
+        body = EmojiTab(controller: _text, background: bg, columns: MediaQuery.sizeOf(context).width > 600 ? 12 : 8);
     }
     return Container(
+      height: height,
       margin: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(
         color: bg,
@@ -3469,8 +3444,13 @@ class _ChatScreenState extends State<ChatScreen> {
         border: Border.all(color: dark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFE9ECF3)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        AnimatedSwitcher(duration: const Duration(milliseconds: 180), child: KeyedSubtree(key: ValueKey(_panelTab), child: body)),
+      child: Column(children: [
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: KeyedSubtree(key: ValueKey(_panelTab), child: SizedBox.expand(child: body)),
+          ),
+        ),
         if (tabs.length > 1)
           PanelTabs(
             tabs: [for (final t in tabs) (t.$1, t.$2)],
@@ -3741,8 +3721,11 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             if ((_inline != null || _inlineLoading) && !_recording && _reviewPath == null) _inlinePanel(),
             // quick replies: "/" + shortcut (not in bot chats — "/" there means a bot command)
-            if (!_recording && _reviewPath == null && _editing == null && !chat.isBot && chat.canPost && QuickReplies.match(_text.text).isNotEmpty)
-              _quickRepliesPanel(),
+            if (!_recording && _reviewPath == null && _editing == null && !chat.isBot && chat.canPost && _slashShown)
+              ListenableBuilder(
+                listenable: _text,
+                builder: (_, __) => QuickReplies.match(_text.text).isNotEmpty ? _quickRepliesPanel() : const SizedBox.shrink(),
+              ),
             if (_formatOpen && _text.selection.isValid && !_text.selection.isCollapsed && !_recording && _reviewPath == null) _formatBar(),
             // one emoji typed → matching stickers above the box
             if (!_recording && _reviewPath == null && _editing == null && _emojiOnly != null && chat.canPost)
@@ -3846,7 +3829,13 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                 ],
               ),
-            if (_emojiOpen && !_recording && _reviewPath == null) _emojiPanel(),
+            if (!_recording && _reviewPath == null)
+              KeyboardPanelSlot(
+                open: _emojiOpen,
+                toKeyboard: _panelToKeyboard,
+                // the margin on top is part of the panel's height
+                builder: (h) => _emojiPanel(h - 8),
+              ),
             if (!_emojiOpen && !_kbHidden && !_recording && _reviewPath == null && _editing == null && _botKeyboard(chat) != null)
               BotReplyKeyboard(
                 markup: _botKeyboard(chat)!.replyKeyboard!,

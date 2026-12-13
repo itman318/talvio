@@ -41,7 +41,7 @@ Future<String?> showMessageMenu(
   );
 }
 
-class _MessageMenu extends StatelessWidget {
+class _MessageMenu extends StatefulWidget {
   const _MessageMenu({
     required this.anchor,
     required this.alignRight,
@@ -58,6 +58,24 @@ class _MessageMenu extends StatelessWidget {
   final String? header;
   final List<MessageMenuItem> items;
   final Animation<double> animation;
+
+  @override
+  State<_MessageMenu> createState() => _MessageMenuState();
+}
+
+class _MessageMenuState extends State<_MessageMenu> {
+  bool _more = false; // the less used actions, opened with "More"
+
+  Rect get anchor => widget.anchor;
+  bool get alignRight => widget.alignRight;
+  List<String> get reactions => widget.reactions;
+  String? get myReaction => widget.myReaction;
+  String? get header => widget.header;
+  List<MessageMenuItem> get items => widget.items;
+  Animation<double> get animation => widget.animation;
+
+  // shown only after "More" (when there are a few of them): the list stays short
+  static const _secondary = {'copy_link', 'tip', 'remind', 'bookmark', 'unbookmark', 'info', 'history', 'report'};
 
   static const _listWidth = 232.0;
   static const _rowH = 44.0;
@@ -79,7 +97,15 @@ class _MessageMenu extends StatelessWidget {
     const quickKeys = {'reply', 'copy', 'forward', 'pin', 'unpin'};
     var quick = items.where((i) => quickKeys.contains(i.value)).take(4).toList();
     if (quick.length < 2) quick = const [];
-    final rest = items.where((i) => !quick.contains(i)).toList();
+    final others = items.where((i) => !quick.contains(i)).toList();
+    final hidden = others.where((i) => _secondary.contains(i.value)).toList();
+    final fold = hidden.length >= 2 && !_more;
+    final del = others.where((i) => i.value == 'delete').toList();
+    final rest = <MessageMenuItem>[
+      ...others.where((i) => i.value != 'delete' && !(fold && _secondary.contains(i.value))),
+      if (fold) const MessageMenuItem('__more', Icons.more_horiz_rounded, 'More'),
+      ...del,
+    ];
 
     // eight reactions in the bar (yours always among them), the rest behind “+”
     var bar = reactions.take(8).toList();
@@ -200,7 +226,7 @@ class _MessageMenu extends StatelessWidget {
             ],
             for (final it in rest)
               InkWell(
-                onTap: () => Navigator.pop(context, it.value),
+                onTap: it.value == '__more' ? () => setState(() => _more = true) : () => Navigator.pop(context, it.value),
                 child: SizedBox(
                   height: _rowH,
                   child: Padding(
@@ -236,7 +262,14 @@ class _MessageMenu extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.pop(context),
-          child: const SizedBox.expand(),
+          // the chat dims a little; the tapped message stays bright, so it's clear what the menu is for
+          child: FadeTransition(
+            opacity: curved,
+            child: CustomPaint(
+              painter: _DimPainter(hole: anchor, color: Colors.black.withValues(alpha: dark ? 0.42 : 0.22)),
+              child: const SizedBox.expand(),
+            ),
+          ),
         ),
       ),
       Positioned(
@@ -285,4 +318,22 @@ class _Reaction extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DimPainter extends CustomPainter {
+  _DimPainter({required this.hole, required this.color});
+  final Rect hole;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRRect(RRect.fromRectAndRadius(hole.inflate(2), const Radius.circular(18)));
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_DimPainter old) => old.hole != hole || old.color != color;
 }
