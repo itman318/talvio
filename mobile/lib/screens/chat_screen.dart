@@ -203,33 +203,15 @@ class _ChatScreenState extends State<ChatScreen> {
   // floating glass header & message bar: their heights pad the message list
   static const double _headerH = 66;
   double _topH = 0;
-  double _bottomH = 72;
-  double _bottomPending = 72;
-  DateTime _bottomAt = DateTime(0);
-  Timer? _bottomTimer;
+  /// The message bar's height (it changes while the keyboard or the emoji panel slides). Only the
+  /// pieces that depend on it listen — the space under the newest message and the jump-down button —
+  /// so the chat itself isn't redrawn on every frame of a slide (that made the keyboard stutter).
+  final _bottomN = ValueNotifier<double>(72);
 
-  /// The message bar's height changed. While the keyboard or the emoji panel slides it changes on
-  /// every frame; redrawing the whole chat each time made opening the keyboard stutter. So: the
-  /// first change applies at once, the rest of a slide is gathered into one update at its end.
   void _onBottomHeight(double h) {
-    _bottomPending = h;
-    if (!mounted || (h - _bottomH).abs() <= 0.5) {
-      _bottomTimer?.cancel();
-      return;
-    }
-    final now = DateTime.now();
-    if (now.difference(_bottomAt) > const Duration(milliseconds: 160) && _bottomTimer == null) {
-      _bottomAt = now;
-      setState(() => _bottomH = h);
-      return;
-    }
-    _bottomTimer?.cancel();
-    _bottomTimer = Timer(const Duration(milliseconds: 90), () {
-      _bottomTimer = null;
-      _bottomAt = DateTime.now();
-      if (mounted && (_bottomPending - _bottomH).abs() > 0.5) setState(() => _bottomH = _bottomPending);
-    });
+    if ((h - _bottomN.value).abs() > 0.5) _bottomN.value = h;
   }
+
 
   /// Header: one frosted capsule — back, avatar + name, actions.
   PreferredSizeWidget _glassHeader({required Widget title, required List<Widget> actions}) {
@@ -690,7 +672,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
-    _bottomTimer?.cancel();
+    _bottomN.dispose();
     _inlineDebounce?.cancel();
     if (_guarded) ScreenGuard.release();
     if (_protectedOn) ScreenGuard.protectedOpen--;
@@ -2447,7 +2429,11 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ),
-          Positioned(right: 12, bottom: _bottomH + 10, child: _downButton(messages)),
+          ValueListenableBuilder<double>(
+            valueListenable: _bottomN,
+            child: _downButton(messages),
+            builder: (_, b, child) => Positioned(right: 12, bottom: b + 10, child: child!),
+          ),
         ]),
       ),
     ),
@@ -2720,8 +2706,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _messageList(Chat chat, List<Message> messages, ChatStore store) {
     final top = (_topH > 0 ? _topH : MediaQuery.viewPaddingOf(context).top + _headerH) + 6;
-    final bottom = _bottomH + 6;
-    Widget padded(Widget w) => Padding(padding: EdgeInsets.only(top: top, bottom: bottom), child: w);
+    Widget padded(Widget w) => ValueListenableBuilder<double>(
+          valueListenable: _bottomN,
+          child: w,
+          builder: (_, b, child) => Padding(padding: EdgeInsets.only(top: top, bottom: b + 6), child: child),
+        );
     if (_loading && messages.isEmpty) return padded(_slow ? const MessagesSkeleton() : const SizedBox.shrink());
     if (messages.isEmpty && chat.isBot) {
       return padded(BotIntro(chat: chat, onStart: () => _store.sendText(chatId, '/start')));
@@ -2759,13 +2748,8 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       return null;
     }
-    return ListView.builder(
-      controller: _scroll,
-      reverse: true,
-      // build a screen's worth of older messages ahead: scrolling up stays smooth
-      cacheExtent: 900,
-      padding: EdgeInsets.only(top: top, bottom: bottom),
-      itemCount: messages.length + (hasMore ? 1 : 0) + (_ad != null ? 1 : 0),
+    final list = SliverChildBuilderDelegate(
+      childCount: messages.length + (hasMore ? 1 : 0) + (_ad != null ? 1 : 0),
       // every row has its own identity: when a message arrives the rows above simply move up,
       // nothing is rebuilt or reloaded
       findChildIndexCallback: (key) {
@@ -2773,7 +2757,7 @@ class _ChatScreenState extends State<ChatScreen> {
         final i = indexFor(key.value);
         return i == null ? null : i + (_ad != null ? 1 : 0);
       },
-      itemBuilder: (ctx, idx) {
+      (ctx, idx) {
         if (_ad != null && idx == 0) return _SoftReveal(key: const ValueKey('sponsored'), child: _adCard());
         final i = _ad != null ? idx - 1 : idx;
         if (i == messages.length) {
@@ -2901,6 +2885,20 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         );
       },
+    );
+    return CustomScrollView(
+      controller: _scroll,
+      reverse: true,
+      // build a screen's worth of older messages ahead: scrolling up stays smooth
+      cacheExtent: 900,
+      slivers: [
+        // the space under the newest message follows the message bar's height on its own
+        ValueListenableBuilder<double>(
+          valueListenable: _bottomN,
+          builder: (_, b, __) => SliverToBoxAdapter(child: SizedBox(height: b + 6)),
+        ),
+        SliverPadding(padding: EdgeInsets.only(top: top), sliver: SliverList(delegate: list)),
+      ],
     );
   }
 
