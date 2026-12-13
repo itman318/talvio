@@ -1,6 +1,7 @@
 import 'dart:io' as dartio;
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../config.dart';
@@ -66,9 +67,50 @@ class SocketService {
 
   bool get wanted => _wantConnected;
   int _recheck = 0;
+  StreamSubscription<List<ConnectivityResult>>? _netSub;
+  Future<void>? _verifying;
+
+  /// Is the connection really alive? A socket can look connected for ~35 s after the phone switched
+  /// Wi-Fi/mobile data or slept (until the server's ping is missed) — messages don't arrive then.
+  Future<bool> probe({Duration timeout = const Duration(milliseconds: 2500)}) async {
+    if (_socket == null || !isConnected) return false;
+    try {
+      await request('hb', const {}, timeout: timeout);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Checks the connection and, if it is dead, starts a fresh one right away (instead of waiting
+  /// for it to time out). One check at a time.
+  Future<void> verify() {
+    if (!_wantConnected) return Future.value();
+    return _verifying ??= () async {
+      try {
+        if (!isConnected) {
+          ensureConnected();
+        } else if (!await probe()) {
+          if (_wantConnected) connect();
+        }
+      } finally {
+        _verifying = null;
+      }
+    }();
+  }
+
+  /// The phone changed network (or got one back): check the connection at once.
+  void _watchNetwork() {
+    _netSub ??= Connectivity().onConnectivityChanged.listen((r) {
+      if (!_wantConnected || r.every((x) => x == ConnectivityResult.none)) return;
+      // give the new network a moment to come up, then check
+      Future.delayed(const Duration(milliseconds: 600), verify);
+    });
+  }
 
   void connect() {
     _wantConnected = true;
+    _watchNetwork();
     final token = api.accessToken;
     if (token == null) return;
     _socket?.dispose();
@@ -160,6 +202,8 @@ class SocketService {
 
   void disconnect() {
     _wantConnected = false;
+    _netSub?.cancel();
+    _netSub = null;
     _socket?.dispose();
     _socket = null;
     _setConnected(false);

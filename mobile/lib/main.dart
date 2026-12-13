@@ -359,8 +359,9 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
         final away = pausedAt == null ? Duration.zero : DateTime.now().difference(pausedAt);
         if (away > const Duration(seconds: 60)) {
           services.socket.connect();
-        } else if (!services.socket.isConnected) {
-          services.socket.ensureConnected();
+        } else {
+          // a short break: keep the connection if it answers, start a fresh one at once if it doesn't
+          unawaited(services.socket.verify());
         }
       }
       if (auth.status == AuthStatus.loggedIn) {

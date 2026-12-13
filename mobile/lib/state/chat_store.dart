@@ -670,8 +670,23 @@ class ChatStore extends ChangeNotifier {
       live = socket.isConnected;
     } catch (_) {}
     if (live) {
+      final viaSocket = socket.request('messages:list', {'chat_id': chatId, ...query}, timeout: const Duration(seconds: 6));
       try {
-        return await socket.request('messages:list', {'chat_id': chatId, ...query}, timeout: const Duration(seconds: 4));
+        return await viaSocket.timeout(const Duration(milliseconds: 1200));
+      } on TimeoutException {
+        // slow answer: the connection may be half-dead. Ask over HTTPS too and take whichever comes
+        // first (was a 4 s wait before HTTPS), and check the connection meanwhile
+        unawaited(socket.verify());
+        final first = Completer<dynamic>();
+        viaSocket.then((v) {
+          if (!first.isCompleted) first.complete(v);
+        }, onError: (_) {});
+        api.get('/chats/$chatId/messages', query: query).then((v) {
+          if (!first.isCompleted) first.complete(v);
+        }, onError: (Object e, StackTrace st) {
+          if (!first.isCompleted) first.completeError(e, st);
+        });
+        return first.future;
       } on ApiException catch (e) {
         if (e.status != 0) rethrow; // a real answer (not a member, …) — HTTPS would say the same
       } catch (_) {}
@@ -1241,6 +1256,7 @@ class ChatStore extends ChangeNotifier {
         // no answer in 2.5 s: the connection is probably half-dead (network switch) — send over HTTPS
         // as well instead of waiting 8 s; the server keeps one copy (same client id)
         slowSocket = viaSocket..ignore();
+        unawaited(socket.verify()); // and find out now whether the connection is dead (incoming messages too)
       } on ApiException catch (e) {
         if (generation != _session) return null;
         if (e.status == 429) {

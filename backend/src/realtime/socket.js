@@ -561,6 +561,11 @@ function init(httpServer) {
     socket.on('secret:delete', handler((p) => secretService.deleteMessages(uid, sid, p)));
     socket.on('secret:notify', handler((p) => secretService.notify(uid, sid, p)));
 
+    // the app asks "are you there?" after a network switch or when an answer is late: a quick ack
+    // shows the connection is alive; no ack in a couple of seconds and the app reconnects at once
+    socket.on('hb', (_p, ack) => {
+      if (typeof ack === 'function') ack({ ok: true });
+    });
     socket.on('disconnect', () => {
       presence.remove(uid);
       presence.socketDown(socket.id, uid);
