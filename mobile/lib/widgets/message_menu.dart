@@ -77,14 +77,14 @@ class _MessageMenuState extends State<_MessageMenu> {
   List<MessageMenuItem> get items => widget.items;
   Animation<double> get animation => widget.animation;
 
-  // shown only after "More" (when there are a few of them): the list stays short
-  static const _secondary = {'copy_link', 'tip', 'remind', 'bookmark', 'unbookmark', 'info', 'history', 'report'};
+  // the everyday actions first, in this order; the rest waits behind "More", Delete is always last
+  static const _order = ['reply', 'copy', 'forward', 'pin', 'unpin', 'edit', 'private_reply', 'save', 'select', 'close_poll', 'tip'];
+  static const _secondary = {'quote_part', 'remind', 'bookmark', 'unbookmark', 'copy_link', 'info', 'history', 'report'};
 
-  static const _listWidth = 232.0;
+  static const _listWidth = 224.0;
   static const _rowH = 44.0;
   static const _pillH = 50.0;
   static const _gap = 6.0;
-  static const _quickH = 76.0;
 
   @override
   Widget build(BuildContext context) {
@@ -96,18 +96,20 @@ class _MessageMenuState extends State<_MessageMenu> {
     final topLimit = mq.padding.top + 8;
     final bottomLimit = size.height - mq.padding.bottom - mq.viewInsets.bottom - 8;
 
-    // the most used actions sit as buttons in one row on top; the rest is a short list under them
-    const quickKeys = {'reply', 'copy', 'forward', 'pin', 'unpin'};
-    var quick = items.where((i) => quickKeys.contains(i.value)).take(4).toList();
-    if (quick.length < 2) quick = const [];
-    final others = items.where((i) => !quick.contains(i)).toList();
-    final hidden = others.where((i) => _secondary.contains(i.value)).toList();
+    // one clean list: everyday actions, "More" for the rest, Delete last
+    int rank(MessageMenuItem i) {
+      final r = _order.indexOf(i.value);
+      return r < 0 ? _order.length : r;
+    }
+
+    final primary = items.where((i) => i.value != 'delete' && !_secondary.contains(i.value)).toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
+    final hidden = items.where((i) => _secondary.contains(i.value)).toList();
     final fold = hidden.length >= 2 && !_more;
-    final del = others.where((i) => i.value == 'delete').toList();
     final rest = <MessageMenuItem>[
-      ...others.where((i) => i.value != 'delete' && !(fold && _secondary.contains(i.value))),
-      if (fold) const MessageMenuItem('__more', Icons.more_horiz_rounded, 'More'),
-      ...del,
+      ...primary,
+      if (fold) const MessageMenuItem('__more', Icons.more_horiz_rounded, 'More') else ...hidden,
+      ...items.where((i) => i.value == 'delete'),
     ];
 
     // eight reactions in the bar (yours always among them), the rest behind “+”
@@ -116,7 +118,7 @@ class _MessageMenuState extends State<_MessageMenu> {
     final more = reactions.length > bar.length;
     final hasReact = reactions.isNotEmpty;
     final pillW = ((bar.length + (more ? 1 : 0)) * 44.0 + 12).clamp(0.0, size.width - 24);
-    final listH = rest.length * _rowH + (quick.isEmpty ? 0 : _quickH) + (header == null ? 0 : 30) + 10;
+    final listH = rest.length * _rowH + (rest.length > 1 && rest.last.value == 'delete' ? 9 : 0) + (header == null ? 0 : 30) + 10;
     // the menu stays where it opened when "More" adds rows (the longer list scrolls there if needed)
     final placedH = _placedH ??= listH;
     final blockH = (hasReact ? _pillH + _gap : 0) + placedH;
@@ -202,36 +204,8 @@ class _MessageMenuState extends State<_MessageMenu> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (quick.isNotEmpty) ...[
-              SizedBox(
-                height: _quickH - 9,
-                child: Row(children: [
-                  for (final it in quick)
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => Navigator.pop(context, it.value),
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(color: fg.withValues(alpha: dark ? 0.08 : 0.05), borderRadius: BorderRadius.circular(12)),
-                            child: Icon(it.icon, size: 20, color: fg.withValues(alpha: 0.75)),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(it.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1),
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg.withValues(alpha: 0.8))),
-                        ]),
-                      ),
-                    ),
-                ]),
-              ),
-              Divider(height: 9, thickness: 1, color: fg.withValues(alpha: 0.07)),
-            ],
-            for (final it in rest)
+            for (final it in rest) ...[
+              if (it.value == 'delete' && rest.length > 1) Divider(height: 9, thickness: 1, color: fg.withValues(alpha: 0.07)),
               InkWell(
                 onTap: it.value == '__more' ? () => setState(() => _more = true) : () => Navigator.pop(context, it.value),
                 child: SizedBox(
@@ -252,6 +226,7 @@ class _MessageMenuState extends State<_MessageMenu> {
                   ),
                 ),
               ),
+            ],
             if (header != null) ...[
               Divider(height: 9, thickness: 1, color: fg.withValues(alpha: 0.07)),
               Padding(

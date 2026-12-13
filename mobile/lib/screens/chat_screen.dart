@@ -1557,6 +1557,21 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   // ------------------------------------------------------------------ message menu
+  /// The bubble inside a message row (the row spans the screen width): the first box inside it that
+  /// is clearly narrower than the row. The menu sits next to it and only it stays bright.
+  Rect? _bubbleRect(RenderBox row) {
+    final queue = <RenderObject>[row];
+    var seen = 0;
+    while (queue.isNotEmpty && seen++ < 300) {
+      final o = queue.removeAt(0);
+      if (o != row && o is RenderBox && o.hasSize && o.size.width < row.size.width - 24 && o.size.height >= 24) {
+        return o.localToGlobal(Offset.zero) & o.size;
+      }
+      o.visitChildren(queue.add);
+    }
+    return null;
+  }
+
   Future<void> _messageMenu(Message m, Chat chat, [BuildContext? anchorCtx]) async {
     final mine = m.senderId == _store.myId && !chat.isChannel;
     final channelAdmin = chat.isChannel && chat.can('post_messages');
@@ -1598,9 +1613,8 @@ class _ChatScreenState extends State<ChatScreen> {
       if (canClosePoll) const MessageMenuItem('close_poll', Icons.stop_circle_outlined, 'Stop poll'),
       const MessageMenuItem('select', Icons.check_circle_outline_rounded, 'Select'),
       const MessageMenuItem('remind', Icons.alarm_add_rounded, 'Remind me'),
-      _store.bookmarked.contains(m.id)
-          ? const MessageMenuItem('unbookmark', Icons.bookmark_remove_outlined, 'Remove from Read later')
-          : const MessageMenuItem('bookmark', Icons.bookmark_add_outlined, 'Read later'),
+      // "Read later" left the menu (Remind me does the job); a message already saved can still be taken out
+      if (_store.bookmarked.contains(m.id)) const MessageMenuItem('unbookmark', Icons.bookmark_remove_outlined, 'Remove from Read later'),
       if (mine && !chat.isSavedMessages && !chat.isChannel) const MessageMenuItem('info', Icons.info_outline_rounded, 'Message info'),
       if (m.editedAt != null) const MessageMenuItem('history', Icons.history_rounded, 'Edit history'),
       if (!mine && !chat.isAdmin) const MessageMenuItem('report', Icons.flag_outlined, 'Report'),
@@ -1608,7 +1622,7 @@ class _ChatScreenState extends State<ChatScreen> {
     ];
     Rect anchor = Rect.fromLTWH(12, MediaQuery.of(context).size.height / 2 - 40, MediaQuery.of(context).size.width - 24, 80);
     final box = anchorCtx?.findRenderObject();
-    if (box is RenderBox && box.hasSize && box.attached) anchor = box.localToGlobal(Offset.zero) & box.size;
+    if (box is RenderBox && box.hasSize && box.attached) anchor = _bubbleRect(box) ?? (box.localToGlobal(Offset.zero) & box.size);
     final when = m.editedAt ?? m.createdAt;
     final verb = m.editedAt != null ? 'Edited' : (chat.isChannel ? 'Posted' : (mine ? 'Sent' : 'Received'));
     final views = chat.isChannel && m.views > 0 ? ' · ${compactNumber(m.views)} view${m.views == 1 ? '' : 's'}' : '';
