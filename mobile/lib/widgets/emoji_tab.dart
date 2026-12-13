@@ -210,9 +210,9 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
     final screenH = v.physicalSize.height / v.devicePixelRatio;
     final known = math.max(_keyboardH, _peak);
-    final panelH = (known > 150 ? known - safe : screenH * 0.36).clamp(240.0, math.max(240.0, screenH * 0.5));
+    final double panelH = (known > 150 ? known - safe : screenH * 0.36).clamp(240.0, math.max(240.0, screenH * 0.5)).toDouble();
     // the space the keyboard doesn't cover yet
-    final reserve = (safe + panelH - math.max(insets, safe)).clamp(0.0, panelH);
+    final double reserve = (safe + panelH - math.max(insets, safe)).clamp(0.0, panelH).toDouble();
     if (!widget.open && reserve < 1) {
       _holding = false;
       return const SizedBox.shrink();
