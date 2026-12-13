@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show FlutterView;
+import 'dart:ui' show FlutterView, FrameTiming;
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/crash_reporter.dart';
 import '../theme/brand.dart';
 
 /// The emoji tab of the message-box panel: categories on top, one long grid that scrolls through
@@ -366,6 +368,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
       SharedPreferences.getInstance().then((p) {
         final h = p.getDouble(_prefKey) ?? 0;
         if (_keyboardH < 150 && h > 150) _keyboardH = h;
+        _tracesSent ??= p.getInt(_traceKey) ?? 0;
       });
     }
   }
@@ -374,11 +377,58 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     KeyboardPanelSlot._wanted.removeListener(_onWanted);
+    if (_trace != null) SchedulerBinding.instance.removeTimingsCallback(_onFrames);
     _waitEnd?.cancel();
     super.dispose();
   }
 
+  // ---- keyboard timing report: how this phone moves the app while the keyboard opens (the first 3
+  // times only, to Admin → App crashes as "Keyboard timing", not a crash). It shows whether the phone
+  // slides the app along with the keyboard and how long the app's frames take meanwhile.
+  static const _traceKey = 'keyboard_trace_sent_v1';
+  static int? _tracesSent;
+  Stopwatch? _trace;
+  final _traceLines = <String>[];
+  final _frames = <FrameTiming>[];
+
+  void _startTrace() {
+    if (_trace != null || (_tracesSent ?? 0) >= 3) return;
+    final v = View.of(context);
+    _trace = Stopwatch()..start();
+    _traceLines
+      ..clear()
+      ..add('tap: insets=${_insets(v).toStringAsFixed(0)} safe=${(v.viewPadding.bottom / v.devicePixelRatio).toStringAsFixed(0)} '
+          'remembered=${_keyboardH.toStringAsFixed(0)} screen=${(v.physicalSize.height / v.devicePixelRatio).toStringAsFixed(0)} dpr=${v.devicePixelRatio}');
+    _frames.clear();
+    SchedulerBinding.instance.addTimingsCallback(_onFrames);
+    Timer(const Duration(milliseconds: 1500), _endTrace);
+  }
+
+  void _onFrames(List<FrameTiming> t) => _frames.addAll(t);
+
+  void _traceMetric(double insets) {
+    final t = _trace;
+    if (t == null) return;
+    _traceLines.add('${t.elapsedMilliseconds}ms insets=${insets.toStringAsFixed(0)}${_waiting ? ' (space kept)' : ''}');
+  }
+
+  void _endTrace() {
+    final t = _trace;
+    if (t == null) return;
+    _trace = null;
+    SchedulerBinding.instance.removeTimingsCallback(_onFrames);
+    final build = _frames.map((f) => f.buildDuration.inMilliseconds).fold<int>(0, math.max);
+    final raster = _frames.map((f) => f.rasterDuration.inMilliseconds).fold<int>(0, math.max);
+    final slow = _frames.where((f) => f.totalSpan.inMilliseconds > 20).length;
+    _traceLines.add('frames=${_frames.length} slow(>20ms)=$slow max build=${build}ms max raster=${raster}ms');
+    final n = (_tracesSent ?? 0) + 1;
+    _tracesSent = n;
+    SharedPreferences.getInstance().then((p) => p.setInt(_traceKey, n));
+    CrashReporter.note('Keyboard timing (diagnostic, not a crash) #$n', _traceLines.join('\n'));
+  }
+
   void _onWanted() {
+    if (mounted && !widget.open) _startTrace();
     if (!mounted || widget.open || _holding || _keyboardH < 150) return;
     if (_insets(View.of(context)) > 50) return; // it's already up
     _waiting = true;
@@ -401,6 +451,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   void didChangeMetrics() {
     if (!mounted) return;
     final insets = _insets(View.of(context));
+    _traceMetric(insets);
     if (insets > 150) _peak = math.max(_peak, insets);
     if (insets == 0 && _peak > 0) {
       if ((_peak - _keyboardH).abs() > 1) _save(_peak);

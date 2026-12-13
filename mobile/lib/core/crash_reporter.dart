@@ -61,8 +61,18 @@ class CrashReporter {
     }
   }
 
+  /// A diagnostic report that is not a crash (shown in Admin → App crashes with this title).
+  static Future<void> note(String title, String details) => report(_Note(title), StackTrace.fromString(details));
+
   static String _device() {
     final v = Platform.operatingSystemVersion;
     return '${Platform.operatingSystem} ${v.length > 80 ? v.substring(0, 80) : v}';
   }
+}
+
+class _Note {
+  _Note(this.title);
+  final String title;
+  @override
+  String toString() => title;
 }
