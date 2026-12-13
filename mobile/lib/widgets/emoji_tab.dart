@@ -200,7 +200,7 @@ class _EmojiTabState extends State<EmojiTab> {
         y += _headerH + (s.emoji.length / cols).ceil() * cell;
       }
       _offsets = offsets;
-      final emojiStyle = DefaultEmojiTextStyle.copyWith(fontSize: (cell * 0.66).clamp(24.0, 34.0), height: 1.0);
+      final emojiStyle = TextStyle(fontSize: (cell * 0.66).clamp(24.0, 34.0), height: 1.0); // drawn like emoji in messages
       final headStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Brand.muted);
 
       Widget grid(List<String> list) => SliverGrid(
