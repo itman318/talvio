@@ -2,8 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Swipe a message to the left to reply (like other messengers — and clear of the phone's
-/// back gesture at the left edge, which used to swallow the swipe); double-tap it to send ❤️.
+/// Swipe a message either way (left or right) to reply; double-tap it to send ❤️.
 class SwipeReply extends StatefulWidget {
   const SwipeReply({super.key, required this.child, this.onReply, this.onDoubleTap});
   final Widget child;
@@ -17,7 +16,7 @@ class SwipeReply extends StatefulWidget {
 class _SwipeReplyState extends State<SwipeReply> with TickerProviderStateMixin {
   static const _trigger = 52.0;
   static const _max = 72.0;
-  double _dx = 0; // how far the message moved left (positive)
+  double _dx = 0; // how far the message moved: negative to the left, positive to the right
   bool _armed = false;
   late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 180))
     ..addListener(() => setState(() => _dx = _from * (1 - Curves.easeOut.transform(_back.value))));
@@ -40,12 +39,15 @@ class _SwipeReplyState extends State<SwipeReply> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final progress = (_dx / _trigger).clamp(0.0, 1.0);
+    final dist = _dx.abs();
+    final progress = (dist / _trigger).clamp(0.0, 1.0);
     Widget content = Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-      Transform.translate(offset: Offset(-_dx, 0), child: widget.child),
-      if (_dx > 4)
+      Transform.translate(offset: Offset(_dx, 0), child: widget.child),
+      // the reply icon shows on the side the message moved away from
+      if (dist > 4)
         Positioned(
-          right: 6,
+          left: _dx > 0 ? 6 : null,
+          right: _dx < 0 ? 6 : null,
           child: Opacity(
             opacity: progress,
             child: Transform.scale(
@@ -90,8 +92,8 @@ class _SwipeReplyState extends State<SwipeReply> with TickerProviderStateMixin {
           ? null
           : (d) {
               if (_back.isAnimating) _back.stop();
-              final next = (_dx - d.delta.dx * (_dx > _trigger ? 0.35 : 1)).clamp(0.0, _max);
-              final armed = next >= _trigger;
+              final next = (_dx + d.delta.dx * (_dx.abs() > _trigger ? 0.35 : 1)).clamp(-_max, _max);
+              final armed = next.abs() >= _trigger;
               if (armed && !_armed) HapticFeedback.selectionClick();
               setState(() {
                 _dx = next;
