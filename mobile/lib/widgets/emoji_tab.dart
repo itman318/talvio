@@ -67,6 +67,7 @@ class _EmojiTabState extends State<EmojiTab> {
   Widget _buildPicker(double height) => EmojiPicker(
         textEditingController: widget.controller,
         onEmojiSelected: (_, emoji) => _remember(emoji.emoji),
+        onBackspacePressed: () {}, // the picker deletes from the box itself; this keeps its ⌫ button on
         config: Config(
           height: height,
           checkPlatformCompatibility: true,
@@ -117,6 +118,7 @@ class _EmojiTabState extends State<EmojiTab> {
       return Column(mainAxisSize: MainAxisSize.min, children: [
         if (row.isNotEmpty)
           SizedBox(
+            key: const ValueKey('recent'),
             height: _rowH,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -133,7 +135,7 @@ class _EmojiTabState extends State<EmojiTab> {
               ]),
             ),
           ),
-        SizedBox(height: pickerH, child: _picker),
+        SizedBox(key: const ValueKey('picker'), height: pickerH, child: _picker),
       ]);
     });
   }

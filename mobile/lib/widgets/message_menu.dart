@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -65,6 +67,7 @@ class _MessageMenu extends StatefulWidget {
 
 class _MessageMenuState extends State<_MessageMenu> {
   bool _more = false; // the less used actions, opened with "More"
+  double? _placedH;
 
   Rect get anchor => widget.anchor;
   bool get alignRight => widget.alignRight;
@@ -114,7 +117,9 @@ class _MessageMenuState extends State<_MessageMenu> {
     final hasReact = reactions.isNotEmpty;
     final pillW = ((bar.length + (more ? 1 : 0)) * 44.0 + 12).clamp(0.0, size.width - 24);
     final listH = rest.length * _rowH + (quick.isEmpty ? 0 : _quickH) + (header == null ? 0 : 30) + 10;
-    final blockH = (hasReact ? _pillH + _gap : 0) + listH;
+    // the menu stays where it opened when "More" adds rows (the longer list scrolls there if needed)
+    final placedH = _placedH ??= listH;
+    final blockH = (hasReact ? _pillH + _gap : 0) + placedH;
 
     // Right next to the message: below it if there's room, else above it, else on the roomier side
     // (the list then scrolls) — never far away from the message that was tapped.
@@ -139,8 +144,10 @@ class _MessageMenuState extends State<_MessageMenu> {
       maxBlock = (bottomLimit - topLimit) * 0.8;
       top = ((visTop + visBottom) / 2 - blockH.clamp(0, maxBlock) / 2).clamp(topLimit, bottomLimit - blockH.clamp(0, maxBlock));
     }
-    final listMax = (maxBlock - (hasReact ? _pillH + _gap : 0)).clamp(_rowH * 2.5, listH);
     final opensDown = top >= visBottom;
+    var listMax = (maxBlock - (hasReact ? _pillH + _gap : 0)).clamp(math.min(_rowH * 2.5, listH), listH).toDouble();
+    // opened above the message (or over it): the longer list must not grow down over it — it scrolls
+    if (!opensDown) listMax = math.min(listMax, math.max(placedH, math.min(_rowH * 2.5, listH)));
 
     double sideX(double w) {
       final x = alignRight ? anchor.right - w : anchor.left;
