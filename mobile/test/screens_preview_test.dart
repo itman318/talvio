@@ -31,6 +31,7 @@ import 'package:chatapp/state/auth_state.dart';
 import 'package:chatapp/state/chat_store.dart';
 import 'package:chatapp/theme/brand.dart';
 import 'package:chatapp/widgets/tali_emoji.dart';
+import 'package:chatapp/widgets/emoji_tab.dart';
 import 'package:chatapp/widgets/coin_cards.dart';
 import 'package:chatapp/widgets/album_view.dart';
 import 'package:chatapp/widgets/extras.dart';
@@ -187,7 +188,7 @@ Message _msg(int id, String type, Map<String, dynamic> meta, {int? sender}) =>
 void main() {
   testWidgets('render screens', (tester) async {
     final out = Directory(Platform.environment['SCREENS_OUT'] ?? 'build/screens')..createSync(recursive: true);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'emoji_recent_v2': ['😂', '❤️', '👍', '🔥', '🙏']});
     final flutter = Platform.environment['FLUTTER_ROOT'] ?? '';
     await _font('Jakarta', [for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/PlusJakartaSans-$w.ttf']);
     await _font('MaterialIcons', ['$flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
@@ -328,6 +329,21 @@ void main() {
           b(priv, t(72, 2, '> Line 1\n> Line 2\n> Line 3\n> Line 4\n> Line 5\n> Line 6\n> Line 7\n> Line 8\nA long quote folds.', min: 3)),
         ];
     await show(Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: TextField(maxLines: null, controller: EmojiTextController(text: '**Gold** ++sell++ _now_\n> **Entry:** 3750\n> SL 3760\nSee [chart](https://hushavia.com)\n```\nlot = 0.10\n```')))), 'composer-formatting');
+    // the emoji tab of the message-box panel (categories on top, one grid, the delete key)
+    await show(
+        Scaffold(
+          backgroundColor: const Color(0xFFE9ECF5),
+          body: Column(children: [
+            const Expanded(child: SizedBox()),
+            Container(
+              height: 330,
+              decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+              clipBehavior: Clip.antiAlias,
+              child: EmojiTab(controller: EmojiTextController(), bottomSpace: 64, deleteBottom: 10),
+            ),
+          ]),
+        ),
+        'composer-emoji');
     Message sig(int id, int from, Map<String, dynamic> signal, {String text = ''}) => Message.fromJson({
           'id': id, 'chat_id': 5, 'sender_id': from, 'type': 'signal', 'text': text, 'meta': {'signal': signal},
           'created_at': day.add(Duration(minutes: id)).toIso8601String(),
