@@ -10,6 +10,7 @@ import 'package:geolocator/geolocator.dart';
 import '../widgets/coin_cards.dart';
 import 'ads_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../widgets/undo_bar.dart';
 import '../widgets/mascot.dart';
 import 'package:intl/intl.dart';
@@ -571,6 +572,10 @@ class _ChatScreenState extends State<ChatScreen> {
     _chat = widget.initial;
     _text.text = _prefs.draft(widget.chatId) ?? '';
     _text.addListener(_onInlineText);
+    // the box gets focus another way (starting a reply…): the keyboard is coming
+    _focus.addListener(() {
+      if (_focus.hasFocus && !_emojiOpen) KeyboardPanelSlot.expectKeyboard();
+    });
     final services = context.read<AppServices>();
     Timer(const Duration(milliseconds: 300), () => QuickReplies.load(services));
     Timer(const Duration(milliseconds: 600), EmojiTab.warmUp); // the emoji panel then opens at once
@@ -1540,19 +1545,29 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   // ------------------------------------------------------------------ message menu
-  /// The bubble inside a message row (the row spans the screen width): the first box inside it that
-  /// is clearly narrower than the row. The menu sits next to it and only it stays bright.
+  /// What is drawn of a message inside its row (the row spans the screen width): the bubble, or
+  /// the picture/sticker and its time chip — the boxes that paint something (a background, a
+  /// rounded clip, an image), put together. Empty spacers beside a bubble don't count.
   Rect? _bubbleRect(RenderBox row) {
+    Rect? out;
     final queue = <RenderObject>[row];
     var seen = 0;
-    while (queue.isNotEmpty && seen++ < 300) {
+    while (queue.isNotEmpty && seen++ < 500) {
       final o = queue.removeAt(0);
-      if (o != row && o is RenderBox && o.hasSize && o.size.width < row.size.width - 24 && o.size.height >= 24) {
-        return o.localToGlobal(Offset.zero) & o.size;
+      if (o != row && o is RenderBox && o.hasSize && o.size.height >= 16 && o.size.width < row.size.width - 24) {
+        final paints = (o is RenderDecoratedBox && o.decoration is BoxDecoration && ((o.decoration as BoxDecoration).color?.a ?? 0) > 0.05) ||
+            o is RenderClipRRect ||
+            o is RenderPhysicalShape ||
+            o is RenderImage;
+        if (paints) {
+          final r = o.localToGlobal(Offset.zero) & o.size;
+          out = out == null ? r : out.expandToInclude(r);
+          continue; // what's inside it is inside the rect already
+        }
       }
       o.visitChildren(queue.add);
     }
-    return null;
+    return out;
   }
 
   Future<void> _messageMenu(Message m, Chat chat, [BuildContext? anchorCtx]) async {
@@ -1603,6 +1618,16 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mine && !chat.isAdmin) const MessageMenuItem('report', Icons.flag_outlined, 'Report'),
       const MessageMenuItem('delete', Icons.delete_outline_rounded, 'Delete', danger: true),
     ];
+    // the menu takes the focus and the keyboard goes down, moving the messages: measure after that
+    if (View.of(context).viewInsets.bottom > 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      for (var i = 0; i < 14 && mounted && View.of(context).viewInsets.bottom > 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    if (!mounted) return;
     Rect anchor = Rect.fromLTWH(12, MediaQuery.of(context).size.height / 2 - 40, MediaQuery.of(context).size.width - 24, 80);
     final box = anchorCtx?.findRenderObject();
     if (box is RenderBox && box.hasSize && box.attached) anchor = _bubbleRect(box) ?? (box.localToGlobal(Offset.zero) & box.size);
@@ -3238,6 +3263,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Opens the keyboard for the message box — also when the box already has focus but the keyboard
   /// was closed (Back, a scroll, a sheet): some phones don't reopen it on a plain tap then.
   void _openKeyboard() {
+    if (!_emojiOpen) KeyboardPanelSlot.expectKeyboard(); // from the panel its own space is kept
     if (_emojiOpen) {
       setState(() {
         _emojiOpen = false;
