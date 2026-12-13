@@ -204,10 +204,17 @@ class _ChatScreenState extends State<ChatScreen> {
   // floating glass header & message bar: their heights pad the message list
   static const double _headerH = 66;
   double _topH = 0;
-  /// The message bar's height (it changes while the keyboard or the emoji panel slides). Only the
-  /// pieces that depend on it listen — the space under the newest message and the jump-down button —
-  /// so the chat itself isn't redrawn on every frame of a slide (that made the keyboard stutter).
+  /// The message bar's height (a reply banner, more lines of text…). Only the pieces that depend on
+  /// it listen — the space under the newest message and the jump-down button — so the chat itself
+  /// isn't redrawn when it changes. The keyboard and the emoji panel aren't part of it any more.
   final _bottomN = ValueNotifier<double>(72);
+
+  /// The message box is showing (not a join / blocked / request bar): the space under it (the
+  /// phone's bottom bar, a keyboard that is on its way, or the emoji panel) is then laid out below
+  /// the chat, in the same frame as the keyboard moves. It used to sit inside the measured message
+  /// bar, so the space under the newest message followed it one frame late: the messages shook up
+  /// and down while the keyboard slid, and hopped when the box went up ahead of the keyboard.
+  bool _slotUnder = false;
 
   void _onBottomHeight(double h) {
     if ((h - _bottomN.value).abs() > 0.5) _bottomN.value = h;
@@ -2192,6 +2199,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     final look = context.watch<AppPrefs>().chatAppearance(chatId);
+    final bar = _bottomBar(chat); // sets _slotUnder
     return PopScope(
       canPop: !_emojiOpen && _selected.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
@@ -2325,6 +2333,8 @@ class _ChatScreenState extends State<ChatScreen> {
         appearance: look,
         screenHeight: true,
         // the message list runs under the floating header and message bar (they're frosted glass)
+        child: Column(children: [
+        Expanded(
         child: Stack(children: [
           Positioned.fill(
             child: AnimatedOpacity(
@@ -2450,7 +2460,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ],
                   ),
                 ),
-                child: _bottomBar(chat),
+                child: bar,
               ),
             ),
           ),
@@ -2458,6 +2468,19 @@ class _ChatScreenState extends State<ChatScreen> {
             valueListenable: _bottomN,
             child: _downButton(messages),
             builder: (_, b, child) => Positioned(right: 12, bottom: b + 10, child: child!),
+          ),
+        ]),
+        ),
+        // under the message box: the phone's bottom bar, the space a keyboard slides into, or the
+        // emoji panel (edge to edge, the keyboard's height)
+        if (_slotUnder)
+          ColoredBox(
+            color: ChatColors.of(context).background,
+            child: KeyboardPanelSlot(
+              open: _emojiOpen && !_recording && _reviewPath == null,
+              toKeyboard: _panelToKeyboard,
+              builder: _emojiPanel,
+            ),
           ),
         ]),
       ),
@@ -3633,6 +3656,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _bottomBar(Chat chat) {
+    _slotUnder = false;
     if (chat.isRequest) return _requestBar(chat);
     if (chat.needsCaptcha) {
       return SafeArea(
@@ -3730,10 +3754,10 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final banner = _editing ?? _replyTo;
     final quote = _quote;
-    // the slot under the box keeps clear of the phone's bottom bar, or holds the emoji panel
-    // (edge to edge, the keyboard's height)
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      SafeArea(
+    // the slot under the box (the phone's bottom bar, a coming keyboard, the emoji panel) is laid
+    // out by build(), below the chat
+    _slotUnder = true;
+    return SafeArea(
       top: false,
       bottom: false,
       child: Container(
@@ -3954,13 +3978,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
         ),
       ),
-      ),
-      KeyboardPanelSlot(
-        open: _emojiOpen && !_recording && _reviewPath == null,
-        toKeyboard: _panelToKeyboard,
-        builder: _emojiPanel,
-      ),
-    ]);
+    );
   }
 }
 

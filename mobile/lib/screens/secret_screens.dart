@@ -514,7 +514,7 @@ class _SecretChatScreenState extends State<SecretChatScreen> {
       child: GestureDetector(
         onLongPress: () => _messageMenu(m),
         child: Container(
-          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78), // size only: not rebuilt on every keyboard frame
           margin: const EdgeInsets.symmetric(vertical: 2.5),
           padding: const EdgeInsets.fromLTRB(12, 8, 10, 6),
           decoration: BoxDecoration(

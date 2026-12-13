@@ -338,8 +338,10 @@ class KeyboardPanelSlot extends StatefulWidget {
 
   /// The keyboard is about to open (the box was tapped). Some phones don't move the app along with
   /// the keyboard as it slides up — they move it once at the end, so the box sat under the keyboard
-  /// for a moment. So the box goes up at once by the keyboard's (remembered) height and the keyboard
-  /// slides into that space.
+  /// for a moment. On those phones (learnt from how the keyboard opened before) the box goes up at
+  /// once by the keyboard's (remembered) height and the keyboard slides into that space. Phones that
+  /// move the app along with the keyboard frame by frame don't get this: there the box already
+  /// follows the keyboard, and jumping ahead of it only made the box hop up and settle back.
   static void expectKeyboard() => _wanted.value++;
 
   @override
@@ -348,9 +350,14 @@ class KeyboardPanelSlot extends StatefulWidget {
 
 class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindingObserver {
   static const _prefKey = 'keyboard_height_v1';
+  static const _jumpKey = 'keyboard_jumps_v1';
   static double _keyboardH = 0; // the last full keyboard height (kept between app starts)
+  /// This phone moves the app only once the keyboard is fully up (null: not seen yet).
+  static bool? _jumps;
   static bool _loaded = false;
   double _peak = 0; // highest the keyboard got this time it was open
+  double _last = 0; // the keyboard's height at the previous change
+  double _first = 0; // its first height above zero this time it opened
   bool _holding = false;
   DateTime _holdUntil = DateTime(0);
   bool _waiting = false; // space kept for a keyboard that is on its way
@@ -366,6 +373,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
       SharedPreferences.getInstance().then((p) {
         final h = p.getDouble(_prefKey) ?? 0;
         if (_keyboardH < 150 && h > 150) _keyboardH = h;
+        _jumps ??= p.getBool(_jumpKey);
       });
     }
   }
@@ -379,7 +387,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   }
 
   void _onWanted() {
-    if (!mounted || widget.open || _holding || _keyboardH < 150) return;
+    if (!mounted || widget.open || _holding || _keyboardH < 150 || _jumps != true) return;
     if (_insets(View.of(context)) > 50) return; // it's already up
     _waiting = true;
     _endWaitIn(const Duration(milliseconds: 900)); // no keyboard came (a hardware one…): let go
@@ -401,14 +409,32 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   void didChangeMetrics() {
     if (!mounted) return;
     final insets = _insets(View.of(context));
+    if (_last < 1 && insets >= 1) _first = insets; // the keyboard starts to come up
+    _last = insets;
     if (insets > 150) _peak = math.max(_peak, insets);
     if (insets == 0 && _peak > 0) {
       if ((_peak - _keyboardH).abs() > 1) _save(_peak);
       _keyboardH = _peak;
+      // its first step was (nearly) the whole keyboard: this phone doesn't slide the app along
+      final jumps = _first >= _peak * 0.8;
+      if (jumps != _jumps) {
+        _jumps = jumps;
+        SharedPreferences.getInstance().then((p) => p.setBool(_jumpKey, jumps));
+      }
       _peak = 0;
+      _first = 0;
     }
-    // the keyboard is coming in: once it stops moving, the kept space isn't needed any more
-    if (_waiting && insets > 150) _endWaitIn(const Duration(milliseconds: 120));
+    // the keyboard is up (it came in one step on these phones): the kept space isn't needed any more.
+    // Letting go in this same frame means the box never sits too high or too low for a moment when
+    // the keyboard turns out a little taller or shorter than the remembered one.
+    if (_waiting && insets > 150) {
+      if (insets >= math.max(_keyboardH, _peak) * 0.8) {
+        _waitEnd?.cancel();
+        _waiting = false;
+      } else {
+        _endWaitIn(const Duration(milliseconds: 120)); // still sliding after all: let go once it stops
+      }
+    }
     setState(() {}); // only this slot redraws
   }
 
