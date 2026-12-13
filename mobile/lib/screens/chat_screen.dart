@@ -596,7 +596,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final one = t.isNotEmpty && t.length <= 16 && bigEmojiCount(t) == 1 ? t : null;
       if (one != _emojiOnly && mounted) setState(() => _emojiOnly = one);
       final slash = _text.text.startsWith('/') && QuickReplies.list.isNotEmpty;
-      if ((slash || _slashShown) && mounted) setState(() => _slashShown = slash);
+      if (slash != _slashShown && mounted) setState(() => _slashShown = slash); // the list itself follows the text on its own
       if (_formatOpen && (!_text.selection.isValid || _text.selection.isCollapsed) && mounted) setState(() => _formatOpen = false);
     });
     _scroll.addListener(() {

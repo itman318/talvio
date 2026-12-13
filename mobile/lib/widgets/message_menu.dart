@@ -66,7 +66,6 @@ class _MessageMenu extends StatefulWidget {
 }
 
 class _MessageMenuState extends State<_MessageMenu> {
-  bool _more = false; // the less used actions, opened with "More"
   double? _placedH;
 
   Rect get anchor => widget.anchor;
@@ -77,7 +76,7 @@ class _MessageMenuState extends State<_MessageMenu> {
   List<MessageMenuItem> get items => widget.items;
   Animation<double> get animation => widget.animation;
 
-  // the everyday actions first, in this order; the rest waits behind "More", Delete is always last
+  // the everyday actions first, in this order, then the occasional ones; Delete is always last
   static const _order = ['reply', 'copy', 'forward', 'pin', 'unpin', 'edit', 'private_reply', 'save', 'select', 'close_poll', 'tip'];
   static const _secondary = {'quote_part', 'remind', 'bookmark', 'unbookmark', 'copy_link', 'info', 'history', 'report'};
 
@@ -96,7 +95,7 @@ class _MessageMenuState extends State<_MessageMenu> {
     final topLimit = mq.padding.top + 8;
     final bottomLimit = size.height - mq.padding.bottom - mq.viewInsets.bottom - 8;
 
-    // one clean list: everyday actions, "More" for the rest, Delete last
+    // one clean list, everything in view (no "More"): everyday actions, occasional ones, Delete last
     int rank(MessageMenuItem i) {
       final r = _order.indexOf(i.value);
       return r < 0 ? _order.length : r;
@@ -105,10 +104,9 @@ class _MessageMenuState extends State<_MessageMenu> {
     final primary = items.where((i) => i.value != 'delete' && !_secondary.contains(i.value)).toList()
       ..sort((a, b) => rank(a).compareTo(rank(b)));
     final hidden = items.where((i) => _secondary.contains(i.value)).toList();
-    final fold = hidden.length >= 2 && !_more;
     final rest = <MessageMenuItem>[
       ...primary,
-      if (fold) const MessageMenuItem('__more', Icons.more_horiz_rounded, 'More') else ...hidden,
+      ...hidden,
       ...items.where((i) => i.value == 'delete'),
     ];
 
@@ -207,7 +205,7 @@ class _MessageMenuState extends State<_MessageMenu> {
             for (final it in rest) ...[
               if (it.value == 'delete' && rest.length > 1) Divider(height: 9, thickness: 1, color: fg.withValues(alpha: 0.07)),
               InkWell(
-                onTap: it.value == '__more' ? () => setState(() => _more = true) : () => Navigator.pop(context, it.value),
+                onTap: () => Navigator.pop(context, it.value),
                 child: SizedBox(
                   height: _rowH,
                   child: Padding(
