@@ -120,7 +120,7 @@ class AlbumBubble extends StatelessWidget {
     final soft = isMine && softMineOf(context);
     final themed = mineGradientOf(context);
     final reserveAvatar = chat.isGroup && !isMine;
-    final width = math.min(MediaQuery.of(context).size.width * (reserveAvatar ? 0.68 : 0.74), 340.0);
+    final width = math.min(MediaQuery.sizeOf(context).width * (reserveAvatar ? 0.68 : 0.74), 340.0);
     final caption = items.map((m) => m.text).where((t) => t.isNotEmpty).join('\n');
     final withReactions = items.where((m) => m.reactions.isNotEmpty).toList();
     final last = items.last;

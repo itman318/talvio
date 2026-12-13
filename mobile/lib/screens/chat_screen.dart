@@ -204,6 +204,32 @@ class _ChatScreenState extends State<ChatScreen> {
   static const double _headerH = 66;
   double _topH = 0;
   double _bottomH = 72;
+  double _bottomPending = 72;
+  DateTime _bottomAt = DateTime(0);
+  Timer? _bottomTimer;
+
+  /// The message bar's height changed. While the keyboard or the emoji panel slides it changes on
+  /// every frame; redrawing the whole chat each time made opening the keyboard stutter. So: the
+  /// first change applies at once, the rest of a slide is gathered into one update at its end.
+  void _onBottomHeight(double h) {
+    _bottomPending = h;
+    if (!mounted || (h - _bottomH).abs() <= 0.5) {
+      _bottomTimer?.cancel();
+      return;
+    }
+    final now = DateTime.now();
+    if (now.difference(_bottomAt) > const Duration(milliseconds: 160) && _bottomTimer == null) {
+      _bottomAt = now;
+      setState(() => _bottomH = h);
+      return;
+    }
+    _bottomTimer?.cancel();
+    _bottomTimer = Timer(const Duration(milliseconds: 90), () {
+      _bottomTimer = null;
+      _bottomAt = DateTime.now();
+      if (mounted && (_bottomPending - _bottomH).abs() > 0.5) setState(() => _bottomH = _bottomPending);
+    });
+  }
 
   /// Header: one frosted capsule — back, avatar + name, actions.
   PreferredSizeWidget _glassHeader({required Widget title, required List<Widget> actions}) {
@@ -663,6 +689,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _bottomTimer?.cancel();
     _inlineDebounce?.cancel();
     if (_guarded) ScreenGuard.release();
     if (_protectedOn) ScreenGuard.protectedOpen--;
@@ -2274,6 +2301,7 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: ChatBackground(
         appearance: look,
+        screenHeight: true,
         // the message list runs under the floating header and message bar (they're frosted glass)
         child: Stack(children: [
           Positioned.fill(
@@ -2289,7 +2317,7 @@ class _ChatScreenState extends State<ChatScreen> {
             top: 0,
             left: 0,
             right: 0,
-            height: (_topH > MediaQuery.paddingOf(context).top + _headerH ? _topH : MediaQuery.paddingOf(context).top + _headerH) + 18,
+            height: (_topH > MediaQuery.viewPaddingOf(context).top + _headerH ? _topH : MediaQuery.viewPaddingOf(context).top + _headerH) + 18,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -2316,7 +2344,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (mounted && (h - _topH).abs() > 0.5) setState(() => _topH = h);
               },
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(height: MediaQuery.paddingOf(context).top + _headerH),
+          SizedBox(height: MediaQuery.viewPaddingOf(context).top + _headerH),
           AnimatedSize(
             duration: const Duration(milliseconds: 200),
             child: store.connected
@@ -2385,9 +2413,7 @@ class _ChatScreenState extends State<ChatScreen> {
             right: 0,
             bottom: 0,
             child: MeasureHeight(
-              onHeight: (h) {
-                if (mounted && (h - _bottomH).abs() > 0.5) setState(() => _bottomH = h);
-              },
+              onHeight: _onBottomHeight,
               // messages scrolling under the floating bar fade out instead of showing through around it
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -2678,7 +2704,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _messageList(Chat chat, List<Message> messages, ChatStore store) {
-    final top = (_topH > 0 ? _topH : MediaQuery.paddingOf(context).top + _headerH) + 6;
+    final top = (_topH > 0 ? _topH : MediaQuery.viewPaddingOf(context).top + _headerH) + 6;
     final bottom = _bottomH + 6;
     Widget padded(Widget w) => Padding(padding: EdgeInsets.only(top: top, bottom: bottom), child: w);
     if (_loading && messages.isEmpty) return padded(_slow ? const MessagesSkeleton() : const SizedBox.shrink());

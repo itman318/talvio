@@ -446,8 +446,8 @@ class MessageBubble extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: _asChannel
-              ? BoxConstraints.tightFor(width: math.min(MediaQuery.of(context).size.width * 0.84, 520))
-              : BoxConstraints(maxWidth: MediaQuery.of(context).size.width * (reserveAvatar ? 0.72 : 0.78)),
+              ? BoxConstraints.tightFor(width: math.min(MediaQuery.sizeOf(context).width * 0.84, 520))
+              : BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (reserveAvatar ? 0.72 : 0.78)),
           margin: EdgeInsets.fromLTRB(showAvatar || reserveAvatar ? 0 : 8, firstInGroup ? 4 : 1, 8, lastInGroup ? 4 : 1),
           padding: mediaOnly ? const EdgeInsets.all(3) : const EdgeInsets.fromLTRB(12, 8, 12, 7),
           decoration: BoxDecoration(

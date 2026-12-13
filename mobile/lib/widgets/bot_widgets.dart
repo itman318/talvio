@@ -365,7 +365,7 @@ class BotReplyKeyboard extends StatelessWidget {
         .toList();
     final big = markup['resize_keyboard'] == false;
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.36),
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.36),
       child: Container(
         margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.all(6),

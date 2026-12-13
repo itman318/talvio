@@ -160,8 +160,11 @@ class MineInk {
 
 /// Chat background: theme gradient + pattern, or a photo (dimmed / blurred).
 class ChatBackground extends StatelessWidget {
-  const ChatBackground({super.key, required this.appearance, required this.child});
+  const ChatBackground({super.key, required this.appearance, required this.child, this.screenHeight = false});
   final ChatAppearance appearance;
+
+  /// Keep the wallpaper at the full screen height (the chat screen, where the keyboard opens).
+  final bool screenHeight;
   final Widget child;
 
   @override
@@ -172,9 +175,10 @@ class ChatBackground extends StatelessWidget {
     Widget bg;
     if (photo != null) {
       // decode at screen size, not the camera's full resolution
-      final mq = MediaQuery.of(context);
+      final size = MediaQuery.sizeOf(context);
+      final dpr = MediaQuery.devicePixelRatioOf(context);
       Widget img = Image.file(File(photo),
-          fit: BoxFit.cover, width: double.infinity, height: double.infinity, gaplessPlayback: true, cacheHeight: (mq.size.height * mq.devicePixelRatio).round());
+          fit: BoxFit.cover, width: double.infinity, height: double.infinity, gaplessPlayback: true, cacheHeight: (size.height * dpr).round());
       if (appearance.blur) img = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14), child: img);
       bg = Stack(fit: StackFit.expand, children: [
         img,
@@ -191,8 +195,17 @@ class ChatBackground extends StatelessWidget {
         child: const SizedBox.expand(),
       );
     }
-    // its own layer: painted once, not again on every scroll frame of the messages above it
-    return Stack(children: [Positioned.fill(child: RepaintBoundary(child: bg)), child]);
+    // its own layer: painted once, not again on every scroll frame of the messages above it.
+    // It keeps the full screen height: when the keyboard opens it isn't squeezed (and repainted /
+    // re-blurred on every frame of the keyboard sliding up), the keyboard simply covers its bottom.
+    return LayoutBuilder(builder: (context, box) {
+      final screenH = MediaQuery.sizeOf(context).height;
+      final h = !box.hasBoundedHeight ? screenH : (screenHeight ? math.max(box.maxHeight, screenH) : box.maxHeight);
+      return Stack(clipBehavior: Clip.hardEdge, children: [
+        Positioned(top: 0, left: 0, right: 0, height: h, child: RepaintBoundary(child: bg)),
+        Positioned.fill(child: child),
+      ]);
+    });
   }
 }
 

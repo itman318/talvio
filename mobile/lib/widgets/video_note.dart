@@ -287,7 +287,7 @@ class _VideoNoteRecorderState extends State<VideoNoteRecorder> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size.width * 0.78;
+    final size = MediaQuery.sizeOf(context).width * 0.78;
     final c = _c;
     final preview = _preview;
     Widget circle;
