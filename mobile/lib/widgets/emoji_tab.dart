@@ -334,14 +334,6 @@ class KeyboardPanelSlot extends StatefulWidget {
   /// Builds the panel: its full height, and the part of it at the bottom behind the phone's bar.
   final Widget Function(double height, double bottomSafe) builder;
 
-  static final _wanted = ValueNotifier<int>(0);
-
-  /// The keyboard is about to open (the box was tapped). Some phones don't move the app along with
-  /// the keyboard as it slides up — they move it once at the end, so the box sat under the keyboard
-  /// for a moment. So the box goes up at once by the keyboard's (remembered) height and the keyboard
-  /// slides into that space.
-  static void expectKeyboard() => _wanted.value++;
-
   @override
   State<KeyboardPanelSlot> createState() => _KeyboardPanelSlotState();
 }
@@ -352,15 +344,13 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   static bool _loaded = false;
   double _peak = 0; // highest the keyboard got this time it was open
   bool _holding = false;
-  DateTime _holdUntil = DateTime(0);
-  bool _waiting = false; // space kept for a keyboard that is on its way
-  Timer? _waitEnd;
+  double? _idleGap;
+  Timer? _handoffTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    KeyboardPanelSlot._wanted.addListener(_onWanted);
     if (!_loaded) {
       _loaded = true;
       SharedPreferences.getInstance().then((p) {
@@ -373,24 +363,8 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    KeyboardPanelSlot._wanted.removeListener(_onWanted);
-    _waitEnd?.cancel();
+    _handoffTimer?.cancel();
     super.dispose();
-  }
-
-  void _onWanted() {
-    if (!mounted || widget.open || _holding || _keyboardH < 150) return;
-    if (_insets(View.of(context)) > 50) return; // it's already up
-    _waiting = true;
-    _endWaitIn(const Duration(milliseconds: 900)); // no keyboard came (a hardware one…): let go
-    setState(() {});
-  }
-
-  void _endWaitIn(Duration d) {
-    _waitEnd?.cancel();
-    _waitEnd = Timer(d, () {
-      if (mounted && _waiting) setState(() => _waiting = false);
-    });
   }
 
   static void _save(double h) {
@@ -400,16 +374,19 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   @override
   void didChangeMetrics() {
     if (!mounted) return;
-    final insets = _insets(View.of(context));
+    final view = View.of(context);
+    final insets = _insets(view);
     if (insets > 150) _peak = math.max(_peak, insets);
     if (insets == 0 && _peak > 0) {
       if ((_peak - _keyboardH).abs() > 1) _save(_peak);
       _keyboardH = _peak;
       _peak = 0;
     }
-    // the keyboard is coming in: once it stops moving, the kept space isn't needed any more
-    if (_waiting && insets > 150) _endWaitIn(const Duration(milliseconds: 120));
-    setState(() {}); // only this slot redraws
+    final idleGap = math.max(0.0, view.viewPadding.bottom / view.devicePixelRatio - insets);
+    if (widget.open || _holding || idleGap != _idleGap) {
+      _idleGap = idleGap;
+      setState(() {});
+    }
   }
 
   @override
@@ -417,13 +394,13 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     super.didUpdateWidget(old);
     if (old.open && !widget.open && widget.toKeyboard) {
       _holding = true;
-      _holdUntil = DateTime.now().add(const Duration(milliseconds: 650));
-      Future.delayed(const Duration(milliseconds: 700), () {
-        if (mounted && _holding && DateTime.now().isAfter(_holdUntil)) setState(() => _holding = false);
+      _handoffTimer?.cancel();
+      _handoffTimer = Timer(const Duration(milliseconds: 700), () {
+        if (mounted && _holding) setState(() => _holding = false);
       });
     } else if (widget.open) {
       _holding = false;
-      _waiting = false;
+      _handoffTimer?.cancel();
     }
   }
 
@@ -437,19 +414,12 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     // nothing open: just keep clear of the phone's bottom bar (the keyboard covers it when it's up)
     final idle = SizedBox(height: math.max(0.0, safe - insets));
     final known = math.max(_keyboardH, _peak);
-    if (_waiting && !widget.open && !_holding) {
-      // an empty space the keyboard slides into (the box is already where it will end up)
-      return SizedBox(height: math.max(math.max(0.0, safe - insets), known - insets));
-    }
     if (!widget.open && !_holding) return idle;
     final screenH = v.physicalSize.height / v.devicePixelRatio;
     final double panelH = (known > 150 ? known : screenH * 0.38 + safe).clamp(260.0, math.max(260.0, screenH * 0.55)).toDouble();
     // the space the keyboard doesn't cover yet
     final double reserve = (panelH - insets).clamp(0.0, panelH).toDouble();
-    if (!widget.open && reserve <= safe) {
-      _holding = false;
-      return idle;
-    }
+    if (!widget.open) return SizedBox(height: reserve);
     return SizedBox(
       height: reserve,
       child: ClipRect(
