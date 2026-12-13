@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FlutterView;
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,6 +28,13 @@ class EmojiTab extends StatefulWidget {
 
   @override
   State<EmojiTab> createState() => _EmojiTabState();
+
+  /// Gets the emoji list ready ahead of time (when a chat opens), so the panel shows at once.
+  static void warmUp() => _EmojiTabState._loading ??= _EmojiTabState._load();
+
+  /// Tests: use the whole emoji list without asking the phone.
+  @visibleForTesting
+  static void useAllEmoji() => _EmojiTabState._sets = defaultEmojiSet;
 }
 
 class _Section {

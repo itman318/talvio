@@ -330,6 +330,7 @@ void main() {
         ];
     await show(Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: TextField(maxLines: null, controller: EmojiTextController(text: '**Gold** ++sell++ _now_\n> **Entry:** 3750\n> SL 3760\nSee [chart](https://hushavia.com)\n```\nlot = 0.10\n```')))), 'composer-formatting');
     // the emoji tab of the message-box panel (categories on top, one grid, the delete key)
+    EmojiTab.useAllEmoji();
     await show(
         Scaffold(
           backgroundColor: const Color(0xFFE9ECF5),

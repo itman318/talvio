@@ -591,6 +591,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _text.addListener(_onInlineText);
     final services = context.read<AppServices>();
     Timer(const Duration(milliseconds: 300), () => QuickReplies.load(services));
+    Timer(const Duration(milliseconds: 600), EmojiTab.warmUp); // the emoji panel then opens at once
     _text.addListener(() {
       final t = _text.text.trim();
       final one = t.isNotEmpty && t.length <= 16 && bigEmojiCount(t) == 1 ? t : null;
