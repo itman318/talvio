@@ -1,0 +1,53 @@
+name: Keyboard Test APK
+on:
+  push:
+    branches: ['fix/android-chat-keyboard-522']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.ref == 'refs/heads/fix/android-chat-keyboard-522'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          channel: stable
+          cache: true
+      - name: Generate isolated Android test app
+        run: |
+          flutter create . --no-pub --org com.hushavia --project-name chatapp --platforms=android
+          rm -f test/widget_test.dart
+          flutter pub get
+          dart run tool/patch_platforms.dart
+          sed -i 's/applicationId = "com.hushavia.app"/applicationId = "com.hushavia.app.keyboardtest"/' android/app/build.gradle.kts
+          grep -F 'applicationId = "com.hushavia.app.keyboardtest"' android/app/build.gradle.kts
+          sed -i 's/android:label="Hushavia"/android:label="Hushavia Keyboard Test"/' android/app/src/main/AndroidManifest.xml
+      - name: Test keyboard layout and chat regressions
+        run: |
+          flutter test test/chat_composer_layout_test.dart test/ui_polish_test.dart test/audio_reply_test.dart test/chat_store_session_test.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Build test APK without publishing
+        run: |
+          flutter build apk --debug --target-platform android-arm,android-arm64 --dart-define=API_BASE=https://hushavia.com --dart-define=APP_VERSION=1.1.522 --build-name=1.1.522 --build-number=10522
+          mkdir -p ../test-apk
+          cp build/app/outputs/flutter-apk/app-debug.apk ../test-apk/Hushavia-Keyboard-Test.apk
+          cd ../test-apk
+          sha256sum Hushavia-Keyboard-Test.apk > SHA256SUMS.txt
+          unzip -tq Hushavia-Keyboard-Test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hushavia-Keyboard-Test
+          path: test-apk/*
+          if-no-files-found: error
+          retention-days: 7
