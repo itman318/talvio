@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/widgets/chat_composer_spacing.dart';
 import '../lib/widgets/emoji_tab.dart';
@@ -57,6 +58,7 @@ void main() {
   });
 
   testWidgets('composer follows only the real insets when opening a differently sized keyboard', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     const composer = ValueKey('composer');
     addTearDown(tester.view.resetViewInsets);
     addTearDown(tester.view.resetViewPadding);
