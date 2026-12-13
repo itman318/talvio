@@ -1,48 +1,144 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show FlutterView;
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../theme/brand.dart';
-import 'emoji_bar.dart';
 
-/// The emoji tab of the message-box panel.
+/// The emoji tab of the message-box panel: categories on top, one long grid that scrolls through
+/// all of them (the category bar follows the scroll), and a delete key.
 ///
-/// Recently used emoji sit in one row on top and stay where they are while the panel is open, so
-/// tapping the same emoji several times quickly always hits that emoji (a list that re-sorts on
-/// every tap put another emoji under the finger). The row is refreshed the next time the panel opens.
-/// The picker itself is built once and kept, so typing or the screen redrawing doesn't reload it.
+/// "Recently used" is the first section. It stays as it was when the panel opened, so tapping the
+/// same emoji several times quickly always hits that emoji (a list that re-sorted on every tap put
+/// another emoji under the finger). It is refreshed the next time the panel opens.
 class EmojiTab extends StatefulWidget {
-  const EmojiTab({super.key, required this.controller, required this.background, required this.columns});
+  const EmojiTab({super.key, required this.controller, required this.bottomSpace, required this.deleteBottom});
   final TextEditingController controller;
-  final Color background;
-  final int columns;
+
+  /// Room kept free under the grid (the floating tabs, the phone's own bar).
+  final double bottomSpace;
+
+  /// Where the delete key sits, from the bottom.
+  final double deleteBottom;
 
   @override
   State<EmojiTab> createState() => _EmojiTabState();
 }
 
+class _Section {
+  _Section(this.icon, this.title, this.emoji);
+  final IconData icon;
+  final String title;
+  final List<String> emoji;
+}
+
 class _EmojiTabState extends State<EmojiTab> {
   static const _key = 'emoji_recent_v2';
-  static const _rowH = 46.0;
+  static const _headerH = 32.0;
+  static const _pad = 8.0;
   static List<String>? _saved; // shared by every chat in this app session
+  static List<CategoryEmoji>? _sets; // the emoji this phone can draw
+  static Future<void>? _loading;
 
-  List<String> _row = const []; // what the row shows (frozen while the panel is open)
-  Widget? _picker;
-  String _pickerKey = '';
+  static const _meta = <Category, (IconData, String)>{
+    Category.SMILEYS: (Icons.emoji_emotions_outlined, 'Smileys & people'),
+    Category.ANIMALS: (Icons.pets_outlined, 'Animals & nature'),
+    Category.FOODS: (Icons.lunch_dining_outlined, 'Food & drink'),
+    Category.ACTIVITIES: (Icons.sports_soccer_outlined, 'Activities'),
+    Category.TRAVEL: (Icons.directions_car_outlined, 'Travel & places'),
+    Category.OBJECTS: (Icons.lightbulb_outline_rounded, 'Objects'),
+    Category.SYMBOLS: (Icons.emoji_symbols_outlined, 'Symbols'),
+    Category.FLAGS: (Icons.flag_outlined, 'Flags'),
+  };
+
+  final _scroll = ScrollController();
+  final _active = ValueNotifier<int>(0);
+  List<String> _recent = const [];
+  List<double> _offsets = const [];
+  Timer? _repeat;
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_follow);
     if (_saved != null) {
-      _row = _saved!.take(widget.columns).toList();
+      _recent = List.of(_saved!.take(32));
     } else {
       SharedPreferences.getInstance().then((p) {
         _saved ??= p.getStringList(_key) ?? <String>[];
-        if (mounted) setState(() => _row = _saved!.take(widget.columns).toList());
+        if (mounted) setState(() => _recent = List.of(_saved!.take(32)));
       });
+    }
+    if (_sets == null) {
+      (_loading ??= _load()).then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    _scroll.dispose();
+    _active.dispose();
+    super.dispose();
+  }
+
+  /// Leaves out emoji this phone can't draw yet (older Android versions show empty boxes for them).
+  static Future<void> _load() async {
+    var sets = defaultEmojiSet;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        const ch = MethodChannel('emoji_picker_flutter');
+        final out = <CategoryEmoji>[];
+        for (final c in sets) {
+          final ok = await ch.invokeListMethod<bool>('getSupportedEmojis', {'source': [for (final e in c.emoji) e.emoji]});
+          if (ok == null || ok.length != c.emoji.length) {
+            out.add(c);
+          } else {
+            out.add(CategoryEmoji(c.category, [for (var i = 0; i < c.emoji.length; i++) if (ok[i]) c.emoji[i]]));
+          }
+        }
+        sets = out;
+      } catch (_) {}
+    }
+    _sets = sets;
+  }
+
+  List<_Section> _sections() {
+    final out = <_Section>[
+      if (_recent.isNotEmpty) _Section(Icons.schedule_rounded, 'Recently used', _recent),
+    ];
+    for (final c in _sets ?? const <CategoryEmoji>[]) {
+      final m = _meta[c.category];
+      if (m == null || c.emoji.isEmpty) continue;
+      out.add(_Section(m.$1, m.$2, [for (final e in c.emoji) e.emoji]));
+    }
+    return out;
+  }
+
+  void _follow() {
+    final y = _scroll.offset + 4;
+    var i = 0;
+    for (var k = 0; k < _offsets.length; k++) {
+      if (_offsets[k] <= y) i = k;
+    }
+    if (_active.value != i) _active.value = i;
+  }
+
+  void _goTo(int i) {
+    if (i >= _offsets.length || !_scroll.hasClients) return;
+    final to = math.min(_offsets[i], _scroll.position.maxScrollExtent);
+    _active.value = i;
+    if ((to - _scroll.offset).abs() > 2500) {
+      _scroll.jumpTo(to);
+    } else {
+      _scroll.animateTo(to, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
     }
   }
 
@@ -52,98 +148,173 @@ class _EmojiTabState extends State<EmojiTab> {
     SharedPreferences.getInstance().then((p) => p.setStringList(_key, list));
   }
 
+  TextSelection _sel(TextEditingValue v) {
+    final s = v.selection;
+    if (!s.isValid) return TextSelection.collapsed(offset: v.text.length);
+    return TextSelection(baseOffset: s.start.clamp(0, v.text.length), extentOffset: s.end.clamp(0, v.text.length));
+  }
+
   void _insert(String e) {
     final c = widget.controller;
     final v = c.value;
-    final sel = v.selection.isValid ? v.selection : TextSelection.collapsed(offset: v.text.length);
-    final start = math.min(sel.start, sel.end).clamp(0, v.text.length);
-    final end = math.max(sel.start, sel.end).clamp(0, v.text.length);
-    final text = v.text.replaceRange(start, end, e);
+    final sel = _sel(v);
+    final text = v.text.replaceRange(sel.start, sel.end, e);
     if (text.length > 4096) return;
-    c.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: start + e.length));
+    c.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: sel.start + e.length));
     _remember(e);
   }
 
-  Widget _buildPicker(double height) => EmojiPicker(
-        textEditingController: widget.controller,
-        onEmojiSelected: (_, emoji) => _remember(emoji.emoji),
-        onBackspacePressed: () {}, // the picker deletes from the box itself; this keeps its ⌫ button on
-        config: Config(
-          height: height,
-          checkPlatformCompatibility: true,
-          emojiViewConfig: EmojiViewConfig(
-            backgroundColor: widget.background,
-            columns: widget.columns,
-            emojiSizeMax: 32,
-            verticalSpacing: 4,
-            horizontalSpacing: 2,
-            buttonMode: ButtonMode.MATERIAL,
-            gridPadding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-          ),
-          categoryViewConfig: CategoryViewConfig(
-            // our own row above keeps recent emoji still; the picker's own "recent" tab re-sorted on every tap
-            recentTabBehavior: RecentTabBehavior.NONE,
-            initCategory: Category.SMILEYS,
-            backgroundColor: widget.background,
-            indicatorColor: Brand.primary,
-            iconColorSelected: Brand.primary,
-            iconColor: Brand.muted,
-            dividerColor: Colors.transparent,
-            extraTab: CategoryExtraTab.BACKSPACE,
-            backspaceColor: Brand.muted,
-            customCategoryView: (config, state, tab, page) => PremiumEmojiCategoryBar(config, state, tab, page),
-          ),
-          skinToneConfig: SkinToneConfig(dialogBackgroundColor: widget.background, indicatorColor: Brand.muted),
-          bottomActionBarConfig: BottomActionBarConfig(
-            enabled: false,
-            showBackspaceButton: false,
-            backgroundColor: widget.background,
-            buttonColor: widget.background,
-            buttonIconColor: Brand.muted,
-          ),
-          searchViewConfig: SearchViewConfig(backgroundColor: widget.background, buttonIconColor: Brand.muted),
-        ),
-      );
+  /// Deletes the character (or the whole emoji) before the cursor, or the selected text.
+  void _backspace() {
+    final c = widget.controller;
+    final v = c.value;
+    final sel = _sel(v);
+    if (!sel.isCollapsed) {
+      c.value = TextEditingValue(text: v.text.replaceRange(sel.start, sel.end, ''), selection: TextSelection.collapsed(offset: sel.start));
+      return;
+    }
+    if (sel.start == 0) return;
+    final before = v.text.substring(0, sel.start).characters.skipLast(1).toString();
+    c.value = TextEditingValue(text: before + v.text.substring(sel.start), selection: TextSelection.collapsed(offset: before.length));
+  }
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final sections = _sections();
     return LayoutBuilder(builder: (context, box) {
-      final row = _row;
-      final pickerH = math.max(120.0, box.maxHeight - (row.isEmpty ? 0 : _rowH));
-      final key = '${pickerH.round()}|${widget.background.hashCode}|${widget.columns}';
-      if (_picker == null || key != _pickerKey) {
-        _pickerKey = key;
-        _picker = _buildPicker(pickerH);
+      final cols = ((box.maxWidth - _pad * 2) / 44).floor().clamp(7, 14);
+      final cell = (box.maxWidth - _pad * 2) / cols;
+      // where each section starts, for the category bar
+      final offsets = <double>[];
+      var y = 0.0;
+      for (final s in sections) {
+        offsets.add(y);
+        y += _headerH + (s.emoji.length / cols).ceil() * cell;
       }
-      return Column(mainAxisSize: MainAxisSize.min, children: [
-        if (row.isNotEmpty)
-          SizedBox(
-            key: const ValueKey('recent'),
-            height: _rowH,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(children: [
-                for (final e in row)
-                  Expanded(
+      _offsets = offsets;
+      final emojiStyle = DefaultEmojiTextStyle.copyWith(fontSize: (cell * 0.66).clamp(24.0, 34.0), height: 1.0);
+      final headStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Brand.muted);
+
+      Widget grid(List<String> list) => SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisExtent: cell),
+            delegate: SliverChildBuilderDelegate(
+              (_, i) => _EmojiCell(emoji: list[i], style: emojiStyle, onTap: () => _insert(list[i])),
+              childCount: list.length,
+              addAutomaticKeepAlives: false,
+            ),
+          );
+
+      return Column(children: [
+        // the categories
+        SizedBox(
+          height: 46,
+          child: ValueListenableBuilder<int>(
+            valueListenable: _active,
+            builder: (_, active, __) => ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
+              children: [
+                for (var i = 0; i < sections.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
                     child: InkResponse(
-                      radius: 22,
-                      onTap: () => _insert(e),
-                      child: Center(child: Text(e, style: const TextStyle(fontSize: 27))),
+                      radius: 20,
+                      onTap: () => _goTo(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i == active ? Brand.primary.withValues(alpha: dark ? 0.24 : 0.12) : Colors.transparent,
+                        ),
+                        child: Icon(sections[i].icon, size: 22, color: i == active ? Brand.primary : Brand.muted),
+                      ),
                     ),
                   ),
-                for (var i = row.length; i < widget.columns; i++) const Expanded(child: SizedBox()),
-              ]),
+              ],
             ),
           ),
-        SizedBox(key: const ValueKey('picker'), height: pickerH, child: _picker),
+        ),
+        Expanded(
+          child: Stack(children: [
+            if (_sets == null)
+              const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+            else
+              CustomScrollView(
+                controller: _scroll,
+                slivers: [
+                  for (final s in sections) ...[
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: _headerH,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                          child: Text(s.title, style: headStyle),
+                        ),
+                      ),
+                    ),
+                    SliverPadding(padding: const EdgeInsets.symmetric(horizontal: _pad), sliver: grid(s.emoji)),
+                  ],
+                  SliverToBoxAdapter(child: SizedBox(height: widget.bottomSpace)),
+                ],
+              ),
+            // the delete key (hold it to keep deleting)
+            Positioned(
+              right: 12,
+              bottom: widget.deleteBottom,
+              child: GestureDetector(
+                onLongPressStart: (_) {
+                  HapticFeedback.selectionClick();
+                  _repeat?.cancel();
+                  _repeat = Timer.periodic(const Duration(milliseconds: 70), (_) => _backspace());
+                },
+                onLongPressEnd: (_) => _repeat?.cancel(),
+                onLongPressCancel: () => _repeat?.cancel(),
+                child: Material(
+                  color: dark ? const Color(0xFF262B45) : Colors.white,
+                  elevation: 4,
+                  shadowColor: Colors.black.withValues(alpha: 0.25),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _backspace,
+                    child: SizedBox(
+                      width: 46,
+                      height: 46,
+                      child: Icon(Icons.backspace_outlined, size: 21, color: dark ? Colors.white70 : const Color(0xFF4A5068)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
       ]);
     });
   }
 }
 
-/// Keeps the message box at the same height while switching between the keyboard and the
-/// emoji panel (it used to drop down and jump back up): the panel takes the keyboard's height and
-/// fills exactly the space the keyboard leaves while it slides in or out.
+class _EmojiCell extends StatelessWidget {
+  const _EmojiCell({required this.emoji, required this.style, required this.onTap});
+  final String emoji;
+  final TextStyle style;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkResponse(
+      onTap: onTap,
+      radius: 24,
+      child: Center(child: Text(emoji, style: style, textScaler: TextScaler.noScaling)),
+    );
+  }
+}
+
+/// Holds the space under the message box: the phone's own bottom bar, the keyboard, or the emoji
+/// panel. The panel takes the keyboard's height and fills exactly the space the keyboard leaves
+/// while it slides in or out, so the message box doesn't drop and jump back when switching.
 class KeyboardPanelSlot extends StatefulWidget {
   const KeyboardPanelSlot({super.key, required this.open, required this.toKeyboard, required this.builder});
 
@@ -152,7 +323,9 @@ class KeyboardPanelSlot extends StatefulWidget {
 
   /// The panel was closed to open the keyboard: keep its space until the keyboard is up.
   final bool toKeyboard;
-  final Widget Function(double height) builder;
+
+  /// Builds the panel: its full height, and the part of it at the bottom behind the phone's bar.
+  final Widget Function(double height, double bottomSafe) builder;
 
   @override
   State<KeyboardPanelSlot> createState() => _KeyboardPanelSlotState();
@@ -185,7 +358,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
       _keyboardH = _peak;
       _peak = 0;
     }
-    if (widget.open || _holding) setState(() {});
+    setState(() {}); // only this slot redraws
   }
 
   @override
@@ -206,18 +379,20 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.open && !_holding) return const SizedBox.shrink();
     final v = View.of(context);
     final insets = _insets(v);
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
+    // nothing open: just keep clear of the phone's bottom bar (the keyboard covers it when it's up)
+    final idle = SizedBox(height: math.max(0.0, safe - insets));
+    if (!widget.open && !_holding) return idle;
     final screenH = v.physicalSize.height / v.devicePixelRatio;
     final known = math.max(_keyboardH, _peak);
-    final double panelH = (known > 150 ? known - safe : screenH * 0.36).clamp(240.0, math.max(240.0, screenH * 0.5)).toDouble();
+    final double panelH = (known > 150 ? known : screenH * 0.38 + safe).clamp(260.0, math.max(260.0, screenH * 0.55)).toDouble();
     // the space the keyboard doesn't cover yet
-    final double reserve = (safe + panelH - math.max(insets, safe)).clamp(0.0, panelH).toDouble();
-    if (!widget.open && reserve < 1) {
+    final double reserve = (panelH - insets).clamp(0.0, panelH).toDouble();
+    if (!widget.open && reserve <= safe) {
       _holding = false;
-      return const SizedBox.shrink();
+      return idle;
     }
     return SizedBox(
       height: reserve,
@@ -226,7 +401,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
           alignment: Alignment.topCenter,
           minHeight: panelH,
           maxHeight: panelH,
-          child: widget.builder(panelH),
+          child: widget.builder(panelH, safe),
         ),
       ),
     );

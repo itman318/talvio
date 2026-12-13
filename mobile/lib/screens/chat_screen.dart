@@ -3443,58 +3443,99 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
 
-  Widget _emojiPanel(double height) {
+  Widget _emojiPanel(double height, double safe) {
     final auth = context.read<AuthState>();
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = dark ? const Color(0xFF12152A) : Colors.white;
     final tabs = <(IconData, String, int)>[
       (Icons.emoji_emotions_rounded, 'Emoji', 0),
-      if (auth.feature('stickers')) (Icons.sticky_note_2_rounded, 'Stickers', 1),
       if (auth.feature('gifs')) (Icons.gif_box_rounded, 'GIFs', 2),
+      if (auth.feature('stickers')) (Icons.sticky_note_2_rounded, 'Stickers', 1),
     ];
     if (!tabs.any((t) => t.$3 == _panelTab)) _panelTab = 0;
-    final selected = tabs.indexWhere((t) => t.$3 == _panelTab);
+    // the tabs float over the bottom of the panel, above the phone's own bar
+    final tabsBottom = safe + 10;
+    final room = tabs.length > 1 ? tabsBottom + 54 : safe + 12;
     final Widget body;
     switch (_panelTab) {
       case 1:
-        body = StickerPanel(chatId: chatId);
+        body = Padding(padding: EdgeInsets.only(bottom: room), child: StickerPanel(chatId: chatId));
         break;
       case 2:
-        body = GifPanel(
-          chatId: chatId,
-          onSearchTap: () {
-            setState(() {
-              _emojiOpen = false;
-              _panelToKeyboard = false;
-            });
-            showStickerGifSheet(context, chatId, openGifs: true);
-          },
+        body = Padding(
+          padding: EdgeInsets.only(bottom: room),
+          child: GifPanel(
+            chatId: chatId,
+            onSearchTap: () {
+              setState(() {
+                _emojiOpen = false;
+                _panelToKeyboard = false;
+              });
+              showStickerGifSheet(context, chatId, openGifs: true);
+            },
+          ),
         );
         break;
       default:
-        body = EmojiTab(controller: _text, background: bg, columns: MediaQuery.sizeOf(context).width > 600 ? 12 : 8);
+        body = EmojiTab(controller: _text, bottomSpace: room, deleteBottom: tabs.length > 1 ? tabsBottom : safe + 10);
     }
     return Container(
       height: height,
-      margin: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: dark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFE9ECF3)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.07), blurRadius: 12, offset: const Offset(0, -2))],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        Expanded(
+      child: Stack(children: [
+        Positioned.fill(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
+            duration: const Duration(milliseconds: 160),
             child: KeyedSubtree(key: ValueKey(_panelTab), child: SizedBox.expand(child: body)),
           ),
         ),
         if (tabs.length > 1)
-          PanelTabs(
-            tabs: [for (final t in tabs) (t.$1, t.$2)],
-            selected: selected,
-            onSelect: (i) => setState(() => _panelTab = tabs[i].$3),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: tabsBottom,
+            child: Center(
+              child: Material(
+                color: dark ? const Color(0xFF262B45) : Colors.white,
+                elevation: 6,
+                shadowColor: Colors.black.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(23),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final t in tabs)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _panelTab = t.$3),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(19),
+                            gradient: t.$3 == _panelTab ? Brand.aurora : null,
+                          ),
+                          child: Text(
+                            t.$2,
+                            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: t.$3 == _panelTab ? Colors.white : Brand.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
           ),
       ]),
     );
@@ -3664,8 +3705,12 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final banner = _editing ?? _replyTo;
     final quote = _quote;
-    return SafeArea(
+    // the slot under the box keeps clear of the phone's bottom bar, or holds the emoji panel
+    // (edge to edge, the keyboard's height)
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      SafeArea(
       top: false,
+      bottom: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
         child: Column(
@@ -3868,13 +3913,6 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                 ],
               ),
-            if (!_recording && _reviewPath == null)
-              KeyboardPanelSlot(
-                open: _emojiOpen,
-                toKeyboard: _panelToKeyboard,
-                // the margin on top is part of the panel's height
-                builder: (h) => _emojiPanel(h - 8),
-              ),
             if (!_emojiOpen && !_kbHidden && !_recording && _reviewPath == null && _editing == null && _botKeyboard(chat) != null)
               BotReplyKeyboard(
                 markup: _botKeyboard(chat)!.replyKeyboard!,
@@ -3891,7 +3929,13 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
         ),
       ),
-    );
+      ),
+      KeyboardPanelSlot(
+        open: _emojiOpen && !_recording && _reviewPath == null,
+        toKeyboard: _panelToKeyboard,
+        builder: _emojiPanel,
+      ),
+    ]);
   }
 }
 
