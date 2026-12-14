@@ -328,9 +328,10 @@ $anchor''');
         if (!code.contains(tail)) throw StateError('Missing configureFlutterEngine in ${f.path}');
         code = code.replaceFirst(tail, r'''    private var kbSink: io.flutter.plugin.common.EventChannel.EventSink? = null
 
-    private fun kbSend(kind: String, px: Int) {
+    // the keyboard's top above the screen's bottom edge, and the system buttons bar under it
+    private fun kbSend(kind: String, px: Int, navPx: Int) {
         val d = resources.displayMetrics.density
-        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble())) } catch (e: Exception) {}
+        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble(), "nav" to (navPx / d).toDouble())) } catch (e: Exception) {}
     }
 
     private fun watchKeyboard(engine: FlutterEngine) {
@@ -346,6 +347,7 @@ $anchor''');
     private fun watchKeyboard30() {
         val decor = window.decorView
         val ime = android.view.WindowInsets.Type.ime()
+        val nav = android.view.WindowInsets.Type.navigationBars()
         // on the window's top view, passing every step on to Flutter's own view below it
         decor.setWindowInsetsAnimationCallback(object : android.view.WindowInsetsAnimation.Callback(android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
             var anim: android.view.WindowInsetsAnimation? = null
@@ -353,19 +355,21 @@ $anchor''');
                 if (animation.typeMask and ime != 0) {
                     anim = animation
                     // the window is already laid out for the end: this is where the keyboard will stop
-                    kbSend("start", decor.rootWindowInsets?.getInsets(ime)?.bottom ?: 0)
+                    val w = decor.rootWindowInsets
+                    kbSend("start", w?.getInsets(ime)?.bottom ?: 0, w?.getInsets(nav)?.bottom ?: 0)
                 }
                 return bounds
             }
             override fun onProgress(insets: android.view.WindowInsets, running: MutableList<android.view.WindowInsetsAnimation>): android.view.WindowInsets {
                 val a = anim
-                if (a != null && running.contains(a)) kbSend("progress", insets.getInsets(ime).bottom)
+                if (a != null && running.contains(a)) kbSend("progress", insets.getInsets(ime).bottom, insets.getInsets(nav).bottom)
                 return insets
             }
             override fun onEnd(animation: android.view.WindowInsetsAnimation) {
                 if (animation == anim) {
                     anim = null
-                    kbSend("end", decor.rootWindowInsets?.getInsets(ime)?.bottom ?: 0)
+                    val w = decor.rootWindowInsets
+                    kbSend("end", w?.getInsets(ime)?.bottom ?: 0, w?.getInsets(nav)?.bottom ?: 0)
                 }
             }
         })

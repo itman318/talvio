@@ -366,9 +366,9 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     KeyboardPanelSlot._wanted.addListener(_onWanted);
     KeyboardWatch.start();
     KeyboardWatch.height.addListener(_onNative);
-    KeyboardWatch.onEvent = (kind, h) {
+    KeyboardWatch.onEvent = (kind, h, nav) {
       final t = _trace;
-      if (t != null) _traceLines.add('${t.elapsedMilliseconds}ms android $kind ${h.toStringAsFixed(0)}');
+      if (t != null) _traceLines.add('${t.elapsedMilliseconds}ms android $kind ${h.toStringAsFixed(0)} (buttons bar ${nav.toStringAsFixed(0)})');
     };
     if (!_loaded) {
       _loaded = true;
@@ -393,7 +393,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   // ---- keyboard timing report: how this phone moves the app while the keyboard opens (the first 3
   // times only, to Admin → App crashes as "Keyboard timing", not a crash). It shows whether the phone
   // slides the app along with the keyboard and how long the app's frames take meanwhile.
-  static const _traceKey = 'keyboard_trace_sent_v1';
+  static const _traceKey = 'keyboard_trace_sent_v2';
   static int? _tracesSent;
   Stopwatch? _trace;
   final _traceLines = <String>[];
@@ -436,12 +436,35 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   }
 
   void _onNative() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _track(_kbTop(View.of(context)));
+    setState(() {});
+  }
+
+  /// The keyboard's top above the screen's bottom edge: Android's number where we have it (it counts
+  /// the system buttons bar under the keyboard, Flutter's doesn't on some phones), else Flutter's.
+  double _kbTop(FlutterView v) {
+    final flutterIns = _insets(v);
+    final native = KeyboardWatch.height.value;
+    if (native == null) return flutterIns;
+    final safe = v.viewPadding.bottom / v.devicePixelRatio;
+    return math.max(flutterIns, native > 0 ? native + safe : 0);
+  }
+
+  /// Remembers how tall the keyboard gets (the emoji panel takes that height).
+  void _track(double top) {
+    if (top > 150) _peak = math.max(_peak, top);
+    if (top < 50 && _peak > 0) {
+      if ((_peak - _keyboardH).abs() > 1) _save(_peak);
+      _keyboardH = _peak;
+      _peak = 0;
+    }
   }
 
   void _onWanted() {
     if (mounted && !widget.open) _startTrace();
-    if (!mounted || widget.open || _holding || _keyboardH < 150) return;
+    // with Android's own report the box already moves the moment the keyboard starts
+    if (!mounted || widget.open || _holding || _keyboardH < 150 || KeyboardWatch.height.value != null) return;
     if (_insets(View.of(context)) > 50) return; // it's already up
     _waiting = true;
     _endWaitIn(const Duration(milliseconds: 900)); // no keyboard came (a hardware one…): let go
@@ -464,12 +487,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     if (!mounted) return;
     final insets = _insets(View.of(context));
     _traceMetric(insets);
-    if (insets > 150) _peak = math.max(_peak, insets);
-    if (insets == 0 && _peak > 0) {
-      if ((_peak - _keyboardH).abs() > 1) _save(_peak);
-      _keyboardH = _peak;
-      _peak = 0;
-    }
+    _track(_kbTop(View.of(context)));
     // the keyboard is coming in: once it stops moving, the kept space isn't needed any more
     if (_waiting && insets > 150) _endWaitIn(const Duration(milliseconds: 120));
     setState(() {}); // only this slot redraws
@@ -498,8 +516,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     // Flutter's own keyboard height (the app is already moved up by this much) and Android's
     // (KeyboardWatch: on some phones Flutter's comes only once the keyboard has stopped)
     final flutterIns = _insets(v);
-    final native = KeyboardWatch.height.value;
-    final insets = native == null ? flutterIns : math.max(flutterIns, native);
+    final insets = _kbTop(v);
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
     final known = math.max(_keyboardH, _peak);
     // how far above the screen's bottom edge the message box should sit

@@ -101,8 +101,9 @@ class _MessageImageState extends State<MessageImage> {
   @override
   void didUpdateWidget(covariant MessageImage old) {
     super.didUpdateWidget(old);
-    // the upload finished: the message got its server media id
-    if (old.message.media?.id != widget.message.media?.id && _shown == null) _decide();
+    // the upload finished: the message got its server media id. A photo shown from its copy waiting
+    // to be sent switches to the saved copy (the waiting one is removed once the message is sent).
+    if (old.message.media?.id != widget.message.media?.id && (_shown == null || _shown!.path.contains('/outbox/'))) _decide();
   }
 
   bool get _hasLocal {
@@ -332,7 +333,9 @@ class _FullImageScreenState extends State<FullImageScreen> {
       body: Center(
         child: InteractiveViewer(
           maxScale: 5,
-          child: Image.file(_file, key: ValueKey(_file.path), gaplessPlayback: true),
+          // a photo you just sent is shown from its copy waiting to go; that copy is removed once it's
+          // sent: show nothing rather than report an error if the picture has to be read again
+          child: Image.file(_file, key: ValueKey(_file.path), gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         ),
       ),
     );

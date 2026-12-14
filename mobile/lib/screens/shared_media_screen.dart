@@ -240,7 +240,7 @@ class _ThumbState extends State<_Thumb> {
       builder: (_, snap) => snap.hasData
           ? InkWell(
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullImageScreen(file: snap.data!, full: resolveMediaFile(context, m)))),
-              child: Image.file(snap.data!, fit: BoxFit.cover, cacheWidth: 300),
+              child: Image.file(snap.data!, fit: BoxFit.cover, cacheWidth: 300, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0x14000000))),
             )
           : const ColoredBox(color: Color(0x14000000)),
     );
