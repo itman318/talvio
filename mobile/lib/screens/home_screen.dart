@@ -625,15 +625,8 @@ class ChatTile extends StatelessWidget {
     );
     final warmTile = Listener(onPointerDown: (_) { if (!chat.isLocked) context.read<ChatStore>().warm(chat.id); }, child: tile);
     // a hairline under each row, starting at the text (not under the photo): the list reads cleaner
-    final row = Stack(children: [
-      warmTile,
-      Positioned(
-        left: 74,
-        right: 0,
-        bottom: 0,
-        child: IgnorePointer(child: Container(height: 0.6, color: dark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE6E9F1))),
-      ),
-    ]);
+    // no lines between chats: the rows' own spacing separates them (a calmer, cleaner list)
+    final row = warmTile;
     // pinned chats sit on a faint tint so the top of the list reads as one block (a Material, so taps still ripple)
     return Material(
       color: chat.isPinned ? (dark ? Colors.white.withValues(alpha: 0.03) : Brand.ink.withValues(alpha: 0.03)) : Colors.transparent,

@@ -130,15 +130,15 @@ class SettingsGroup extends StatelessWidget {
         if (title != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-            child: Text(title!.toUpperCase(),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            child: Text(title!,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
         // a Material, so a tap shows its ripple on the card
         Material(
           color: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: dark ? Colors.white.withValues(alpha: 0.08) : Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5)),
+            side: BorderSide(color: dark ? Colors.white.withValues(alpha: 0.06) : Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.22)),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(children: rows),
@@ -183,11 +183,18 @@ class SettingsTile extends StatelessWidget {
         // the screen width was wider than the row and overflowed
         child: LayoutBuilder(builder: (context, box) => Row(children: [
           Container(
-            width: 36,
-            height: 36,
-            // soft tinted tile with the coloured glyph: calmer than solid colour blocks, and cheap to draw
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: color.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.20 : 0.12)),
-            child: Icon(icon, color: color, size: 19),
+            width: 34,
+            height: 34,
+            // a solid tile in the row's colour (lighter at the top) with a white glyph
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color.lerp(color, Colors.white, 0.12)!, color],
+              ),
+            ),
+            child: Icon(icon, color: Colors.white, size: 18),
           ),
           const SizedBox(width: 14),
           Expanded(

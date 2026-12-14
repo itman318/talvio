@@ -676,8 +676,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(color: color.withValues(alpha: dark ? 0.2 : 0.12), borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, size: 18, color: color),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.12)!, color]),
+            ),
+            child: Icon(icon, size: 18, color: Colors.white),
           ),
           const SizedBox(width: 12),
           Expanded(
