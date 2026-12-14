@@ -2182,6 +2182,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     final look = context.watch<AppPrefs>().chatAppearance(chatId);
+    final bar = _bottomBar(chat); // tells whether the space under the box is needed (_slotUnder)
     return PopScope(
       canPop: !_emojiOpen && _selected.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
@@ -2314,7 +2315,13 @@ class _ChatScreenState extends State<ChatScreen> {
       body: ChatBackground(
         appearance: look,
         screenHeight: true,
-        // the message list runs under the floating header and message bar (they're frosted glass)
+        // the message list runs under the floating header and message bar (they're frosted glass).
+        // The space under the message bar (the phone's buttons bar, the keyboard, the emoji panel) is
+        // laid out below all of it, in the same pass as the keyboard moves: when it sat inside the
+        // measured message bar, the space under the newest message followed one frame late and the
+        // messages shook up and down while switching between the keyboard and the emoji panel.
+        child: Column(children: [
+        Expanded(
         child: Stack(children: [
           Positioned.fill(
             child: AnimatedOpacity(
@@ -2440,7 +2447,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ],
                   ),
                 ),
-                child: _bottomBar(chat),
+                child: bar,
               ),
             ),
           ),
@@ -2448,6 +2455,17 @@ class _ChatScreenState extends State<ChatScreen> {
             valueListenable: _bottomN,
             child: _downButton(messages),
             builder: (_, b, child) => Positioned(right: 12, bottom: b + 10, child: child!),
+          ),
+        ]),
+        ),
+        if (_slotUnder)
+          ColoredBox(
+            color: ChatColors.of(context).background,
+            child: KeyboardPanelSlot(
+              open: _emojiOpen && !_recording && _reviewPath == null,
+              toKeyboard: _panelToKeyboard,
+              builder: _emojiPanel,
+            ),
           ),
         ]),
       ),
@@ -3622,7 +3640,12 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  /// The message box is showing (not a join / blocked / request bar): the space under it is laid
+  /// out by build(), below the chat.
+  bool _slotUnder = false;
+
   Widget _bottomBar(Chat chat) {
+    _slotUnder = false;
     if (chat.isRequest) return _requestBar(chat);
     if (chat.needsCaptcha) {
       return SafeArea(
@@ -3720,8 +3743,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final banner = _editing ?? _replyTo;
     final quote = _quote;
-    // the slot under the box keeps clear of the phone's bottom bar, or holds the emoji panel
-    // (edge to edge, the keyboard's height)
+    _slotUnder = true;
     return Column(mainAxisSize: MainAxisSize.min, children: [
       SafeArea(
       top: false,
@@ -3944,11 +3966,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
         ),
       ),
-      ),
-      KeyboardPanelSlot(
-        open: _emojiOpen && !_recording && _reviewPath == null,
-        toKeyboard: _panelToKeyboard,
-        builder: _emojiPanel,
       ),
     ]);
   }
