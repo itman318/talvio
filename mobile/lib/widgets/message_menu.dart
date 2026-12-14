@@ -89,6 +89,14 @@ class _MessageMenuState extends State<_MessageMenu> {
 
   @override
   Widget build(BuildContext context) {
+    // the menu keeps a compact, even look with a large phone font too (rows sized for it)
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.0)),
+      child: Builder(builder: _build),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final size = mq.size;
     final dark = Theme.of(context).brightness == Brightness.dark;

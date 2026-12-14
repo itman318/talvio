@@ -1596,7 +1596,6 @@ class _ChatScreenState extends State<ChatScreen> {
     final items = <MessageMenuItem>[
       if (chat.canPost) const MessageMenuItem('reply', Icons.reply_rounded, 'Reply'),
       // reply with just the part that matters, shown as a quote in my message
-      if (chat.canPost && m.text.trim().length > 1 && !chat.noForwards && m.type != 'poll') const MessageMenuItem('quote_part', Icons.format_quote_rounded, 'Quote'),
       if (m.text.isNotEmpty && !chat.noForwards) const MessageMenuItem('copy', Icons.copy_rounded, 'Copy'),
       if (publicLink != null && !chat.noForwards) const MessageMenuItem('copy_link', Icons.link_rounded, 'Copy link'),
       if ((m.type == 'image' || m.type == 'video') && m.media != null && !m.viewOnce && !chat.noForwards)
@@ -1609,11 +1608,9 @@ class _ChatScreenState extends State<ChatScreen> {
       if (chat.isGroup && !mine && m.senderId != null && m.sender?.deleted != true && !chat.protectedContent)
         const MessageMenuItem('private_reply', Icons.reply_all_rounded, 'Reply privately'),
       if (canClosePoll) const MessageMenuItem('close_poll', Icons.stop_circle_outlined, 'Stop poll'),
-      const MessageMenuItem('select', Icons.check_circle_outline_rounded, 'Select'),
       const MessageMenuItem('remind', Icons.alarm_add_rounded, 'Remind me'),
       // "Read later" left the menu (Remind me does the job); a message already saved can still be taken out
       if (_store.bookmarked.contains(m.id)) const MessageMenuItem('unbookmark', Icons.bookmark_remove_outlined, 'Remove from Read later'),
-      if (mine && !chat.isSavedMessages && !chat.isChannel) const MessageMenuItem('info', Icons.info_outline_rounded, 'Message info'),
       if (m.editedAt != null) const MessageMenuItem('history', Icons.history_rounded, 'Edit history'),
       if (!mine && !chat.isAdmin) const MessageMenuItem('report', Icons.flag_outlined, 'Report'),
       const MessageMenuItem('delete', Icons.delete_outline_rounded, 'Delete', danger: true),
