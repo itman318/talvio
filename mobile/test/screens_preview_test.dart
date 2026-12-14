@@ -264,6 +264,147 @@ void main() {
           body: ListView(children: [for (final c in listChats) ChatTile(chat: c)]),
         );
     await show(chatList(), 'chat-list', me: true);
+    // ---- look concepts (previews only): the same chats, three new looks that keep the brand
+    Widget search({bool onColor = false}) => Container(
+          height: 44,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: onColor ? Colors.white.withValues(alpha: 0.18) : const Color(0xFFEFF0F7),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(children: [
+            Icon(Icons.search_rounded, color: onColor ? Colors.white : const Color(0xFF8A90A6)),
+            const SizedBox(width: 10),
+            Text('Search', style: TextStyle(fontSize: 16, color: onColor ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF8A90A6))),
+          ]),
+        );
+    Widget chips({bool onColor = false}) => SizedBox(
+          height: 40,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+            for (final (i, t) in ['All  14', 'Personal', 'Groups  2', 'Channels'].indexed)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: i == 0 ? (onColor ? Colors.white : Brand.primary) : (onColor ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFEFF0F7)),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
+                    color: i == 0 ? (onColor ? Brand.primary : Colors.white) : (onColor ? Colors.white : const Color(0xFF4E556B)))),
+              ),
+          ]),
+        );
+    Widget bottomNav({bool dark = false}) => Container(
+          height: 64,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF1B1F36) : Colors.white,
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 20, offset: const Offset(0, 6))],
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            for (final (i, ic) in [Icons.chat_bubble_rounded, Icons.call_rounded, Icons.auto_awesome_rounded, Icons.person_rounded].indexed)
+              Container(
+                width: 52,
+                height: 40,
+                decoration: BoxDecoration(gradient: i == 0 ? Brand.aurora : null, borderRadius: BorderRadius.circular(20)),
+                child: Icon(ic, color: i == 0 ? Colors.white : const Color(0xFF8A90A6)),
+              ),
+          ]),
+        );
+    // A: an aurora band on top, the chats on a white sheet over it
+    await show(
+        Scaffold(
+          backgroundColor: Colors.white,
+          body: Stack(children: [
+            Container(height: 250, decoration: const BoxDecoration(gradient: Brand.aurora)),
+            Column(children: [
+              const SizedBox(height: 20),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 12, 12),
+                child: Row(children: [
+                  const Text('Hushavia', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.6)),
+                  const Spacer(),
+                  IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded, color: Colors.white)),
+                  IconButton(onPressed: () {}, icon: const Icon(Icons.edit_square, color: Colors.white)),
+                ]),
+              ),
+              search(onColor: true),
+              const SizedBox(height: 8),
+              chips(onColor: true),
+              const SizedBox(height: 12),
+              Expanded(
+                child: Container(
+                  decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListView(padding: const EdgeInsets.only(top: 8), children: [for (final c in listChats) ChatTile(chat: c)]),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+        'concept-a',
+        me: true);
+    // B: each chat on its own rounded card, a floating bar at the bottom
+    await show(
+        Scaffold(
+          backgroundColor: const Color(0xFFF1F0FA),
+          body: Column(children: [
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 12, 10),
+              child: Row(children: [
+                ShaderMask(
+                  shaderCallback: (r) => Brand.aurora.createShader(r),
+                  child: const Text('Hushavia', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.8)),
+                ),
+                const Spacer(),
+                IconButton(onPressed: () {}, icon: const Icon(Icons.search_rounded)),
+                IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert_rounded)),
+              ]),
+            ),
+            chips(),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), children: [
+                for (final c in listChats)
+                  Container(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+                    clipBehavior: Clip.antiAlias,
+                    child: ChatTile(chat: c),
+                  ),
+              ]),
+            ),
+            bottomNav(),
+          ]),
+        ),
+        'concept-b',
+        me: true);
+    // C: deep night-blue (dark by default), purple accents
+    await show(
+        Scaffold(
+          backgroundColor: const Color(0xFF0F1226),
+          body: Column(children: [
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 12, 12),
+              child: Row(children: [
+                const BrandMark(size: 34),
+                const SizedBox(width: 10),
+                const Text('Hushavia', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.6)),
+                const Spacer(),
+                IconButton(onPressed: () {}, icon: const Icon(Icons.search_rounded, color: Colors.white)),
+              ]),
+            ),
+            Expanded(child: ListView(children: [for (final c in listChats) ChatTile(chat: c)])),
+            bottomNav(dark: true),
+          ]),
+        ),
+        'concept-c',
+        me: true,
+        dark: true);
     await show(chatList(), 'chat-list-dark', me: true, dark: true);
     await show(const CoinsScreen(), 'coins');
     await show(const CoinsScreen(), 'coins-dark', dark: true);
