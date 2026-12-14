@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/crash_reporter.dart';
+import '../core/keyboard_watch.dart';
 import '../theme/brand.dart';
 
 /// The emoji tab of the message-box panel: categories on top, one long grid that scrolls through
@@ -363,6 +364,12 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     KeyboardPanelSlot._wanted.addListener(_onWanted);
+    KeyboardWatch.start();
+    KeyboardWatch.height.addListener(_onNative);
+    KeyboardWatch.onEvent = (kind, h) {
+      final t = _trace;
+      if (t != null) _traceLines.add('${t.elapsedMilliseconds}ms android $kind ${h.toStringAsFixed(0)}');
+    };
     if (!_loaded) {
       _loaded = true;
       SharedPreferences.getInstance().then((p) {
@@ -377,6 +384,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     KeyboardPanelSlot._wanted.removeListener(_onWanted);
+    KeyboardWatch.height.removeListener(_onNative);
     if (_trace != null) SchedulerBinding.instance.removeTimingsCallback(_onFrames);
     _waitEnd?.cancel();
     super.dispose();
@@ -425,6 +433,10 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     _tracesSent = n;
     SharedPreferences.getInstance().then((p) => p.setInt(_traceKey, n));
     CrashReporter.note('Keyboard timing (diagnostic, not a crash) #$n', _traceLines.join('\n'));
+  }
+
+  void _onNative() {
+    if (mounted) setState(() {});
   }
 
   void _onWanted() {
@@ -483,34 +495,39 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   @override
   Widget build(BuildContext context) {
     final v = View.of(context);
-    final insets = _insets(v);
+    // Flutter's own keyboard height (the app is already moved up by this much) and Android's
+    // (KeyboardWatch: on some phones Flutter's comes only once the keyboard has stopped)
+    final flutterIns = _insets(v);
+    final native = KeyboardWatch.height.value;
+    final insets = native == null ? flutterIns : math.max(flutterIns, native);
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
-    // nothing open: just keep clear of the phone's bottom bar (the keyboard covers it when it's up)
-    final idle = SizedBox(height: math.max(0.0, safe - insets));
     final known = math.max(_keyboardH, _peak);
+    // how far above the screen's bottom edge the message box should sit
+    double above;
     if (_waiting && !widget.open && !_holding) {
-      // an empty space the keyboard slides into (the box is already where it will end up)
-      return SizedBox(height: math.max(math.max(0.0, safe - insets), known - insets));
-    }
-    if (!widget.open && !_holding) return idle;
-    final screenH = v.physicalSize.height / v.devicePixelRatio;
-    final double panelH = (known > 150 ? known : screenH * 0.38 + safe).clamp(260.0, math.max(260.0, screenH * 0.55)).toDouble();
-    // the space the keyboard doesn't cover yet
-    final double reserve = (panelH - insets).clamp(0.0, panelH).toDouble();
-    if (!widget.open && reserve <= safe) {
-      _holding = false;
-      return idle;
-    }
-    return SizedBox(
-      height: reserve,
-      child: ClipRect(
-        child: OverflowBox(
-          alignment: Alignment.topCenter,
-          minHeight: panelH,
-          maxHeight: panelH,
-          child: widget.builder(panelH, safe),
+      above = math.max(math.max(safe, insets), known); // an empty space the keyboard slides into
+    } else if (!widget.open && !_holding) {
+      above = math.max(safe, insets); // the phone's bottom bar, or the keyboard
+    } else {
+      final screenH = v.physicalSize.height / v.devicePixelRatio;
+      final double panelH = (known > 150 ? known : screenH * 0.38 + safe).clamp(260.0, math.max(260.0, screenH * 0.55)).toDouble();
+      if (!widget.open && panelH - insets <= safe) {
+        _holding = false;
+        return SizedBox(height: math.max(0.0, math.max(safe, insets) - flutterIns));
+      }
+      final double h = math.max(0.0, math.max(panelH, insets) - flutterIns);
+      return SizedBox(
+        height: h,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minHeight: panelH,
+            maxHeight: panelH,
+            child: widget.builder(panelH, safe),
+          ),
         ),
-      ),
-    );
+      );
+    }
+    return SizedBox(height: math.max(0.0, above - flutterIns));
   }
 }

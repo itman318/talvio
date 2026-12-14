@@ -317,6 +317,64 @@ class MainActivity : FlutterFragmentActivity() {
 $anchor''');
         f.writeAsStringSync(code);
       }
+      if (n == 'MainActivity.kt' && code.contains('hushavia/system') && !code.contains('hushavia/keyboard')) {
+        // The keyboard watched the Android way (the same system Telegram uses): the moment it starts
+        // to open we learn its final height, and then every step of its slide. On some phones the app
+        // itself is only moved once the keyboard has finished sliding, so the message box sat under it.
+        const anchor = '        channel = ch\n';
+        if (!code.contains(anchor)) throw StateError('Missing system channel in ${f.path}');
+        code = code.replaceFirst(anchor, '        channel = ch\n        watchKeyboard(flutterEngine)\n');
+        const tail = '    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {';
+        if (!code.contains(tail)) throw StateError('Missing configureFlutterEngine in ${f.path}');
+        code = code.replaceFirst(tail, r'''    private var kbSink: io.flutter.plugin.common.EventChannel.EventSink? = null
+
+    private fun kbSend(kind: String, px: Int) {
+        val d = resources.displayMetrics.density
+        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble())) } catch (e: Exception) {}
+    }
+
+    private fun watchKeyboard(engine: FlutterEngine) {
+        io.flutter.plugin.common.EventChannel(engine.dartExecutor.binaryMessenger, "hushavia/keyboard").setStreamHandler(
+            object : io.flutter.plugin.common.EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: io.flutter.plugin.common.EventChannel.EventSink?) { kbSink = events }
+                override fun onCancel(arguments: Any?) { kbSink = null }
+            })
+        if (Build.VERSION.SDK_INT >= 30) watchKeyboard30()
+    }
+
+    @android.annotation.TargetApi(30)
+    private fun watchKeyboard30() {
+        val decor = window.decorView
+        val ime = android.view.WindowInsets.Type.ime()
+        // on the window's top view, passing every step on to Flutter's own view below it
+        decor.setWindowInsetsAnimationCallback(object : android.view.WindowInsetsAnimation.Callback(android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            var anim: android.view.WindowInsetsAnimation? = null
+            override fun onStart(animation: android.view.WindowInsetsAnimation, bounds: android.view.WindowInsetsAnimation.Bounds): android.view.WindowInsetsAnimation.Bounds {
+                if (animation.typeMask and ime != 0) {
+                    anim = animation
+                    // the window is already laid out for the end: this is where the keyboard will stop
+                    kbSend("start", decor.rootWindowInsets?.getInsets(ime)?.bottom ?: 0)
+                }
+                return bounds
+            }
+            override fun onProgress(insets: android.view.WindowInsets, running: MutableList<android.view.WindowInsetsAnimation>): android.view.WindowInsets {
+                val a = anim
+                if (a != null && running.contains(a)) kbSend("progress", insets.getInsets(ime).bottom)
+                return insets
+            }
+            override fun onEnd(animation: android.view.WindowInsetsAnimation) {
+                if (animation == anim) {
+                    anim = null
+                    kbSend("end", decor.rootWindowInsets?.getInsets(ime)?.bottom ?: 0)
+                }
+            }
+        })
+    }
+
+''' + tail);
+        f.writeAsStringSync(code);
+        stdout.writeln('✓ ${f.path}: keyboard watch');
+      }
       if (code.contains('FlutterFragmentActivity')) continue;
       code = code
           .replaceAll('io.flutter.embedding.android.FlutterActivity', 'io.flutter.embedding.android.FlutterFragmentActivity')
