@@ -65,7 +65,11 @@ class EvmHistory {
     if (tokens.isEmpty) return txs;
     final api = EvmApi(chain);
     try {
-      final head = _int(await api.call('eth_blockNumber', const []));
+      // a few blocks back from the newest: the public networks answer from several servers, and the one
+      // that reads the transfers can be a block or two behind the one that said the block number
+      // ("block range extends beyond current head block" — the history then didn't load at all).
+      // The newest blocks are read on the next look.
+      final head = _int(await api.call('eth_blockNumber', const [])) - 3;
       // times: worked out from the block number (one look at two blocks is enough for this)
       final h = await api.call('eth_getBlockByNumber', ['0x${head.toRadixString(16)}', false]) as Map;
       final back = head - 5000;

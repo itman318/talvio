@@ -28,7 +28,7 @@ const lazy = {
 async function ensure() {
   if (cachedId) return cachedId;
   // the system bot owns itself (also finds it under an older name and renames it)
-  let u = await db.one(`SELECT u.id FROM bots b JOIN users u ON u.id = b.user_id WHERE b.owner_id = b.user_id AND u.is_bot ORDER BY u.id LIMIT 1`);
+  let u = await db.one(`SELECT u.id FROM bots b JOIN users u ON u.id = b.user_id WHERE b.owner_id = b.user_id AND u.is_bot ORDER BY u.created_at, u.id LIMIT 1`);
   if (u) {
     await db.query(
       `UPDATE users SET username = $2, first_name = 'BotForge', is_verified = TRUE WHERE id = $1 AND (username IS DISTINCT FROM $2 OR first_name <> 'BotForge')`,

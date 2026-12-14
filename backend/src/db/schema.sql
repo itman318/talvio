@@ -1087,17 +1087,21 @@ CREATE TABLE IF NOT EXISTS quick_replies (
 );
 
 -- ---------------------------------------------------------------- public-looking IDs
--- New accounts get 10-digit IDs (from 5 000 000 000) with small random gaps, so an ID says nothing
--- about how many people use Hushavia; new chats start at 1 000 000 000 (bots see groups as -100<id>).
+-- New accounts get a random 10-digit ID (5 000 000 000 – 9 999 999 999): an ID says nothing about
+-- how many people use Hushavia or who joined before whom, and the IDs next to yours aren't anyone's
+-- in particular (they used to follow each other with small gaps). Accounts keep the ID they have.
+-- New chats start at 1 000 000 000 (bots see groups as -100<id>).
 CREATE TABLE IF NOT EXISTS hushavia_migrations (name VARCHAR(64) PRIMARY KEY, ran_at TIMESTAMPTZ NOT NULL DEFAULT now());
 
 CREATE OR REPLACE FUNCTION hushavia_next_user_id() RETURNS trigger AS $$
-DECLARE nid BIGINT;
+DECLARE nid BIGINT; tries INT := 0;
 BEGIN
-  PERFORM pg_advisory_xact_lock(731100);
-  nid := nextval('users_id_seq');
-  IF nid < 5000000000 THEN nid := 5000000000 + floor(random() * 900)::bigint; END IF;
-  PERFORM setval('users_id_seq', nid + 1 + floor(random() * 37)::bigint, false);
+  LOOP
+    nid := 5000000000 + floor(random() * 5000000000)::bigint;
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM users WHERE id = nid);
+    tries := tries + 1;
+    IF tries > 50 THEN RAISE EXCEPTION 'no free user id'; END IF;
+  END LOOP;
   NEW.id := nid;
   RETURN NEW;
 END $$ LANGUAGE plpgsql;

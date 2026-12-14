@@ -380,7 +380,7 @@ async function listUsers(query = {}) {
   const rows = await db.many(
     `SELECT u.id, u.phone, u.email, u.username, u.first_name, u.last_name, u.status, u.is_verified, u.ban_reason,
             u.banned_until, u.last_seen_at, u.created_at, u.avatar_media_id, u.restricted_until, u.restrict_reason
-     FROM users u ${whereSql} ORDER BY u.id DESC LIMIT ${limit} OFFSET ${offset}`,
+     FROM users u ${whereSql} ORDER BY u.created_at DESC, u.id DESC LIMIT ${limit} OFFSET ${offset}`,
     params,
   );
   return {
