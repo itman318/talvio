@@ -1618,16 +1618,6 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mine && !chat.isAdmin) const MessageMenuItem('report', Icons.flag_outlined, 'Report'),
       const MessageMenuItem('delete', Icons.delete_outline_rounded, 'Delete', danger: true),
     ];
-    // the menu takes the focus and the keyboard goes down, moving the messages: measure after that
-    if (View.of(context).viewInsets.bottom > 0) {
-      FocusManager.instance.primaryFocus?.unfocus();
-      for (var i = 0; i < 14 && mounted && View.of(context).viewInsets.bottom > 0; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-      }
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
-    }
-    if (!mounted) return;
     Rect anchor = Rect.fromLTWH(12, MediaQuery.of(context).size.height / 2 - 40, MediaQuery.of(context).size.width - 24, 80);
     final box = anchorCtx?.findRenderObject();
     if (box is RenderBox && box.hasSize && box.attached) anchor = _bubbleRect(box) ?? (box.localToGlobal(Offset.zero) & box.size);

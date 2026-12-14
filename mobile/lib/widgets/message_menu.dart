@@ -30,6 +30,8 @@ Future<String?> showMessageMenu(
     barrierDismissible: true,
     barrierLabel: 'Close',
     barrierColor: Colors.transparent,
+    // the message box keeps its focus: an open keyboard stays open while the menu is shown
+    requestFocus: false,
     transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (ctx, a, __) => _MessageMenu(
       anchor: anchor,
