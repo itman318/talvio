@@ -152,6 +152,21 @@ class _EmojiTabState extends State<EmojiTab> {
     }
   }
 
+  /// Emoji by name ("heart", "laugh", "fire"…), in a sheet with its own box (the keyboard is needed
+  /// to type, and it would cover the panel). Tapping one puts it in the message, the sheet stays.
+  Future<void> _search() async {
+    final all = <(String, String)>[
+      for (final c in _sets ?? defaultEmojiSet)
+        for (final e in c.emoji) (e.emoji, e.name.toLowerCase()),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _EmojiSearch(all: all, onPick: _insert),
+    );
+  }
+
   void _remember(String e) {
     final list = [e, ...(_saved ?? const <String>[]).where((x) => x != e)].take(40).toList();
     _saved = list;
@@ -225,6 +240,15 @@ class _EmojiTabState extends State<EmojiTab> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
               children: [
+                // search by name
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: InkResponse(
+                    radius: 20,
+                    onTap: _search,
+                    child: SizedBox(width: 38, height: 38, child: Icon(Icons.search_rounded, size: 23, color: Brand.muted)),
+                  ),
+                ),
                 for (var i = 0; i < sections.length; i++)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -546,5 +570,89 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
       );
     }
     return SizedBox(height: math.max(0.0, above - flutterIns));
+  }
+}
+
+class _EmojiSearch extends StatefulWidget {
+  const _EmojiSearch({required this.all, required this.onPick});
+  final List<(String, String)> all; // emoji, its name in lower case
+  final void Function(String) onPick;
+
+  @override
+  State<_EmojiSearch> createState() => _EmojiSearchState();
+}
+
+class _EmojiSearchState extends State<_EmojiSearch> {
+  final _q = TextEditingController();
+  List<String> _found = const [];
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  void _run(String q) {
+    final words = q.toLowerCase().trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) {
+      setState(() => _found = const []);
+      return;
+    }
+    final starts = <String>[];
+    final inside = <String>[];
+    for (final (e, name) in widget.all) {
+      final parts = name.split(RegExp(r'[\s_:-]+'));
+      if (!words.every((w) => parts.any((p) => p.startsWith(w)) || name.contains(w))) continue;
+      // names that begin with what was typed come first
+      (parts.isNotEmpty && parts.first.startsWith(words.first) ? starts : inside).add(e);
+    }
+    setState(() => _found = [...starts, ...inside].take(120).toList());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = MediaQuery.viewInsetsOf(context).bottom;
+    final width = MediaQuery.sizeOf(context).width;
+    final cols = ((width - 16) / 48).floor().clamp(6, 12);
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: SizedBox(
+        height: 300,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: _q,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onChanged: _run,
+              decoration: InputDecoration(
+                hintText: 'Search emoji (heart, laugh, fire…)',
+                prefixIcon: const Icon(Icons.search_rounded),
+                isDense: true,
+                filled: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _q.text.trim().isEmpty
+                ? Center(child: Text('Type a word to find an emoji', style: TextStyle(fontSize: 14, color: Brand.muted)))
+                : _found.isEmpty
+                    ? Center(child: Text('No emoji found', style: TextStyle(fontSize: 14, color: Brand.muted)))
+                    : GridView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols),
+                        itemCount: _found.length,
+                        itemBuilder: (_, i) => InkResponse(
+                          radius: 24,
+                          onTap: () => widget.onPick(_found[i]),
+                          child: Center(child: Text(_found[i], style: const TextStyle(fontSize: 28, height: 1.0), textScaler: TextScaler.noScaling)),
+                        ),
+                      ),
+          ),
+        ]),
+      ),
+    );
   }
 }
