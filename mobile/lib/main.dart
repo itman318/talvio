@@ -329,6 +329,7 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
     _locked = context.read<AppPrefs>().lockEnabled; // lock on cold start
     KeyboardWatch.start();
     KeyboardWatch.gapN.addListener(_onKeyboardGap);
+    KeyboardWatch.settled.addListener(_onKeyboardGap);
   }
 
   // the keyboard's shortfall on this phone was measured: every screen gets the right height
@@ -343,6 +344,7 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     KeyboardWatch.gapN.removeListener(_onKeyboardGap);
+    KeyboardWatch.settled.removeListener(_onKeyboardGap);
     super.dispose();
   }
 

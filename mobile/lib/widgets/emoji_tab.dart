@@ -400,6 +400,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     KeyboardPanelSlot._wanted.addListener(_onWanted);
     KeyboardWatch.start();
     KeyboardWatch.height.addListener(_onNative);
+    KeyboardWatch.settled.addListener(_onNative); // the slide ended: settle on Android's final number
     KeyboardWatch.onEvent = (kind, h, nav) {
       final t = _trace;
       if (t != null) _traceLines.add('${t.elapsedMilliseconds}ms android $kind ${h.toStringAsFixed(0)} (buttons bar ${nav.toStringAsFixed(0)})');
@@ -419,6 +420,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     WidgetsBinding.instance.removeObserver(this);
     KeyboardPanelSlot._wanted.removeListener(_onWanted);
     KeyboardWatch.height.removeListener(_onNative);
+    KeyboardWatch.settled.removeListener(_onNative);
     if (_trace != null) SchedulerBinding.instance.removeTimingsCallback(_onFrames);
     _waitEnd?.cancel();
     super.dispose();
@@ -427,7 +429,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   // ---- keyboard timing report: how this phone moves the app while the keyboard opens (the first 3
   // times only, to Admin → App crashes as "Keyboard timing", not a crash). It shows whether the phone
   // slides the app along with the keyboard and how long the app's frames take meanwhile.
-  static const _traceKey = 'keyboard_trace_sent_v3';
+  static const _traceKey = 'keyboard_trace_sent_v4';
   static int? _tracesSent;
   Stopwatch? _trace;
   final _traceLines = <String>[];
@@ -451,7 +453,8 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   void _traceMetric(double insets) {
     final t = _trace;
     if (t == null) return;
-    _traceLines.add('${t.elapsedMilliseconds}ms insets=${insets.toStringAsFixed(0)}${_waiting ? ' (space kept)' : ''}');
+    _traceLines.add('${t.elapsedMilliseconds}ms insets=${insets.toStringAsFixed(0)} used=${KeyboardWatch.corrected(insets).toStringAsFixed(0)}'
+        ' gap=${KeyboardWatch.gap?.toStringAsFixed(0) ?? '-'}${_waiting ? ' (space kept)' : ''}');
   }
 
   void _endTrace() {

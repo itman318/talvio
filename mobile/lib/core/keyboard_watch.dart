@@ -34,7 +34,21 @@ class KeyboardWatch {
 
   /// Flutter's keyboard height made right: plus what it is short of on this phone. The whole app
   /// uses this (main.dart), so every screen with a box at the bottom sits on the keyboard.
-  static double corrected(double raw) => raw > 0 ? raw + (gap ?? 0) : 0;
+  ///
+  /// Flutter's number isn't steady on some phones: the same open keyboard came as 288 (buttons bar
+  /// left out) and, a moment later, as 328 (counted). A learnt gap added to the second gave a box
+  /// floating a bar's height above the keyboard. So once the keyboard is still, Android's own number
+  /// is used as it is (it is always right), and during a slide the result never goes past it.
+  static double corrected(double raw) {
+    if (raw <= 0) return 0;
+    if (!_moving && _lastIme > 150) return _lastIme;
+    final v = raw + (gap ?? 0);
+    return _lastIme > 0 ? math.min(v, math.max(raw, _lastIme)) : v;
+  }
+
+  /// Ticks when a keyboard slide ends: screens that size themselves with [corrected] redraw then
+  /// (Flutter may not send another frame of its own).
+  static final settled = ValueNotifier<int>(0);
   static const _gapKey = 'keyboard_gap_v1';
   static bool _moving = false; // between Android's start and end of a keyboard slide
   static double _lastIme = 0; // Android's last keyboard top
@@ -104,6 +118,7 @@ class KeyboardWatch {
         _noSteps?.cancel();
         height.value = h;
         _moving = false;
+        settled.value++;
         break;
     }
   }
