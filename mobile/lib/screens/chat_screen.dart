@@ -1240,10 +1240,15 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _recordVideoNote() async {
+    // the other side sees "recording a video message…" while the camera is open
+    _store.sendTyping(chatId, action: 'recording_video');
+    final pulse = Timer.periodic(const Duration(seconds: 3), (_) => _store.sendTyping(chatId, action: 'recording_video'));
     final r = await Navigator.push<VideoNoteResult>(
       context,
       PageRouteBuilder(opaque: false, pageBuilder: (_, __, ___) => const VideoNoteRecorder()),
     );
+    pulse.cancel();
+    if (r == null) _store.sendTyping(chatId, action: 'cancel');
     if (r == null || !mounted) return;
     await _sendFile(r.path, type: 'video_note', name: 'video_message.mp4', duration: r.seconds);
   }
@@ -3346,7 +3351,8 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               // only the parts that depend on the text redraw while typing (not the whole chat)
               onChanged: (v) {
-                if (v.isNotEmpty) _store.sendTyping(chatId);
+                // typing… while there's text; the box emptied: stop showing it at once
+                _store.sendTyping(chatId, action: v.trim().isNotEmpty ? 'typing' : 'cancel');
               },
             ),
           ),
@@ -3507,7 +3513,12 @@ class _ChatScreenState extends State<ChatScreen> {
         );
         break;
       default:
-        body = EmojiTab(controller: _text, bottomSpace: room, deleteBottom: tabs.length > 1 ? tabsBottom : safe + 10);
+        body = EmojiTab(
+          controller: _text,
+          bottomSpace: room,
+          deleteBottom: tabs.length > 1 ? tabsBottom : safe + 10,
+          onTyping: () => _store.sendTyping(chatId), // emoji from the panel count as typing too
+        );
     }
     return Container(
       height: height,

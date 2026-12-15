@@ -20,8 +20,11 @@ import '../theme/brand.dart';
 /// same emoji several times quickly always hits that emoji (a list that re-sorted on every tap put
 /// another emoji under the finger). It is refreshed the next time the panel opens.
 class EmojiTab extends StatefulWidget {
-  const EmojiTab({super.key, required this.controller, required this.bottomSpace, required this.deleteBottom});
+  const EmojiTab({super.key, required this.controller, required this.bottomSpace, required this.deleteBottom, this.onTyping});
   final TextEditingController controller;
+
+  /// An emoji went into the box (the chat shows "typing…" to the other side).
+  final VoidCallback? onTyping;
 
   /// Room kept free under the grid (the floating tabs, the phone's own bar).
   final double bottomSpace;
@@ -193,6 +196,7 @@ class _EmojiTabState extends State<EmojiTab> {
     if (text.length > 4096) return;
     c.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: sel.start + e.length));
     _remember(e);
+    widget.onTyping?.call();
   }
 
   /// Deletes the character (or the whole emoji) before the cursor, or the selected text.
