@@ -789,14 +789,28 @@ class ChatStore extends ChangeNotifier {
       if (newest.id == 0) {
         await loadMessages(active);
       } else {
-        final data = Map<String, dynamic>.from(
-            await api.get('/chats/$active/messages', query: {'after': '${newest.id}', 'limit': '100'}) as Map);
+        // the newest messages as they are now: new ones, and also what changed while the connection
+        // was down — edits, reactions, deletions (only new ones were fetched before, so an edited or
+        // deleted message stayed as it was until the chat was opened again)
+        final data = Map<String, dynamic>.from(await api.get('/chats/$active/messages', query: {'limit': '60'}) as Map);
         if (gen != _session || !identical(list, _messages[active])) return;
-        if (data['has_more'] == true) {
-          await loadMessages(active);
+        final page = [for (final j in data['messages'] as List) Message.fromJson(Map<String, dynamic>.from(j as Map))];
+        if (page.isEmpty) return;
+        final oldest = page.map((m) => m.id).reduce(min);
+        if (newest.id < oldest) {
+          await loadMessages(active); // away long enough for more than a page to come in
         } else {
-          for (final j in (data['messages'] as List).reversed) {
-            _insertIncoming(Message.fromJson(Map<String, dynamic>.from(j as Map)));
+          final byId = {for (final m in page) m.id: m};
+          list.removeWhere((m) => !m.isLocal && m.id >= oldest && !byId.containsKey(m.id));
+          for (var i = 0; i < list.length; i++) {
+            final old = list[i];
+            final now = byId[old.id];
+            if (now == null || old.isLocal || !_changed(old, now)) continue;
+            now.localFilePath ??= old.localFilePath;
+            list[i] = now;
+          }
+          for (final m in page.reversed) {
+            _insertIncoming(m);
           }
           _keepRaw(active, data['messages'] as List);
           notifyListeners();
@@ -804,6 +818,24 @@ class ChatStore extends ChangeNotifier {
       }
       if (gen == _session && activeChatId == active) markChatRead(active);
     } catch (_) {}
+  }
+
+  /// The server's copy differs from ours in something shown (edited, reactions, views, a poll or a
+  /// signal card, comments, listened…).
+  static bool _changed(Message a, Message b) {
+    String r(Message m) => [for (final x in m.reactions) '${x.emoji}${x.count}'].join(',');
+    return a.text != b.text ||
+        a.editedAt != b.editedAt ||
+        r(a) != r(b) ||
+        a.myReaction != b.myReaction ||
+        a.views != b.views ||
+        a.tips != b.tips ||
+        a.commentsCount != b.commentsCount ||
+        a.played != b.played ||
+        a.openedBy.length != b.openedBy.length ||
+        a.poll?.totalVoters != b.poll?.totalVoters ||
+        jsonEncode(a.meta) != jsonEncode(b.meta) ||
+        jsonEncode(a.replyMarkup) != jsonEncode(b.replyMarkup);
   }
 
   void markChatRead(int chatId) {

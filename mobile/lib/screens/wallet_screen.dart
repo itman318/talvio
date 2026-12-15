@@ -678,7 +678,7 @@ class _WalletHomeState extends State<_WalletHome> {
               onTap: () {
                 Navigator.pop(ctx);
                 Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeNotifierProvider.value(value: w, child: _ManageCoinsScreen(assets: _assets))))
-                    .then((_) => setState(() {}));
+                    .then((_) { if (mounted) setState(() {}); });
               },
             ),
             ListTile(
@@ -898,7 +898,7 @@ class _WalletHomeState extends State<_WalletHome> {
             Center(
               child: TextButton.icon(
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeNotifierProvider.value(value: w, child: _ManageCoinsScreen(assets: _assets))))
-                    .then((_) => setState(() {})),
+                    .then((_) { if (mounted) setState(() {}); }),
                 icon: const Icon(Icons.tune_rounded, size: 18),
                 label: const Text('Manage coins'),
               ),
