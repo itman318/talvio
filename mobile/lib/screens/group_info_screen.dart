@@ -479,7 +479,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   // to start at 0 on every visit) while fresh ones are asked for
   static final Map<int, Map<String, dynamic>> _lastStats = {};
   Future<Map<String, dynamic>?> _statsOf(Chat chat) => _stats[chat.id] ??= _store.stats(chat.id).then<Map<String, dynamic>?>((s) {
-        if (s != null) _lastStats[chat.id] = s;
+        _lastStats[chat.id] = s;
         return s;
       }).catchError((_) => _lastStats[chat.id]);
 
