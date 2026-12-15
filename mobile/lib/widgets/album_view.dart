@@ -190,7 +190,7 @@ class AlbumBubble extends StatelessWidget {
               child: Theme(
                 data: isMine && !soft ? _ink : Theme.of(context),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  if (caption.isNotEmpty) MessageText(caption, style: TextStyle(fontSize: 16, height: 1.35, color: textColor)),
+                  if (caption.isNotEmpty) MessageText(caption, style: TextStyle(fontFamily: Brand.textFont, fontSize: 16, height: 1.35, color: textColor)),
                   for (final m in withReactions) ReactionChips(message: m),
                   const SizedBox(height: 2),
                   Align(

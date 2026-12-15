@@ -6,6 +6,10 @@ class Brand {
   Brand._();
 
   static const font = 'Jakarta';
+  /// Message text (bubbles, captions, the composer): the phone's own Roboto — narrower than
+  /// Jakarta, so long posts and signals read faster and take fewer lines. Headings, names and
+  /// buttons stay in Jakarta.
+  static const textFont = 'Roboto';
 
   // core palette
   static const primary = Color(0xFF6D4AFF); // Hush Violet

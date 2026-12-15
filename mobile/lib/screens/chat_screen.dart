@@ -3359,7 +3359,7 @@ class _ChatScreenState extends State<ChatScreen> {
               maxLines: 8,
               maxLength: 4096,
               textCapitalization: TextCapitalization.sentences,
-              style: const TextStyle(fontSize: 16, height: 1.3),
+              style: const TextStyle(fontFamily: Brand.textFont, fontSize: 16, height: 1.3),
               // select text → Bold / Italic / Strike / Code / Spoiler
               // only our own menu: Cut · Copy · Paste · Select all (+ "Format" when text is selected) —
               // no "Ask …", "Translate", "WPS Memo"… entries other apps add to the system menu

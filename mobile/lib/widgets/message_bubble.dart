@@ -348,12 +348,12 @@ class MessageBubble extends StatelessWidget {
       if (m.type != 'text' && hasText) const SizedBox(height: 4),
       if (hasText)
         if (m.type == 'text' && hasChecklist(m.text))
-          ChecklistText(message: m, canTick: isMine && !m.isLocal, style: TextStyle(fontSize: 16, height: 1.35, color: textColor))
+          ChecklistText(message: m, canTick: isMine && !m.isLocal, style: TextStyle(fontFamily: Brand.textFont, fontSize: 16, height: 1.35, color: textColor))
         else if (inlineMeta)
           Stack(children: [
             MessageText(
               m.text,
-              style: TextStyle(fontSize: 16, height: 1.35, color: textColor),
+              style: TextStyle(fontFamily: Brand.textFont, fontSize: 16, height: 1.35, color: textColor),
               onCommand: onCommand,
               // an invisible copy of the time keeps its place free at the end of the text
               trailing: WidgetSpan(
@@ -366,7 +366,7 @@ class MessageBubble extends StatelessWidget {
             Positioned(right: 0, bottom: 1.5, child: _metaRow(context, meta)),
           ])
         else
-          MessageText(m.text, style: TextStyle(fontSize: 16, height: 1.35, color: textColor), onCommand: onCommand),
+          MessageText(m.text, style: TextStyle(fontFamily: Brand.textFont, fontSize: 16, height: 1.35, color: textColor), onCommand: onCommand),
       if (m.linkPreview != null && m.type == 'text') LinkPreviewCard(data: m.linkPreview!, accent: accent),
       ReactionChips(message: m),
       if (m.inlineKeyboard.isNotEmpty) InlineKeyboard(message: m, botId: m.senderId, botName: m.sender?.name ?? chat.title),
