@@ -562,6 +562,9 @@ class _ChatScreenState extends State<ChatScreen> {
   // how long until the messages are on screen and how long the frames take meanwhile.
   // Sent to Admin → App crashes as "Chat opening (diagnostic, not a crash)".
   final _openWatch = Stopwatch()..start();
+  // while the screen slides in only the messages that show are built (the report from the phone:
+  // first frames took up to 48 ms to build with a screen's worth of older ones built ahead too)
+  bool _opening = true;
   int? _openShownMs;
   final _openFrames = <ui.FrameTiming>[];
   void _onOpenFrames(List<ui.FrameTiming> t) => _openFrames.addAll(t);
@@ -573,7 +576,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if ((shown ?? 9999) < 350 && slow < 4) return; // quick enough
     try {
       final sp = await SharedPreferences.getInstance();
-      const key = 'open_trace_v1';
+      const key = 'open_trace_v2';
       final n = (sp.getInt(key) ?? 0) + 1;
       if (n > 3) return;
       await sp.setInt(key, n);
@@ -594,6 +597,9 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     // extras wait until the screen has slid in, so the opening animation has every frame to itself
     SchedulerBinding.instance.addTimingsCallback(_onOpenFrames);
+    Timer(const Duration(milliseconds: 450), () {
+      if (mounted && _opening) setState(() => _opening = false);
+    });
     Timer(const Duration(milliseconds: 2000), () => _endOpenTrace());
     Timer(const Duration(milliseconds: 260), () {
       if (mounted && ((_store.chatById(chatId) ?? _chat)?.isGroup ?? false)) {
@@ -2962,7 +2968,7 @@ class _ChatScreenState extends State<ChatScreen> {
       controller: _scroll,
       reverse: true,
       // build a screen's worth of older messages ahead: scrolling up stays smooth
-      cacheExtent: 900,
+      cacheExtent: _opening ? 0 : 900,
       slivers: [
         // the space under the newest message follows the message bar's height on its own
         ValueListenableBuilder<double>(
