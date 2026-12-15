@@ -310,8 +310,20 @@ A: Yes. Go to Settings → Add another account. You can switch between accounts 
 
 # Chats and messages
 
+Q: How do I reply to a message?
+A: Swipe the message to the left or to the right, or tap it and choose Reply. Your answer shows the message you're replying to; tap it to jump back to that message.
+
 Q: How do I edit or delete a message?
 A: Tap the message to open its menu, then choose Edit or Delete. When you delete, you can remove it for yourself or for everyone in the chat.
+
+Q: How do I select several messages?
+A: Press and hold a message. Tap the others you want, then forward, copy or delete them all at once.
+
+Q: How do I make text bold, italic or a link?
+A: Select the words you typed, then tap Format and choose Bold, Italic, Underline, Strikethrough, Monospace, Spoiler, Quote or Link.
+
+Q: How do I find an emoji?
+A: Tap the smiley in the message box. Your recently used emoji come first; the icons on top jump to a category, and the search button finds an emoji by name (like "heart" or "fire").
 
 Q: How do I clear a chat for both of us?
 A: Open the chat → ⋮ menu → Clear history, and tick "Also clear for …". In groups, only admins who can delete messages can clear the history for everyone.
@@ -325,8 +337,11 @@ A: Yes. Type your message, then hold the Send button and pick a time.
 Q: How do I send several photos together?
 A: Tap 📎 → Gallery and select up to 10 photos. You can look through them, edit any of them, remove or add more and write a caption before sending them as one album.
 
-Q: What is Read later?
-A: Tap any message → Read later to save it. Find everything you saved in Settings → Read later, on all your devices.
+Q: Can Hushavia remind me about a message?
+A: Tap the message → Remind me and pick a time. Hushavia brings it back to you then. See all your reminders in Settings → Reminders, on all your devices. Messages you saved earlier with Read later stay in Settings → Read later.
+
+Q: How do I share a trading signal?
+A: In a chat, tap the paperclip → Signal and fill in the symbol, buy or sell, entry, stop loss and targets. You can then mark targets hit, move the stop loss or close the trade from the card; everyone sees it update, and the channel's statistics count the result.
 
 Q: How do I know someone listened to my voice message or watched my video?
 A: Under your voice message, video, round video or audio file you'll see "Listened" or "Watched" once the other person has played it.
