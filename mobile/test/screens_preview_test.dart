@@ -361,6 +361,10 @@ void main() {
     Message cm(Map<String, dynamic> j) => Message.fromJson({'chat_id': 7, 'sender_id': null, ...j});
     List<Widget> channelSigRows() => [
           DateChip(date: day),
+          // short text posts take the width their words need
+          b(fx, cm({'id': 88, 'type': 'text', 'text': 'Gold Buy Now 3708', 'created_at': day.toIso8601String()})),
+          b(fx, cm({'id': 89, 'type': 'text', 'text': 'SL 3705 TP 3732', 'created_at': day.toIso8601String(),
+            'reply_to': {'id': 88, 'sender_id': null, 'sender_name': 'OutlookFX', 'type': 'text', 'text': 'Gold Buy Now 3708'}})),
           b(fx, cm({'id': 90, 'type': 'poll', 'created_at': day.toIso8601String(),
             'poll': {'id': 2, 'question': 'Are you happy with our signals?', 'total_voters': 2, 'anonymous': true, 'my_votes': [0], 'options': [{'text': 'Yes', 'votes': 2}, {'text': 'No', 'votes': 0}]}})),
           b(fx, cm({'id': 91, 'type': 'signal', 'text': '', 'created_at': day.add(const Duration(minutes: 24)).toIso8601String(), 'meta': {'signal': {
