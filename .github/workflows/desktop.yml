@@ -271,6 +271,7 @@ jobs:
           ls -la dl
           [ -n "$(ls dl)" ] || { echo "nothing new to copy"; exit 0; }
           sudo apt-get install -y -qq sshpass >/dev/null
+          bash .github/scripts/ssh-key.sh # the server takes this key (passwords may be off)
           O="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o LogLevel=ERROR"
           D=/var/lib/hushavia/downloads
           for f in dl/*; do sshpass -e scp $O "$f" root@"$HOST":$D/$(basename "$f").new; done

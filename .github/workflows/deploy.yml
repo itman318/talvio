@@ -94,6 +94,7 @@ jobs:
           HOST=$(echo "$HOST" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g')
           if ! echo "$HOST" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then HOST=$(echo "$API_BASE" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g'); fi
           sudo apt-get install -y -qq sshpass >/dev/null
+          bash .github/scripts/ssh-key.sh # the server takes this key (passwords may be off)
           SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o ServerAliveInterval=30 -o LogLevel=ERROR"
           set -o pipefail
           echo "port 22 (ssh): $(timeout 10 bash -c "</dev/tcp/$HOST/22" 2>/dev/null && echo open || echo CLOSED)" | tee -a deploy.txt
@@ -139,6 +140,34 @@ jobs:
             echo 'bash /root/server-rename.sh && rm -f /root/server-rename.sh'
             echo 'bash /root/server-setup.sh'
           } | sshpass -e ssh $SSH_OPTS root@"$HOST" 'bash -s' 2>&1 | tee -a deploy.txt
+
+      # SSH: key logins only. The key (from SERVER_PASSWORD, see ssh-key.sh) is put on the server and
+      # must log in on its own first; only then are password logins switched off. If anything is off,
+      # passwords stay on and the deploy isn't affected.
+      - name: SSH key logins only
+        if: steps.setup.outcome == 'success'
+        continue-on-error: true
+        env:
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          HOST: ${{ secrets.SERVER_HOST || vars.SERVER_HOST }}
+          API_BASE: ${{ vars.API_BASE }}
+        run: |
+          HOST=$(echo "$HOST" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g')
+          if ! echo "$HOST" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then HOST=$(echo "$API_BASE" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g'); fi
+          bash .github/scripts/ssh-key.sh
+          O="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o LogLevel=ERROR"
+          PUB=$(cat ~/.ssh/id_ed25519.pub)
+          sshpass -e ssh $O root@"$HOST" "mkdir -p /root/.ssh && chmod 700 /root/.ssh && touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && (grep -qF '${PUB% *}' /root/.ssh/authorized_keys || echo '$PUB' >> /root/.ssh/authorized_keys)"
+          KEY_ONLY="-o BatchMode=yes -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o PreferredAuthentications=publickey -i $HOME/.ssh/id_ed25519"
+          if ssh $O $KEY_ONLY root@"$HOST" 'echo KEY_OK' 2>/dev/null | grep -q KEY_OK; then
+            echo "ssh key login: works" | tee -a deploy.txt
+            scp $O $KEY_ONLY .github/scripts/ssh-harden.sh root@"$HOST":/root/ >/dev/null
+            ssh $O $KEY_ONLY root@"$HOST" 'bash /root/ssh-harden.sh' 2>&1 | tee -a deploy.txt
+            # and the key still gets in afterwards
+            ssh $O $KEY_ONLY root@"$HOST" 'echo KEY_OK' 2>/dev/null | grep -q KEY_OK && echo "ssh key login after: works" | tee -a deploy.txt || echo "ssh key login after: FAILED" | tee -a deploy.txt
+          else
+            echo "ssh key login: didn't work — password logins left on" | tee -a deploy.txt
+          fi
 
       - name: Check from outside
         if: always()
