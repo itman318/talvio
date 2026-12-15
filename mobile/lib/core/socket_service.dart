@@ -6,6 +6,8 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../config.dart';
 import 'api_client.dart';
+import 'crash_reporter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Thin wrapper around Socket.IO: authenticates with the current access token,
 /// refreshes it on auth errors, and exposes events as a broadcast stream.
@@ -84,13 +86,13 @@ class SocketService {
 
   /// Checks the connection and, if it is dead, starts a fresh one right away (instead of waiting
   /// for it to time out). One check at a time.
-  Future<void> verify() {
+  Future<void> verify({Duration timeout = const Duration(milliseconds: 2500)}) {
     if (!_wantConnected) return Future.value();
     return _verifying ??= () async {
       try {
         if (!isConnected) {
           ensureConnected();
-        } else if (!await probe()) {
+        } else if (!await probe(timeout: timeout)) {
           if (_wantConnected) connect();
         }
       } finally {
@@ -132,6 +134,9 @@ class SocketService {
           // back quickly after a network switch (default waits 1–5 s between tries)
           .setReconnectionDelay(300)
           .setReconnectionDelayMax(3000)
+          // a try that hangs (a stale network right after the phone wakes) is given up after 7 s and
+          // tried again, instead of 15–20 s of "Connecting…"
+          .setTimeout(7000)
           .build(),
     );
     s.onConnect((_) {
@@ -178,7 +183,40 @@ class SocketService {
       });
     }
     _socket = s;
+    _startWatch(s);
     s.connect();
+  }
+
+  // ---- how long connecting takes on real phones (a diagnostic, sent at most 3 times): when it is
+  // slow, which step was slow and what went wrong on the way
+  final _connWatch = Stopwatch();
+  final List<String> _connLog = [];
+
+  void _startWatch(io.Socket s) {
+    _connWatch
+      ..reset()
+      ..start();
+    _connLog.clear();
+    s.onConnectError((e) => _connLog.add('${_connWatch.elapsedMilliseconds}ms error ${'$e'.split('\n').first}'));
+    s.onReconnectAttempt((n) => _connLog.add('${_connWatch.elapsedMilliseconds}ms try $n'));
+    s.onConnect((_) {
+      if (!_connWatch.isRunning) return;
+      _connWatch.stop();
+      final ms = _connWatch.elapsedMilliseconds;
+      if (ms > 2500) unawaited(_reportSlow(ms, List.of(_connLog)));
+    });
+  }
+
+  static Future<void> _reportSlow(int ms, List<String> log) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      const key = 'connect_trace_v1';
+      final n = p.getInt(key) ?? 0;
+      if (n >= 3) return;
+      await p.setInt(key, n + 1);
+      final net = (await Connectivity().checkConnectivity()).map((r) => r.name).join('+');
+      await CrashReporter.note('Slow connecting (diagnostic, not a crash)', 'connected after ${ms}ms · network=$net\n${log.join('\n')}');
+    } catch (_) {}
   }
 
   /// Back on screen: wake the existing connection instead of tearing it down and starting over
@@ -270,6 +308,6 @@ class _FreshClientAdapter implements io.HttpClientAdapter {
   Future<dynamic> connect(String uri, {Map<String, dynamic>? headers}) => dartio.WebSocket.connect(
         uri,
         headers: headers,
-        customClient: dartio.HttpClient()..connectionTimeout = const Duration(seconds: 15),
+        customClient: dartio.HttpClient()..connectionTimeout = const Duration(seconds: 6),
       );
 }

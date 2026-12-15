@@ -372,7 +372,9 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
         // start a fresh one at once instead of waiting for it to time out (messages showed up late)
         final away = pausedAt == null ? Duration.zero : DateTime.now().difference(pausedAt);
         if (away > const Duration(seconds: 60)) {
-          services.socket.connect();
+          // often still alive (Android kept the app running): keep it if it answers within a moment
+          // — starting over every time cost a whole new handshake and showed "Connecting…"
+          unawaited(services.socket.verify(timeout: const Duration(milliseconds: 1200)));
         } else {
           // a short break: keep the connection if it answers, start a fresh one at once if it doesn't
           unawaited(services.socket.verify());

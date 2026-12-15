@@ -148,8 +148,13 @@ jobs:
           sudo -u postgres psql -d hushavia -tAc "SELECT app_version||' · '||platform||' · x'||count||' · '||users_count||' users · '||to_char(last_seen,'MM-DD HH24:MI')||' · '||left(regexp_replace(message, '\s+', ' ', 'g'), 160)||' @ '||left(regexp_replace(split_part(stack, E'\n', 1)||' | '||split_part(stack, E'\n', 2)||' | '||split_part(stack, E'\n', 3), '\s+', ' ', 'g'), 260) FROM client_errors WHERE resolved_at IS NULL AND last_seen > now() - interval '7 days' ORDER BY app_version DESC, count DESC LIMIT 25" 2>&1
           echo "--- keyboard timing reports (diagnostic, newest first)"
           sudo -u postgres psql -d hushavia -tAc "SELECT to_char(last_seen,'MM-DD HH24:MI')||' · '||app_version||' · '||left(coalesce(last_device,''),60)||E'\n'||left(stack, 3000)||E'\n' FROM client_errors WHERE message LIKE '%Keyboard timing%' ORDER BY last_seen DESC LIMIT 6" 2>&1
+          echo "--- slow connecting (diagnostic, newest first)"
+          sudo -u postgres psql -d hushavia -tAc "SELECT to_char(last_seen,'MM-DD HH24:MI')||' · '||app_version||E'\n'||left(stack, 1500)||E'\n' FROM client_errors WHERE message LIKE '%Slow connecting%' ORDER BY last_seen DESC LIMIT 6" 2>&1
+          echo "--- socket connections per hour (last 12 h, from nginx)"
+          awk '/socket.io/ && / 101 /{split($4,a,":"); print a[2]":00"}' /var/log/nginx/access.log 2>/dev/null | sort | uniq -c | tail -12
+          awk '/socket.io/ && !/ 101 /{print $9}' /var/log/nginx/access.log 2>/dev/null | sort | uniq -c | head
           echo "--- newest crash stacks"
-          sudo -u postgres psql -d hushavia -tAc "SELECT app_version||' · '||left(split_part(message, ':', 1), 60)||E'\n'||left(stack, 1200)||E'\n' FROM client_errors WHERE message NOT LIKE '%Keyboard timing%' AND last_seen > now() - interval '2 days' ORDER BY last_seen DESC LIMIT 3" 2>&1
+          sudo -u postgres psql -d hushavia -tAc "SELECT app_version||' · '||left(split_part(message, ':', 1), 60)||E'\n'||left(stack, 1200)||E'\n' FROM client_errors WHERE message NOT LIKE '%Keyboard timing%' AND message NOT LIKE '%Slow connecting%' AND last_seen > now() - interval '2 days' ORDER BY last_seen DESC LIMIT 3" 2>&1
           echo "--- calls (TURN)"
           echo "coturn: $(systemctl is-active coturn)"
           echo "listening 3478: udp=$(ss -ulnH | grep -c ':3478 ') tcp=$(ss -tlnH | grep -c ':3478 ')"

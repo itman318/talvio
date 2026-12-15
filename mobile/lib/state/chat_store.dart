@@ -148,7 +148,16 @@ class ChatStore extends ChangeNotifier {
     stop();
     myId = meId;
     _restoration = _restoreOutbox(meId, _session);
-    connected = socket.isConnected;
+    // the app opening shouldn't flash "Connecting…" for the second it takes to connect: like a
+    // short drop, it is only said once connecting takes a few seconds
+    connected = true;
+    _offlineTimer?.cancel();
+    _offlineTimer = Timer(const Duration(seconds: 3), () {
+      if (!socket.isConnected && connected) {
+        connected = false;
+        notifyListeners();
+      }
+    });
     _eventSub = socket.events.listen(_onEvent);
     _connSub = socket.connectionChanges.listen((c) {
       _offlineTimer?.cancel();
@@ -161,7 +170,7 @@ class ChatStore extends ChangeNotifier {
       }
       // a short drop (switching Wi-Fi/mobile data, a weak signal) usually comes back in a moment:
       // only say "Connecting…" when it lasts a few seconds
-      _offlineTimer = Timer(const Duration(seconds: 4), () {
+      _offlineTimer = Timer(const Duration(seconds: 3), () {
         if (!socket.isConnected && connected) {
           connected = false;
           notifyListeners();
