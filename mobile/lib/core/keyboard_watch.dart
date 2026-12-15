@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The keyboard as Android itself reports it (see MainActivity: the same system Telegram uses).
 ///
@@ -23,12 +25,20 @@ class KeyboardWatch {
   /// Each event, for the keyboard timing report.
   static void Function(String kind, double h, double nav)? onEvent;
 
+  /// How much Flutter's keyboard height is short of the keyboard's real top on this phone (the
+  /// buttons bar under the keyboard, on phones where Flutter leaves it out); learnt when the keyboard
+  /// stops, kept between app starts. Null until known.
+  static double? gap;
+  static const _gapKey = 'keyboard_gap_v1';
+  static Timer? _learn;
+
   static StreamSubscription<dynamic>? _sub;
   static Timer? _noSteps;
   static bool _steps = false;
 
   static void start() {
     if (_sub != null || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    SharedPreferences.getInstance().then((p) => gap ??= p.getDouble(_gapKey));
     try {
       _sub = _ch.receiveBroadcastStream().listen(_on, onError: (_) {});
     } catch (_) {}
@@ -57,6 +67,22 @@ class KeyboardWatch {
       case 'end':
         _noSteps?.cancel();
         height.value = h;
+        // once Flutter has caught up: how far its number is from the real top on this phone
+        _learn?.cancel();
+        if (ime > 150) {
+          _learn = Timer(const Duration(milliseconds: 300), () {
+            final views = WidgetsBinding.instance.platformDispatcher.views;
+            if (views.isEmpty) return;
+            final v = views.first;
+            final f = v.viewInsets.bottom / v.devicePixelRatio;
+            if (f < 150) return;
+            final g = (ime - f).clamp(0.0, 80.0).toDouble();
+            if (gap == null || (g - gap!).abs() > 0.5) {
+              gap = g;
+              SharedPreferences.getInstance().then((p) => p.setDouble(_gapKey, g));
+            }
+          });
+        }
         break;
     }
   }

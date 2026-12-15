@@ -417,7 +417,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   // ---- keyboard timing report: how this phone moves the app while the keyboard opens (the first 3
   // times only, to Admin → App crashes as "Keyboard timing", not a crash). It shows whether the phone
   // slides the app along with the keyboard and how long the app's frames take meanwhile.
-  static const _traceKey = 'keyboard_trace_sent_v2';
+  static const _traceKey = 'keyboard_trace_sent_v3';
   static int? _tracesSent;
   Stopwatch? _trace;
   final _traceLines = <String>[];
@@ -472,7 +472,12 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     final native = KeyboardWatch.height.value;
     if (native == null) return flutterIns;
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
-    return math.max(flutterIns, native > 0 ? native + safe : 0);
+    // While Flutter's number moves it comes with each frame; Android's comes a moment before or
+    // after the frame, so following it made the box lag a frame now and then (a small judder).
+    // So: Flutter's number plus what it is short of on this phone (learnt), and Android's only
+    // while Flutter hasn't moved yet (phones that move the app at the end of the slide).
+    if (flutterIns > 0) return flutterIns + (KeyboardWatch.gap ?? math.max(0.0, native + safe - flutterIns));
+    return native > 0 ? native + safe : 0;
   }
 
   /// Remembers how tall the keyboard gets (the emoji panel takes that height).
