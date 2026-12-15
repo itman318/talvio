@@ -118,6 +118,7 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink(); // nothing to show: no empty card or heading
     final dark = Theme.of(context).brightness == Brightness.dark;
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {

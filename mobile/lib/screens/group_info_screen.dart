@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'global_search_screen.dart' show SimilarChannels;
 import 'coins_screen.dart' show CoinIcon, fmtCoins;
@@ -473,8 +475,21 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   // under plain names; the admin list has its own page.
   // asked once per visit; the Manage page is its own route, so the numbers come through a FutureBuilder
   final Map<int, Future<Map<String, dynamic>?>> _stats = {};
-  Future<Map<String, dynamic>?> _statsOf(Chat chat) =>
-      _stats[chat.id] ??= _store.stats(chat.id).then<Map<String, dynamic>?>((s) => s).catchError((_) => null);
+  // the last numbers seen, for the whole app session: the dashboard shows them at once (they used
+  // to start at 0 on every visit) while fresh ones are asked for
+  static final Map<int, Map<String, dynamic>> _lastStats = {};
+  Future<Map<String, dynamic>?> _statsOf(Chat chat) => _stats[chat.id] ??= _store.stats(chat.id).then<Map<String, dynamic>?>((s) {
+        if (s != null) _lastStats[chat.id] = s;
+        return s;
+      }).catchError((_) => _lastStats[chat.id]);
+
+  /// Splits buttons into rows of at most four, as even as possible (5 → 3+2, 6 → 3+3, 7 → 4+3).
+  static List<List<Widget>> _rowsOf(List<Widget> b) {
+    if (b.isEmpty) return const [];
+    final rows = (b.length / 4).ceil();
+    final per = (b.length / rows).ceil();
+    return [for (var i = 0; i < b.length; i += per) b.sublist(i, math.min(i + per, b.length))];
+  }
 
   void _openAdmins(Chat chat) {
     Navigator.push(
@@ -659,6 +674,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         );
     final numbers = FutureBuilder<Map<String, dynamic>?>(
       future: _statsOf(chat),
+      initialData: _lastStats[chat.id],
       builder: (context, snap) {
     final stats = snap.data;
     int n(String k) => int.tryParse('${stats?[k] ?? ''}') ?? 0;
@@ -726,19 +742,19 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       if (shareLink != null) action(Icons.link_rounded, Brand.primary, 'Copy link', copyLink),
       if (post) action(Icons.schedule_send_rounded, Brand.sky, 'Schedule', () => go(ScheduledScreen(chatId: chat.id, channel: true))),
       action(Icons.pending_actions_rounded, const Color(0xFFD08A16), 'Drafts', () => go(PostQueueScreen(chat: chat)), badge: chat.queueCount),
-      action(Icons.insights_rounded, Brand.green, 'Statistics', () => go(ChatStatsScreen(chat: chat))),
       if (canPromote) action(Icons.rocket_launch_rounded, Brand.rose, 'Promote', () => showChannelBoost(context, chat)),
       action(Icons.history_rounded, Brand.violet, 'Activity', () => go(RecentActionsScreen(chat: chat))),
     ];
     final actions = Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Column(children: [
-        for (var i = 0; i < buttons.length; i += 3) ...[
-          if (i > 0) const SizedBox(height: 8),
+        // up to four in a row, the rows as even as they can be (no empty places)
+        for (final row in _rowsOf(buttons)) ...[
+          if (row != _rowsOf(buttons).first) const SizedBox(height: 8),
           Row(children: [
-            for (var j = i; j < i + 3; j++) ...[
-              if (j > i) const SizedBox(width: 8),
-              j < buttons.length ? buttons[j] : const Expanded(child: SizedBox()),
+            for (var j = 0; j < row.length; j++) ...[
+              if (j > 0) const SizedBox(width: 8),
+              row[j],
             ],
           ]),
         ],
@@ -1352,15 +1368,17 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               child: const Text('Suspended by moderators', textAlign: TextAlign.center, style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
             ),
           SettingsGroup(title: 'Info', children: [
-            SettingsTile(
-              icon: Icons.info_rounded,
-              color: Brand.violet,
-              title: chat.description.isEmpty ? (chat.can('change_info') ? 'Add a description' : 'No description') : chat.description,
-              subtitle: 'Description',
-              maxSubtitleLines: 1,
-              onTap: chat.can('change_info') ? () => _editText(chat, title: false) : null,
-            ),
-            if (chat.username != null || chat.isOwner)
+            if (chat.description.isNotEmpty || chat.can('change_info'))
+              SettingsTile(
+                icon: Icons.info_rounded,
+                color: Brand.violet,
+                title: chat.description.isEmpty ? 'Description' : chat.description,
+                subtitle: chat.description.isEmpty ? 'Add a few words about this $what' : 'Description',
+                maxSubtitleLines: 1,
+                onTap: chat.can('change_info') ? () => _editText(chat, title: false) : null,
+              ),
+            // a private channel's "make it public" lives on its Manage page (not repeated here)
+            if (chat.username != null || (chat.isOwner && !chat.isChannel))
               SettingsTile(
                 icon: Icons.alternate_email_rounded,
                 color: Brand.sky,
@@ -1379,7 +1397,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     : null,
                 onTap: chat.isOwner ? () => _editUsername(chat) : null,
               ),
-            if (chat.rules.isNotEmpty || (chat.isAdmin && chat.can('change_info')))
+            if (chat.rules.isNotEmpty || (chat.isAdmin && chat.can('change_info') && !chat.isChannel))
               SettingsTile(
                 icon: Icons.gavel_rounded,
                 color: Brand.violet,
