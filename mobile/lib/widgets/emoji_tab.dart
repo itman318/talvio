@@ -474,15 +474,17 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   /// The keyboard's top above the screen's bottom edge: Android's number where we have it (it counts
   /// the system buttons bar under the keyboard, Flutter's doesn't on some phones), else Flutter's.
   double _kbTop(FlutterView v) {
+    final raw = _raw(v);
     final flutterIns = _insets(v);
     final native = KeyboardWatch.height.value;
     if (native == null) return flutterIns;
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
+    KeyboardWatch.measure(raw);
     // While Flutter's number moves it comes with each frame; Android's comes a moment before or
     // after the frame, so following it made the box lag a frame now and then (a small judder).
     // So: Flutter's number plus what it is short of on this phone (learnt), and Android's only
     // while Flutter hasn't moved yet (phones that move the app at the end of the slide).
-    if (flutterIns > 0) return flutterIns + (KeyboardWatch.gapFor(flutterIns) ?? math.max(0.0, native + safe - flutterIns));
+    if (raw > 0) return KeyboardWatch.gap != null ? flutterIns : math.max(flutterIns, native + safe);
     return native > 0 ? native + safe : 0;
   }
 
@@ -520,7 +522,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   @override
   void didChangeMetrics() {
     if (!mounted) return;
-    final insets = _insets(View.of(context));
+    final insets = _raw(View.of(context));
     _traceMetric(insets);
     _track(_kbTop(View.of(context)));
     // the keyboard is coming in: once it stops moving, the kept space isn't needed any more
@@ -543,7 +545,11 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     }
   }
 
-  double _insets(FlutterView v) => v.viewInsets.bottom / v.devicePixelRatio;
+  double _raw(FlutterView v) => v.viewInsets.bottom / v.devicePixelRatio;
+
+  /// How far the app is already moved up by the keyboard (Flutter's number, made right for this
+  /// phone — main.dart gives the whole app the same one).
+  double _insets(FlutterView v) => KeyboardWatch.corrected(_raw(v));
 
   @override
   Widget build(BuildContext context) {

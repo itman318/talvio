@@ -28,18 +28,35 @@ class KeyboardWatch {
   /// How much Flutter's keyboard height is short of the keyboard's real top on this phone (the
   /// buttons bar under the keyboard, on phones where Flutter leaves it out); learnt when the keyboard
   /// stops, kept between app starts. Null until known.
-  static double? gap;
+  static final gapN = ValueNotifier<double?>(null);
+  static double? get gap => gapN.value;
+  static set gap(double? v) => gapN.value = v;
+
+  /// Flutter's keyboard height made right: plus what it is short of on this phone. The whole app
+  /// uses this (main.dart), so every screen with a box at the bottom sits on the keyboard.
+  static double corrected(double raw) => raw > 0 ? raw + (gap ?? 0) : 0;
   static const _gapKey = 'keyboard_gap_v1';
   static bool _moving = false; // between Android's start and end of a keyboard slide
   static double _lastIme = 0; // Android's last keyboard top
+  static double _lastNav = 0; // and the buttons bar under it
 
   /// What Flutter's keyboard height [flutterIns] is short of on this phone. Measured whenever the
   /// keyboard is still (Flutter's number can count the buttons bar or not depending on the screen —
   /// a sheet over the chat, for one); during a slide the last measured value is used, so the box
   /// moves with Flutter's per-frame number only.
-  static double? gapFor(double flutterIns) {
+  static double? measure(double flutterIns) {
     if (!_moving && flutterIns > 150 && _lastIme > 150) {
-      final g = (_lastIme - flutterIns).clamp(0.0, 80.0).toDouble();
+      // Flutter's number either counts the buttons bar or leaves it out: anything else is a moment
+      // where one of the two numbers is on its way (ignored)
+      final d = _lastIme - flutterIns;
+      final double g;
+      if ((d - _lastNav).abs() < 2) {
+        g = _lastNav;
+      } else if (d.abs() < 2) {
+        g = 0;
+      } else {
+        return gap;
+      }
       if (gap == null || (g - gap!).abs() > 0.5) {
         gap = g;
         SharedPreferences.getInstance().then((p) => p.setDouble(_gapKey, g));
@@ -67,6 +84,7 @@ class KeyboardWatch {
     final nav = (e['nav'] as num?)?.toDouble() ?? 0;
     final h = math.max(0.0, ime - nav);
     _lastIme = ime;
+    _lastNav = nav;
     onEvent?.call(kind, ime, nav);
     switch (kind) {
       case 'start':

@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'config.dart';
 import 'core/updater.dart';
+import 'core/keyboard_watch.dart';
 import 'widgets/update_widgets.dart';
 import 'core/chat_lock.dart';
 import 'core/chat_passcode.dart';
@@ -326,11 +327,22 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _locked = context.read<AppPrefs>().lockEnabled; // lock on cold start
+    KeyboardWatch.start();
+    KeyboardWatch.gapN.addListener(_onKeyboardGap);
+  }
+
+  // the keyboard's shortfall on this phone was measured: every screen gets the right height
+  void _onKeyboardGap() {
+    // it can be measured while a frame is being built: redraw after it
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    KeyboardWatch.gapN.removeListener(_onKeyboardGap);
     super.dispose();
   }
 
@@ -439,8 +451,15 @@ class _HushaviaAppState extends State<HushaviaApp> with WidgetsBindingObserver {
         final mq = MediaQuery.of(context);
         // the app's own text size works on top of the phone's font size setting, not instead of it
         final system = mq.textScaler.scale(100) / 100;
+        // the keyboard's height as Flutter gives it falls short on some phones (the buttons bar under
+        // the keyboard isn't counted): every screen gets the right one, so boxes sit on the keyboard
+        KeyboardWatch.measure(mq.viewInsets.bottom);
+        final kb = KeyboardWatch.corrected(mq.viewInsets.bottom);
         final scaled = MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear((system * textScale).clamp(0.8, 2.0).toDouble())),
+          data: mq.copyWith(
+            textScaler: TextScaler.linear((system * textScale).clamp(0.8, 2.0).toDouble()),
+            viewInsets: kb == mq.viewInsets.bottom ? mq.viewInsets : mq.viewInsets.copyWith(bottom: kb),
+          ),
           child: child ?? const SizedBox(),
         );
         final showLock = _locked && lockEnabled && auth.status == AuthStatus.loggedIn;
