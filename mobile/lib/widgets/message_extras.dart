@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../screens/read_later_screen.dart';
 import '../core/reminders.dart';
 import '../core/services.dart';
 import '../models/models.dart';
@@ -191,7 +192,14 @@ class _RemindersScreenState extends State<RemindersScreen> {
     final list = _list;
     final fmt = DateFormat('EEE d MMM, h:mm a');
     return Scaffold(
-      appBar: AppBar(title: const Text('Reminders')),
+      appBar: AppBar(title: const Text('Reminders'), actions: [
+        // messages saved earlier with Read later (no longer in the message menu: Remind me does it)
+        IconButton(
+          tooltip: 'Read later',
+          icon: const Icon(Icons.bookmarks_outlined),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReadLaterScreen())),
+        ),
+      ]),
       body: list == null
           ? const Center(child: CircularProgressIndicator())
           : list.isEmpty

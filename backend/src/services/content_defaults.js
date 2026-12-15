@@ -338,7 +338,7 @@ Q: How do I send several photos together?
 A: Tap 📎 → Gallery and select up to 10 photos. You can look through them, edit any of them, remove or add more and write a caption before sending them as one album.
 
 Q: Can Hushavia remind me about a message?
-A: Tap the message → Remind me and pick a time. Hushavia brings it back to you then. See all your reminders in Settings → Reminders, on all your devices. Messages you saved earlier with Read later stay in Settings → Read later.
+A: Tap the message → Remind me and pick a time. Hushavia brings it back to you then. See all your reminders in Settings → Reminders, on all your devices. Messages you saved earlier with Read later are still there: Settings → Reminders → the bookmark button at the top.
 
 Q: How do I share a trading signal?
 A: In a chat, tap the paperclip → Signal and fill in the symbol, buy or sell, entry, stop loss and targets. You can then mark targets hit, move the stop loss or close the trade from the card; everyone sees it update, and the channel's statistics count the result.

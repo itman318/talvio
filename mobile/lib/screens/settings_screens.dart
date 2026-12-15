@@ -1,4 +1,3 @@
-import 'read_later_screen.dart';
 import 'login_activity_screen.dart';
 import '../core/updater.dart';
 import '../widgets/update_widgets.dart';
@@ -99,7 +98,6 @@ List<_Item> _settingsItems(BuildContext context, AuthState auth, AppUser me, Str
       _Item(chats, Icons.palette_rounded, Brand.rose, 'Appearance', subtitle: 'Dark mode, chat theme, text size', keywords: 'theme dark night font wallpaper colour color', onTap: () => go(const AppearanceScreen())),
       _Item(chats, Icons.emoji_emotions_rounded, Brand.primary, 'Stickers & emoji', keywords: 'sticker emoji', onTap: () => go(const StickerPacksScreen())),
       _Item(chats, Icons.folder_rounded, Brand.sky, 'Chat folders', keywords: 'folder tabs', onTap: () => go(const FoldersScreen())),
-      _Item(chats, Icons.bookmarks_rounded, Brand.violet, 'Read later', subtitle: 'Messages you saved — on all your devices', keywords: 'bookmark saved', onTap: () => go(const ReadLaterScreen())),
       _Item(chats, Icons.alarm_rounded, Brand.amber, 'Reminders', subtitle: 'Messages you asked to be reminded about', keywords: 'remind', onTap: () => go(const RemindersScreen())),
       _Item(chats, Icons.archive_rounded, const Color(0xFF8A93B4), 'Archived chats', keywords: 'archive', onTap: () => go(const ArchivedChatsScreen())),
       _Item(data, Icons.data_usage_rounded, Brand.green, 'Data & storage', subtitle: 'Auto-download, data saver, storage', keywords: 'download cache space', onTap: () => go(const StorageScreen())),
