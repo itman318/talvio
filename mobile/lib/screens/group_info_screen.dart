@@ -749,8 +749,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Column(children: [
         // up to four in a row, the rows as even as they can be (no empty places)
-        for (final row in _rowsOf(buttons)) ...[
-          if (row != _rowsOf(buttons).first) const SizedBox(height: 8),
+        for (final (k, row) in _rowsOf(buttons).indexed) ...[
+          if (k > 0) const SizedBox(height: 8),
           Row(children: [
             for (var j = 0; j < row.length; j++) ...[
               if (j > 0) const SizedBox(width: 8),
@@ -767,12 +767,13 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(14, 4, 10, 4),
         leading: SizedBox(
-          width: 68,
+          // overlap only the edges, so each face or initials stays readable
+          width: 36 + 25.0 * (math.min(admins.length, 3) - 1).clamp(0, 2),
           height: 36,
           child: Stack(children: [
             for (var i = 0; i < admins.length && i < 3; i++)
               Positioned(
-                left: i * 16.0,
+                left: i * 25.0,
                 child: Container(
                   decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: surface, width: 2)),
                   child: Avatar(id: admins[i].user.id, name: admins[i].user.name, url: admins[i].user.avatarAbsolute, size: 32),
