@@ -30,7 +30,23 @@ class KeyboardWatch {
   /// stops, kept between app starts. Null until known.
   static double? gap;
   static const _gapKey = 'keyboard_gap_v1';
-  static Timer? _learn;
+  static bool _moving = false; // between Android's start and end of a keyboard slide
+  static double _lastIme = 0; // Android's last keyboard top
+
+  /// What Flutter's keyboard height [flutterIns] is short of on this phone. Measured whenever the
+  /// keyboard is still (Flutter's number can count the buttons bar or not depending on the screen —
+  /// a sheet over the chat, for one); during a slide the last measured value is used, so the box
+  /// moves with Flutter's per-frame number only.
+  static double? gapFor(double flutterIns) {
+    if (!_moving && flutterIns > 150 && _lastIme > 150) {
+      final g = (_lastIme - flutterIns).clamp(0.0, 80.0).toDouble();
+      if (gap == null || (g - gap!).abs() > 0.5) {
+        gap = g;
+        SharedPreferences.getInstance().then((p) => p.setDouble(_gapKey, g));
+      }
+    }
+    return gap;
+  }
 
   static StreamSubscription<dynamic>? _sub;
   static Timer? _noSteps;
@@ -50,9 +66,11 @@ class KeyboardWatch {
     final ime = (e['h'] as num?)?.toDouble() ?? 0;
     final nav = (e['nav'] as num?)?.toDouble() ?? 0;
     final h = math.max(0.0, ime - nav);
+    _lastIme = ime;
     onEvent?.call(kind, ime, nav);
     switch (kind) {
       case 'start':
+        _moving = true;
         _steps = false;
         _noSteps?.cancel();
         // if the phone sends no steps of the slide, go to where the keyboard will stop
@@ -67,22 +85,7 @@ class KeyboardWatch {
       case 'end':
         _noSteps?.cancel();
         height.value = h;
-        // once Flutter has caught up: how far its number is from the real top on this phone
-        _learn?.cancel();
-        if (ime > 150) {
-          _learn = Timer(const Duration(milliseconds: 300), () {
-            final views = WidgetsBinding.instance.platformDispatcher.views;
-            if (views.isEmpty) return;
-            final v = views.first;
-            final f = v.viewInsets.bottom / v.devicePixelRatio;
-            if (f < 150) return;
-            final g = (ime - f).clamp(0.0, 80.0).toDouble();
-            if (gap == null || (g - gap!).abs() > 0.5) {
-              gap = g;
-              SharedPreferences.getInstance().then((p) => p.setDouble(_gapKey, g));
-            }
-          });
-        }
+        _moving = false;
         break;
     }
   }

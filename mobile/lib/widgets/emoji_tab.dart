@@ -165,6 +165,12 @@ class _EmojiTabState extends State<EmojiTab> {
       showDragHandle: true,
       builder: (ctx) => _EmojiSearch(all: all, onPick: _insert),
     );
+    // back to the emoji panel: the message box got its focus back when the sheet closed, which
+    // brought the keyboard up over the open panel
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    });
   }
 
   void _remember(String e) {
@@ -476,7 +482,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     // after the frame, so following it made the box lag a frame now and then (a small judder).
     // So: Flutter's number plus what it is short of on this phone (learnt), and Android's only
     // while Flutter hasn't moved yet (phones that move the app at the end of the slide).
-    if (flutterIns > 0) return flutterIns + (KeyboardWatch.gap ?? math.max(0.0, native + safe - flutterIns));
+    if (flutterIns > 0) return flutterIns + (KeyboardWatch.gapFor(flutterIns) ?? math.max(0.0, native + safe - flutterIns));
     return native > 0 ? native + safe : 0;
   }
 
