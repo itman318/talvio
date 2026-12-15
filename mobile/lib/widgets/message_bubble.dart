@@ -441,12 +441,19 @@ class MessageBubble extends StatelessWidget {
       ],
     ];
 
+    // a short text post in a channel was a wide card with a lot of empty space: text posts take the
+    // width their words need (cards, pictures, polls and previews keep the full width)
+    final fitText = _asChannel && m.type == 'text' && m.linkPreview == null && m.inlineKeyboard.isEmpty && !mediaOnly &&
+        m.meta?['signal_update'] == null && (m.replyTo == null || m.replyTo!.media == null);
+    final cardWidth = math.min(MediaQuery.sizeOf(context).width * 0.84, 520.0);
     final bubble = GestureDetector(
         onLongPress: onLongPress,
         onTap: onTap,
         child: Container(
-          constraints: _asChannel
-              ? BoxConstraints.tightFor(width: math.min(MediaQuery.sizeOf(context).width * 0.84, 520))
+          constraints: fitText
+              ? BoxConstraints(minWidth: math.min(170.0, cardWidth), maxWidth: cardWidth)
+              : _asChannel
+              ? BoxConstraints.tightFor(width: cardWidth)
               : BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (reserveAvatar ? 0.72 : 0.78)),
           margin: EdgeInsets.fromLTRB(showAvatar || reserveAvatar ? 0 : 8, firstInGroup ? 4 : 1, 8, lastInGroup ? 4 : 1),
           padding: mediaOnly ? const EdgeInsets.all(3) : const EdgeInsets.fromLTRB(12, 8, 12, 7),
@@ -471,7 +478,10 @@ class MessageBubble extends StatelessWidget {
             // everything inside (polls, contacts, files…) writes in the bubble's own ink unless it picks a colour
             child: DefaultTextStyle.merge(
               style: TextStyle(color: textColor),
-              child: _asChannel
+              child: fitText
+                // as wide as the longest line (or the footer), the footer spread across that
+                ? IntrinsicWidth(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children))
+                : _asChannel
                 // channel posts are full cards (like a feed), so the footer can spread across them
                 ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: children)
                 : Column(

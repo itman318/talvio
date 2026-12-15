@@ -3,6 +3,7 @@ import 'wallet_screen.dart' show walletSendForChat, walletRequestForChat;
 import '../state/voice_chat_manager.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -21,6 +22,7 @@ import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'shared_media_screen.dart';
@@ -29,6 +31,7 @@ import 'chat_theme_screen.dart';
 import '../theme/chat_theme.dart';
 import '../widgets/video_note.dart';
 import '../widgets/tali_emoji.dart';
+import '../core/crash_reporter.dart';
 import '../widgets/emoji_tab.dart';
 import '../widgets/message_menu.dart';
 import 'global_search_screen.dart';
@@ -555,10 +558,43 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (_) {}
   }
 
+  // ---- opening timing report (the first 3 chats opened on this version that are slow to show):
+  // how long until the messages are on screen and how long the frames take meanwhile.
+  // Sent to Admin → App crashes as "Chat opening (diagnostic, not a crash)".
+  final _openWatch = Stopwatch()..start();
+  int? _openShownMs;
+  final _openFrames = <ui.FrameTiming>[];
+  void _onOpenFrames(List<ui.FrameTiming> t) => _openFrames.addAll(t);
+
+  Future<void> _endOpenTrace() async {
+    SchedulerBinding.instance.removeTimingsCallback(_onOpenFrames);
+    final slow = _openFrames.where((f) => f.totalSpan.inMilliseconds > 24).length;
+    final shown = _openShownMs;
+    if ((shown ?? 9999) < 350 && slow < 4) return; // quick enough
+    try {
+      final sp = await SharedPreferences.getInstance();
+      const key = 'open_trace_v1';
+      final n = (sp.getInt(key) ?? 0) + 1;
+      if (n > 3) return;
+      await sp.setInt(key, n);
+      final c = _store.chatById(chatId) ?? _chat;
+      final build = _openFrames.map((f) => f.buildDuration.inMilliseconds).fold<int>(0, math.max);
+      final raster = _openFrames.map((f) => f.rasterDuration.inMilliseconds).fold<int>(0, math.max);
+      CrashReporter.note(
+        'Chat opening (diagnostic, not a crash) #$n',
+        'kind=${c == null ? '?' : c.isChannel ? 'channel' : c.isGroup ? 'group' : 'private'} messages=${_store.messagesOf(chatId).length}\n'
+            'messages on screen after ${shown ?? -1} ms (-1 = not within 2 s)\n'
+            'frames=${_openFrames.length} slow(>24ms)=$slow max build=${build}ms max raster=${raster}ms',
+      );
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
     // extras wait until the screen has slid in, so the opening animation has every frame to itself
+    SchedulerBinding.instance.addTimingsCallback(_onOpenFrames);
+    Timer(const Duration(milliseconds: 2000), () => _endOpenTrace());
     Timer(const Duration(milliseconds: 260), () {
       if (mounted && ((_store.chatById(chatId) ?? _chat)?.isGroup ?? false)) {
         _loadOnline();
@@ -2747,6 +2783,7 @@ class _ChatScreenState extends State<ChatScreen> {
           builder: (_, b, child) => Padding(padding: EdgeInsets.only(top: top, bottom: b + 6), child: child),
         );
     if (_loading && messages.isEmpty) return padded(_slow ? const MessagesSkeleton() : const SizedBox.shrink());
+    if (messages.isNotEmpty && _openShownMs == null) _openShownMs = _openWatch.elapsedMilliseconds;
     if (messages.isEmpty && chat.isBot) {
       return padded(BotIntro(chat: chat, onStart: () => _store.sendText(chatId, '/start')));
     }
