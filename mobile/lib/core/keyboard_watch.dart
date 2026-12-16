@@ -42,10 +42,22 @@ class KeyboardWatch {
   static double corrected(double raw) {
     if (raw <= 0) return 0;
     // the keyboard's top inside the app's own view (some phones shrink the view by the buttons bar)
-    final target = math.max(0.0, _lastIme - _lastVb);
+    final target = math.max(0.0, _lastIme - _lastVb - fix);
     if (!_moving && target > 150) return target;
-    final v = raw + (gap ?? 0);
-    return _lastIme > 0 ? math.min(v, math.max(raw, target)) : v;
+    final v = raw + (gap ?? 0) - fix;
+    return math.max(0.0, _lastIme > 0 ? math.min(v, math.max(raw, target)) : v);
+  }
+
+  /// What the message box was seen off by, measured on the screen itself once the keyboard stops
+  /// (KeyboardPanelSlot: where the box really ends vs. where Android says the keyboard starts).
+  /// Whatever the reason a phone places it differently, the next frame puts it right — and the
+  /// phone keeps the correction for next time.
+  static double fix = 0;
+  static const _fixKey = 'keyboard_fix_v1';
+  static void addFix(double err) {
+    fix = (fix + err).clamp(-120.0, 120.0).toDouble();
+    SharedPreferences.getInstance().then((p) => p.setDouble(_fixKey, fix));
+    settled.value++;
   }
 
   /// Ticks when a keyboard slide ends: screens that size themselves with [corrected] redraw then
@@ -92,7 +104,10 @@ class KeyboardWatch {
 
   static void start() {
     if (_sub != null || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    SharedPreferences.getInstance().then((p) => gap ??= p.getDouble(_gapKey));
+    SharedPreferences.getInstance().then((p) {
+      gap ??= p.getDouble(_gapKey);
+      fix = p.getDouble(_fixKey) ?? fix;
+    });
     try {
       _sub = _ch.receiveBroadcastStream().listen(_on, onError: (_) {});
     } catch (_) {}

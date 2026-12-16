@@ -435,7 +435,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   // ---- keyboard timing report: how this phone moves the app while the keyboard opens (the first 3
   // times only, to Admin → App crashes as "Keyboard timing", not a crash). It shows whether the phone
   // slides the app along with the keyboard and how long the app's frames take meanwhile.
-  static const _traceKey = 'keyboard_trace_sent_v6';
+  static const _traceKey = 'keyboard_trace_sent_v7';
   static int? _tracesSent;
   Stopwatch? _trace;
   final _traceLines = <String>[];
@@ -472,14 +472,56 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     final raster = _frames.map((f) => f.rasterDuration.inMilliseconds).fold<int>(0, math.max);
     final slow = _frames.where((f) => f.totalSpan.inMilliseconds > 20).length;
     _traceLines.add('frames=${_frames.length} slow(>20ms)=$slow max build=${build}ms max raster=${raster}ms');
+    if (_placement != null) _traceLines.add(_placement!);
     final n = (_tracesSent ?? 0) + 1;
     _tracesSent = n;
     SharedPreferences.getInstance().then((p) => p.setInt(_traceKey, n));
     CrashReporter.note('Keyboard timing (diagnostic, not a crash) #$n', _traceLines.join('\n'));
   }
 
+  // ---- checking the box's real place once the keyboard stops: the slot sits right under the box,
+  // so its top is where the box ends. It should end exactly where Android says the keyboard starts.
+  String? _placement;
+  static int _placementSent = 0;
+  bool _fixedThisTime = false; // one correction per keyboard opening (never a runaway loop)
+
+  void _checkPlacementSoon() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlacement());
+  }
+
+  void _checkPlacement() {
+    if (!mounted || widget.open || _holding || _waiting) return;
+    if (KeyboardWatch.height.value == null || KeyboardWatch.moving) return;
+    final kb = KeyboardWatch.ime - KeyboardWatch.viewBottom; // keyboard top above the view's edge
+    if (kb < 150) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final v = View.of(context);
+    final viewH = v.physicalSize.height / v.devicePixelRatio;
+    final ends = viewH - box.localToGlobal(Offset.zero).dy - box.size.height; // the slot's bottom
+    final slot = box.size.height;
+    final boxEnds = ends + slot; // the message box's bottom above the edge
+    final err = boxEnds - kb;
+    _placement = 'box ends ${boxEnds.toStringAsFixed(1)} above the edge, keyboard top ${kb.toStringAsFixed(1)}, '
+        'slot ${slot.toStringAsFixed(1)}, fix ${KeyboardWatch.fix.toStringAsFixed(1)}';
+    if (err.abs() > 1.5 && err.abs() < 120 && slot < 1 && !_fixedThisTime) {
+      _fixedThisTime = true;
+      _placement = '$_placement → off by ${err.toStringAsFixed(1)}, corrected';
+      if (_placementSent < 2) {
+        _placementSent++;
+        CrashReporter.note('Keyboard placement (diagnostic, not a crash)', _placement!);
+      }
+      KeyboardWatch.addFix(err);
+    }
+  }
+
   void _onNative() {
     if (!mounted) return;
+    if (KeyboardWatch.moving) {
+      _fixedThisTime = false;
+    } else {
+      _checkPlacementSoon();
+    }
     _track(_kbTop(View.of(context)));
     setState(() {});
   }
