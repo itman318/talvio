@@ -148,6 +148,9 @@ jobs:
           sudo -u postgres psql -d hushavia -tAc "SELECT app_version||' · '||platform||' · x'||count||' · '||users_count||' users · '||to_char(last_seen,'MM-DD HH24:MI')||' · '||left(regexp_replace(message, '\s+', ' ', 'g'), 160)||' @ '||left(regexp_replace(split_part(stack, E'\n', 1)||' | '||split_part(stack, E'\n', 2)||' | '||split_part(stack, E'\n', 3), '\s+', ' ', 'g'), 260) FROM client_errors WHERE resolved_at IS NULL AND last_seen > now() - interval '7 days' ORDER BY app_version DESC, count DESC LIMIT 25" 2>&1
           echo "--- keyboard timing reports (diagnostic, newest first)"
           sudo -u postgres psql -d hushavia -tAc "SELECT to_char(last_seen,'MM-DD HH24:MI')||' · '||app_version||' · '||left(coalesce(last_device,''),60)||E'\n'||left(stack, 3000)||E'\n' FROM client_errors WHERE message LIKE '%Keyboard timing%' ORDER BY last_seen DESC LIMIT 6" 2>&1
+          echo "--- keyboard timing: the ends (placement)"
+          sudo -u postgres psql -d hushavia -tAc "SELECT app_version||' · len '||length(stack)||E'\n'||right(stack, 700)||E'\n' FROM client_errors WHERE message LIKE '%Keyboard timing%' ORDER BY last_seen DESC LIMIT 3" 2>&1
+          sudo -u postgres psql -d hushavia -tAc "SELECT app_version||E'\n'||left(stack, 800) FROM client_errors WHERE message LIKE '%Keyboard placement%' ORDER BY last_seen DESC LIMIT 3" 2>&1
           echo "--- slow connecting (diagnostic, newest first)"
           sudo -u postgres psql -d hushavia -tAc "SELECT to_char(last_seen,'MM-DD HH24:MI')||' · '||app_version||E'\n'||left(stack, 1500)||E'\n' FROM client_errors WHERE message LIKE '%Slow connecting%' ORDER BY last_seen DESC LIMIT 6" 2>&1
           echo "--- socket connections per hour (last 12 h, from nginx)"
