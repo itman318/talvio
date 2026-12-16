@@ -53,6 +53,9 @@ class KeyboardWatch {
   static final settled = ValueNotifier<int>(0);
   static const _gapKey = 'keyboard_gap_v1';
   static bool _moving = false; // between Android's start and end of a keyboard slide
+  static bool get moving => _moving;
+  /// Android's keyboard top above the screen's edge, buttons bar included (0 when closed).
+  static double get ime => _lastIme;
   static double _lastIme = 0; // Android's last keyboard top
   static double _lastNav = 0; // and the buttons bar under it
   static double _lastVb = 0; // how far above the screen's bottom the app's own view ends
