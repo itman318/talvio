@@ -2245,6 +2245,8 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Scaffold(
       backgroundColor: ChatColors.of(context).background,
       extendBodyBehindAppBar: true,
+      // The slot owns keyboard space in writable chats. Do not subtract it again here.
+      resizeToAvoidBottomInset: !_slotUnder,
       appBar: _selected.isNotEmpty ? _selectionBar(chat) : _glassHeader(
         title: InkWell(
           onTap: () => _openInfo(chat),

@@ -68,6 +68,13 @@ class KeyboardWatch {
   static bool get moving => _moving;
   /// Android's keyboard top above the screen's edge, buttons bar included (0 when closed).
   static double get ime => _lastIme;
+  /// During animation use the last delivered frame, not onStart's final inset.
+  static double? get chatIme {
+    final h = height.value;
+    if (h == null) return null;
+    if (!_moving) return _lastIme;
+    return h > 0 ? h + _lastNav : 0;
+  }
   static double _lastIme = 0; // Android's last keyboard top
   static double _lastNav = 0; // and the buttons bar under it
   static double _lastVb = 0; // how far above the screen's bottom the app's own view ends
