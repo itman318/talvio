@@ -78,7 +78,7 @@ jobs:
             adb shell cmd overlay list | grep navbar | tee probe/navbar.txt
             adb install mobile/build/app/outputs/flutter-apk/app-debug.apk
             adb logcat -c
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.hushavia.app
+            bash -eu -o pipefail -c 'tool=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1); "$tool" dump badging mobile/build/app/outputs/flutter-apk/app-debug.apk > probe/badging.txt; grep -E "^(package:|launchable-activity:)" probe/badging.txt; package=$(awk -F "\047" "/^package:/ {print \$2}" probe/badging.txt); activity=$(awk -F "\047" "/^launchable-activity:/ {print \$2}" probe/badging.txt); test -n "$package"; test -n "$activity"; adb shell am start -W -n "$package/$activity"'
             sleep 8
             adb exec-out screencap -p > probe/open.png
             adb shell dumpsys window > probe/open-window.txt
