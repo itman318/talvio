@@ -61,7 +61,7 @@ class _ProbeState extends State<Probe> {
         color: Colors.white,
         child: TextField(focusNode: field, decoration: const InputDecoration(hintText: 'Probe')),
       ),
-      KeyboardPanelSlot(open: false, toKeyboard: false, builder: (_, _) => const SizedBox()),
+      KeyboardPanelSlot(open: false, toKeyboard: false, builder: (height, safe) => const SizedBox()),
     ]),
   );
 }
