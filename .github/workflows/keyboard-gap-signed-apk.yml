@@ -1,0 +1,113 @@
+name: Hushavia signed keyboard update APK
+
+on:
+  push:
+    branches: ['build/keyboard-gap-566-apk']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.9'
+          cache: true
+      - name: Generate android/ folder
+        env:
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.SERVER_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          flutter --version
+          flutter create . --org com.hushavia --project-name chatapp --platforms=android
+          rm -f test/widget_test.dart  # template test for the default counter app
+          # Reuse the existing Android release signer without logging key material.
+          if [ -n "$KEY_PASS" ] && [ -f signing/upload-keystore.jks.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/upload-keystore.jks.enc -out android/upload.jks -pass env:KEY_PASS
+            printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' "$KEY_PASS" "$KEY_PASS" > android/key.properties
+            echo "SIGNED=release" >> $GITHUB_ENV
+          else
+            echo 'Release signing is required; no test-key fallback.' >&2
+            exit 1
+          fi
+          # push notifications: Firebase config from the GOOGLE_SERVICES_JSON secret (optional)
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            # the Firebase file must list our app id; if it is still the old one, point it at the new id
+            # (add the com.hushavia.app Android app in Firebase and update the secret for full push support)
+            if ! grep -q '"com.hushavia.app"' android/app/google-services.json; then
+              python3 - <<'PY'
+          import json
+          p = 'android/app/google-services.json'
+          j = json.load(open(p))
+          for c in j.get('client', []):
+              c.setdefault('client_info', {}).setdefault('android_client_info', {})['package_name'] = 'com.hushavia.app'
+          json.dump(j, open(p, 'w'))
+          PY
+              echo "FIREBASE_APP=old" >> $GITHUB_ENV
+            fi
+          fi
+          dart run tool/patch_platforms.dart
+          # keep Gradle within the runner's memory (the default -Xmx8G can get the runner killed)
+          sed -i '/org.gradle.jvmargs/d' android/gradle.properties
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' 'org.gradle.workers.max=2' 'kotlin.daemon.jvmargs=-Xmx1g' >> android/gradle.properties
+          sed -n '/buildTypes/,/^    }/p' android/app/build.gradle* || true
+
+      - name: Check Dart and keyboard regressions
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test test/chat_keyboard_overlap_test.dart test/ui_polish_test.dart test/audio_reply_test.dart test/chat_store_session_test.dart --reporter expanded
+      - name: Build signed APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64 --split-debug-info=build/symbols --dart-define=API_BASE=https://hushavia.com --dart-define=APP_VERSION=1.1.566 --build-name=1.1.566 --build-number=10566
+          mkdir -p ../signed-apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../signed-apk/Hushavia-566-ARM64.apk
+      - name: Verify update against the published Build 565
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          OLD="$RUNNER_TEMP/hushavia-565.apk"
+          NEW="signed-apk/Hushavia-566-ARM64.apk"
+          curl -fLsS --retry 3 --max-time 150 https://hushavia.com/download/hushavia-565.apk -o "$OLD"
+          echo "ed8147ba5028c057764f46c640ebc80e73d99716ed3b62b8aaaf2cff939620f2  $OLD" | sha256sum --check
+          SDK_TOOLS=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1 | xargs dirname)
+          unzip -tq "$NEW"
+          unzip -Z1 "$NEW" | awk -F/ '/^lib\// { print $2 }' | sort -u > "$RUNNER_TEMP/abis"
+          test "$(cat "$RUNNER_TEMP/abis")" = arm64-v8a
+          for apk in "$OLD" "$NEW"; do
+            "$SDK_TOOLS/apksigner" verify --print-certs "$apk" | tee "$apk.signer"
+            "$SDK_TOOLS/aapt" dump badging "$apk" > "$apk.badging"
+            grep "^package: name='com.hushavia.app'" "$apk.badging"
+            grep 'certificate SHA-256 digest:' "$apk.signer" | sort > "$apk.digests"
+            test -s "$apk.digests"
+          done
+          diff -u "$OLD.digests" "$NEW.digests"
+          old_code=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" "$OLD.badging")
+          new_code=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" "$NEW.badging")
+          grep "^package:.*versionName='1\.1\.565'" "$OLD.badging"
+          grep "^package:.*versionName='1\.1\.566'" "$NEW.badging"
+          test "$new_code" -gt "$old_code"
+          echo "Same signing certificate and app ID; versionCode $old_code -> $new_code; ARM64 only."
+          rm "$NEW.signer" "$NEW.badging" "$NEW.digests"
+          wc -c "$NEW"
+          sha256sum "$NEW"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hushavia-566-ARM64-Signed-Update
+          path: signed-apk/Hushavia-566-ARM64.apk
+          if-no-files-found: error
+          retention-days: 7
