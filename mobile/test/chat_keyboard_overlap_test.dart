@@ -1,3 +1,6 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:chatapp/widgets/emoji_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chatapp/core/chat_keyboard_overlap.dart';
 
@@ -32,5 +35,38 @@ void main() {
     expect(overlap(ime: 0), 0);
     expect(overlap(ime: null, raw: 177), 177);
     expect(overlap(window: 0, raw: 177), 177);
+  });
+  testWidgets('the chat slot consumes the inset once and restores navigation space', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    addTearDown(tester.view.resetViewPadding);
+    const composer = ValueKey('composer');
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: Column(children: [
+          const Spacer(),
+          const SizedBox(key: composer, height: 48),
+          KeyboardPanelSlot(
+            open: false,
+            toKeyboard: false,
+            builder: (height, safe) => const SizedBox(),
+          ),
+        ]),
+      ),
+    ));
+    await tester.pump();
+    final bottom = tester.view.physicalSize.height;
+    for (final keyboard in [0.0, 70.0, 280.0, 320.0, 320.0, 0.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pump();
+      expect(
+        tester.getBottomLeft(find.byKey(composer)).dy,
+        closeTo(bottom - (keyboard > 24 ? keyboard : 24), 0.5),
+      );
+    }
   });
 }
