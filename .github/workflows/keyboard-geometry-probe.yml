@@ -20,6 +20,33 @@ jobs:
           flutter-version: '3.38.9'
           channel: stable
           cache: true
+      - name: Maven mirrors
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirrors.gradle <<'GRADLE'
+          def mirrors = [
+            'https://maven-central.storage-download.googleapis.com/maven2/',
+          ]
+          def putFirst = { repos, plugins ->
+            // an empty plugin list means "Gradle's defaults": keep them when we add ours
+            if (plugins && repos.isEmpty()) {
+              repos.gradlePluginPortal()
+              repos.google()
+              repos.mavenCentral()
+            }
+            mirrors.reverse().eachWithIndex { u, i ->
+              def r = repos.maven { url = u; name = "centralMirror${i}" }
+              repos.remove(r)
+              repos.addFirst(r)
+            }
+          }
+          settingsEvaluated { s ->
+            putFirst(s.pluginManagement.repositories, true)
+            if (!s.dependencyResolutionManagement.repositories.isEmpty()) putFirst(s.dependencyResolutionManagement.repositories, false)
+          }
+          GRADLE
+          sed -i 's/^          //' ~/.gradle/init.d/mirrors.gradle
+          cat ~/.gradle/init.d/mirrors.gradle
       - name: Build the same chat keyboard slot in a standalone app
         working-directory: mobile
         run: |
