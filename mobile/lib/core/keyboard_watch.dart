@@ -72,6 +72,9 @@ class KeyboardWatch {
   static double _lastNav = 0; // and the buttons bar under it
   static double _lastVb = 0; // how far above the screen's bottom the app's own view ends
   static double get viewBottom => _lastVb;
+  /// Where the app's drawing surface really is on the phone's screen (Android's numbers, dp):
+  /// its top, its height, and the screen's height. 0 when unknown.
+  static double viewTop = 0, viewH = 0, screenH = 0;
 
   /// What Flutter's keyboard height [flutterIns] is short of on this phone. Measured whenever the
   /// keyboard is still (Flutter's number can count the buttons bar or not depending on the screen —
@@ -122,6 +125,9 @@ class KeyboardWatch {
     _lastIme = ime;
     _lastNav = nav;
     _lastVb = (e['vb'] as num?)?.toDouble() ?? 0;
+    viewTop = (e['vt'] as num?)?.toDouble() ?? 0;
+    viewH = (e['vh'] as num?)?.toDouble() ?? 0;
+    screenH = (e['sh'] as num?)?.toDouble() ?? 0;
     onEvent?.call(kind, ime, nav);
     switch (kind) {
       case 'start':

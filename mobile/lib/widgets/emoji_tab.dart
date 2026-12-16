@@ -435,7 +435,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   // ---- keyboard timing report: how this phone moves the app while the keyboard opens (the first 3
   // times only, to Admin → App crashes as "Keyboard timing", not a crash). It shows whether the phone
   // slides the app along with the keyboard and how long the app's frames take meanwhile.
-  static const _traceKey = 'keyboard_trace_sent_v7';
+  static const _traceKey = 'keyboard_trace_sent_v8';
   static int? _tracesSent;
   Stopwatch? _trace;
   final _traceLines = <String>[];
@@ -497,13 +497,19 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return;
     final v = View.of(context);
-    final viewH = v.physicalSize.height / v.devicePixelRatio;
-    final ends = viewH - box.localToGlobal(Offset.zero).dy - box.size.height; // the slot's bottom
+    final flutterH = v.physicalSize.height / v.devicePixelRatio;
     final slot = box.size.height;
-    final boxEnds = ends + slot; // the message box's bottom above the edge
-    final err = boxEnds - kb;
-    _placement = 'box ends ${boxEnds.toStringAsFixed(1)} above the edge, keyboard top ${kb.toStringAsFixed(1)}, '
-        'slot ${slot.toStringAsFixed(1)}, fix ${KeyboardWatch.fix.toStringAsFixed(1)}';
+    final top = box.localToGlobal(Offset.zero).dy; // the slot's top = the message box's bottom, in the app
+    // on the phone's screen: Android says where the app's surface really is (it can be moved or
+    // shrunk while the keyboard is up — then the app's own numbers alone look right but aren't)
+    final sh = KeyboardWatch.screenH, vt = KeyboardWatch.viewTop, vh = KeyboardWatch.viewH;
+    final onScreen = sh > 0 && vh > 0;
+    final boxEnds = onScreen ? sh - (vt + top * (vh / flutterH)) : flutterH - top;
+    final kbTop = onScreen ? KeyboardWatch.ime : kb; // Android's keyboard top above the screen's edge
+    final err = boxEnds - kbTop;
+    _placement = 'box ends ${boxEnds.toStringAsFixed(1)} above the screen edge, keyboard top ${kbTop.toStringAsFixed(1)}, '
+        'slot ${slot.toStringAsFixed(1)}, fix ${KeyboardWatch.fix.toStringAsFixed(1)} · app surface top ${vt.toStringAsFixed(1)} '
+        'height ${vh.toStringAsFixed(1)} (app thinks ${flutterH.toStringAsFixed(1)}), screen ${sh.toStringAsFixed(1)}';
     if (err.abs() > 1.5 && err.abs() < 120 && slot < 1 && !_fixedThisTime) {
       _fixedThisTime = true;
       _placement = '$_placement → off by ${err.toStringAsFixed(1)}, corrected';

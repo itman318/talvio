@@ -333,17 +333,20 @@ $anchor''');
     // by the buttons bar while the keyboard is up; the keyboard's height inside the app is then h - vb)
     private fun kbSend(kind: String, px: Int, navPx: Int) {
         val d = resources.displayMetrics.density
-        var vb = 0
+        var vb = 0; var vt = 0; var vh = 0; var sh = 0
         try {
-            val decor = window.decorView
-            val content = findViewById<android.view.View>(android.R.id.content)
-            if (content != null && decor.height > 0) {
-                val a = IntArray(2); val b = IntArray(2)
-                decor.getLocationOnScreen(a); content.getLocationOnScreen(b)
-                vb = maxOf(0, (a[1] + decor.height) - (b[1] + content.height))
+            // the app's own drawing surface, where it really is on the phone's screen
+            val content = findViewById<android.view.ViewGroup>(android.R.id.content)
+            val fv: android.view.View? = if (content != null && content.childCount > 0) content.getChildAt(0) else content
+            sh = if (android.os.Build.VERSION.SDK_INT >= 30) windowManager.currentWindowMetrics.bounds.height() else window.decorView.rootView.height
+            if (fv != null && fv.height > 0) {
+                val b = IntArray(2)
+                fv.getLocationOnScreen(b)
+                vt = b[1]; vh = fv.height
+                vb = maxOf(0, sh - (b[1] + fv.height))
             }
         } catch (e: Exception) {}
-        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble(), "nav" to (navPx / d).toDouble(), "vb" to (vb / d).toDouble())) } catch (e: Exception) {}
+        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble(), "nav" to (navPx / d).toDouble(), "vb" to (vb / d).toDouble(), "vt" to (vt / d).toDouble(), "vh" to (vh / d).toDouble(), "sh" to (sh / d).toDouble())) } catch (e: Exception) {}
     }
 
     private fun watchKeyboard(engine: FlutterEngine) {
