@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/crash_reporter.dart';
 import '../core/keyboard_watch.dart';
+import '../core/chat_keyboard_overlap.dart';
 import '../theme/brand.dart';
 
 /// The emoji tab of the message-box panel: categories on top, one long grid that scrolls through
@@ -447,7 +448,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     _trace = Stopwatch()..start();
     _traceLines
       ..clear()
-      ..add('tap: insets=${_insets(v).toStringAsFixed(0)} safe=${(v.viewPadding.bottom / v.devicePixelRatio).toStringAsFixed(0)} '
+      ..add('tap: insets=${_raw(v).toStringAsFixed(0)} safe=${(v.viewPadding.bottom / v.devicePixelRatio).toStringAsFixed(0)} '
           'remembered=${_keyboardH.toStringAsFixed(0)} screen=${(v.physicalSize.height / v.devicePixelRatio).toStringAsFixed(0)} dpr=${v.devicePixelRatio}');
     _frames.clear();
     SchedulerBinding.instance.addTimingsCallback(_onFrames);
@@ -482,8 +483,6 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   // ---- checking the box's real place once the keyboard stops: the slot sits right under the box,
   // so its top is where the box ends. It should end exactly where Android says the keyboard starts.
   String? _placement;
-  static int _placementSent = 0;
-  bool _fixedThisTime = false; // one correction per keyboard opening (never a runaway loop)
 
   void _checkPlacementSoon() {
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlacement());
@@ -510,46 +509,25 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     _placement = 'box ends ${boxEnds.toStringAsFixed(1)} above the screen edge, keyboard top ${kbTop.toStringAsFixed(1)}, '
         'slot ${slot.toStringAsFixed(1)}, fix ${KeyboardWatch.fix.toStringAsFixed(1)} · app surface top ${vt.toStringAsFixed(1)} '
         'height ${vh.toStringAsFixed(1)} (app thinks ${flutterH.toStringAsFixed(1)}), screen ${sh.toStringAsFixed(1)}';
-    if (err.abs() > 1.5 && err.abs() < 120 && slot < 1 && !_fixedThisTime) {
-      _fixedThisTime = true;
-      _placement = '$_placement → off by ${err.toStringAsFixed(1)}, corrected';
-      if (_placementSent < 2) {
-        _placementSent++;
-        CrashReporter.note('Keyboard placement (diagnostic, not a crash)', _placement!);
-      }
-      KeyboardWatch.addFix(err);
-    }
   }
 
   void _onNative() {
     if (!mounted) return;
-    if (KeyboardWatch.moving) {
-      _fixedThisTime = false;
-    } else {
-      _checkPlacementSoon();
-    }
+    if (!KeyboardWatch.moving) _checkPlacementSoon();
     _track(_kbTop(View.of(context)));
     setState(() {});
   }
 
-  /// The keyboard's top above the screen's bottom edge: Android's number where we have it (it counts
-  /// the system buttons bar under the keyboard, Flutter's doesn't on some phones), else Flutter's.
-  double _kbTop(FlutterView v) {
-    final raw = _raw(v);
-    final flutterIns = _insets(v);
-    final native = KeyboardWatch.height.value;
-    if (native == null) return flutterIns;
-    final safe = v.viewPadding.bottom / v.devicePixelRatio;
-    KeyboardWatch.measure(raw);
-    // While Flutter's number moves it comes with each frame; Android's comes a moment before or
-    // after the frame, so following it made the box lag a frame now and then (a small judder).
-    // So: Flutter's number plus what it is short of on this phone (learnt), and Android's only
-    // while Flutter hasn't moved yet (phones that move the app at the end of the slide).
-    // Android's number is from the screen's edge; the app's view may end above it (see viewBottom)
-    final nativeIn = math.max(0.0, native + safe - KeyboardWatch.viewBottom);
-    if (raw > 0) return KeyboardWatch.gap != null ? flutterIns : math.max(flutterIns, nativeIn);
-    return native > 0 ? nativeIn : 0;
-  }
+  // The writable chat's Scaffold does not resize. Reserve exactly the portion
+  // covered by the keyboard, in this one layout, and nowhere else.
+  double _kbTop(FlutterView v) => chatKeyboardOverlap(
+    rawInset: _raw(v),
+    flutterHeight: v.physicalSize.height / v.devicePixelRatio,
+    nativeIme: KeyboardWatch.chatIme,
+    windowHeight: KeyboardWatch.screenH,
+    surfaceTop: KeyboardWatch.viewTop,
+    surfaceHeight: KeyboardWatch.viewH,
+  );
 
   /// Remembers how tall the keyboard gets (the emoji panel takes that height).
   void _track(double top) {
@@ -567,7 +545,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     if (mounted && !widget.open) _startTrace();
     // with Android's own report the box already moves the moment the keyboard starts
     if (!mounted || widget.open || _holding || _keyboardH < 150 || KeyboardWatch.height.value != null) return;
-    if (_insets(View.of(context)) > 50) return; // it's already up
+    if (_kbTop(View.of(context)) > 50) return; // it's already up
     _waiting = true;
     _endWaitIn(const Duration(milliseconds: 900)); // no keyboard came (a hardware one…): let go
     setState(() {});
@@ -612,24 +590,18 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
 
   double _raw(FlutterView v) => v.viewInsets.bottom / v.devicePixelRatio;
 
-  /// How far the app is already moved up by the keyboard (Flutter's number, made right for this
-  /// phone — main.dart gives the whole app the same one).
-  double _insets(FlutterView v) => KeyboardWatch.corrected(_raw(v));
-
   @override
   Widget build(BuildContext context) {
     final v = View.of(context);
-    // Flutter's own keyboard height (the app is already moved up by this much) and Android's
-    // (KeyboardWatch: on some phones Flutter's comes only once the keyboard has stopped)
-    final flutterIns = _insets(v);
     final insets = _kbTop(v);
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
-    // the keyboard is up and still (Android says so): the box sits right on it, whatever was kept
-    // or held before — no band of leftover space between them
-    if (!widget.open && flutterIns > 150 && KeyboardWatch.height.value != null && !KeyboardWatch.moving) {
+    final nativeIme = KeyboardWatch.chatIme;
+    // Once the docked keyboard settles, any emoji handoff space is obsolete.
+    // A zero overlap can mean that Android has already resized the surface.
+    if (!widget.open && ((nativeIme ?? _raw(v)) > 0) && !KeyboardWatch.moving) {
       _waiting = false;
       _holding = false;
-      return const SizedBox(height: 0);
+      return SizedBox(height: insets);
     }
     final known = KeyboardWatch.height.value != null && _keyboardH > 150 ? _keyboardH : math.max(_keyboardH, _peak);
     // how far above the screen's bottom edge the message box should sit
@@ -643,9 +615,9 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
       final double panelH = (known > 150 ? known : screenH * 0.38 + safe).clamp(260.0, math.max(260.0, screenH * 0.55)).toDouble();
       if (!widget.open && panelH - insets <= safe) {
         _holding = false;
-        return SizedBox(height: math.max(0.0, math.max(safe, insets) - flutterIns));
+        return SizedBox(height: math.max(safe, insets));
       }
-      final double h = math.max(0.0, math.max(panelH, insets) - flutterIns);
+      final double h = math.max(panelH, insets);
       return SizedBox(
         height: h,
         child: ClipRect(
@@ -658,7 +630,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
         ),
       );
     }
-    return SizedBox(height: math.max(0.0, above - flutterIns));
+    return SizedBox(height: above);
   }
 }
 
