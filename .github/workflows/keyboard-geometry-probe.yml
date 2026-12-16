@@ -78,10 +78,11 @@ jobs:
             adb shell cmd overlay list | grep navbar | tee probe/navbar.txt
             adb install mobile/build/app/outputs/flutter-apk/app-debug.apk
             adb logcat -c
-            adb shell am start -n com.hushavia.app/.MainActivity
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.hushavia.app
             sleep 8
             adb exec-out screencap -p > probe/open.png
             adb shell dumpsys window > probe/open-window.txt
+            grep -Ei 'mFrame=|type=ime|mInputMethodWindow=' probe/open-window.txt | tail -35 || true
             adb shell input text keyboard-probe
             sleep 2
             adb exec-out screencap -p > probe/typing.png
