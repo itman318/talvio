@@ -1,0 +1,23 @@
+name: Chat keyboard gap tests
+on:
+  push:
+    branches: ['fix/android-keyboard-gap-565']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.9'
+          cache: true
+      - run: flutter pub get
+      - run: flutter test test/chat_keyboard_overlap_test.dart test/ui_polish_test.dart test/audio_reply_test.dart test/chat_store_session_test.dart --reporter expanded
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
