@@ -505,7 +505,6 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     final onScreen = sh > 0 && vh > 0;
     final boxEnds = onScreen ? sh - (vt + top * (vh / flutterH)) : flutterH - top;
     final kbTop = onScreen ? KeyboardWatch.ime : kb; // Android's keyboard top above the screen's edge
-    final err = boxEnds - kbTop;
     _placement = 'box ends ${boxEnds.toStringAsFixed(1)} above the screen edge, keyboard top ${kbTop.toStringAsFixed(1)}, '
         'slot ${slot.toStringAsFixed(1)}, fix ${KeyboardWatch.fix.toStringAsFixed(1)} · app surface top ${vt.toStringAsFixed(1)} '
         'height ${vh.toStringAsFixed(1)} (app thinks ${flutterH.toStringAsFixed(1)}), screen ${sh.toStringAsFixed(1)}';
