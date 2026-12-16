@@ -41,9 +41,11 @@ class KeyboardWatch {
   /// is used as it is (it is always right), and during a slide the result never goes past it.
   static double corrected(double raw) {
     if (raw <= 0) return 0;
-    if (!_moving && _lastIme > 150) return _lastIme;
+    // the keyboard's top inside the app's own view (some phones shrink the view by the buttons bar)
+    final target = math.max(0.0, _lastIme - _lastVb);
+    if (!_moving && target > 150) return target;
     final v = raw + (gap ?? 0);
-    return _lastIme > 0 ? math.min(v, math.max(raw, _lastIme)) : v;
+    return _lastIme > 0 ? math.min(v, math.max(raw, target)) : v;
   }
 
   /// Ticks when a keyboard slide ends: screens that size themselves with [corrected] redraw then
@@ -53,6 +55,8 @@ class KeyboardWatch {
   static bool _moving = false; // between Android's start and end of a keyboard slide
   static double _lastIme = 0; // Android's last keyboard top
   static double _lastNav = 0; // and the buttons bar under it
+  static double _lastVb = 0; // how far above the screen's bottom the app's own view ends
+  static double get viewBottom => _lastVb;
 
   /// What Flutter's keyboard height [flutterIns] is short of on this phone. Measured whenever the
   /// keyboard is still (Flutter's number can count the buttons bar or not depending on the screen —
@@ -62,7 +66,7 @@ class KeyboardWatch {
     if (!_moving && flutterIns > 150 && _lastIme > 150) {
       // Flutter's number either counts the buttons bar or leaves it out: anything else is a moment
       // where one of the two numbers is on its way (ignored)
-      final d = _lastIme - flutterIns;
+      final d = _lastIme - _lastVb - flutterIns;
       final double g;
       if ((d - _lastNav).abs() < 2) {
         g = _lastNav;
@@ -99,6 +103,7 @@ class KeyboardWatch {
     final h = math.max(0.0, ime - nav);
     _lastIme = ime;
     _lastNav = nav;
+    _lastVb = (e['vb'] as num?)?.toDouble() ?? 0;
     onEvent?.call(kind, ime, nav);
     switch (kind) {
       case 'start':

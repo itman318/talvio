@@ -329,9 +329,21 @@ $anchor''');
         code = code.replaceFirst(tail, r'''    private var kbSink: io.flutter.plugin.common.EventChannel.EventSink? = null
 
     // the keyboard's top above the screen's bottom edge, and the system buttons bar under it
+    // vb: how far above the screen's bottom edge the app's own view ends (some phones shrink the app
+    // by the buttons bar while the keyboard is up; the keyboard's height inside the app is then h - vb)
     private fun kbSend(kind: String, px: Int, navPx: Int) {
         val d = resources.displayMetrics.density
-        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble(), "nav" to (navPx / d).toDouble())) } catch (e: Exception) {}
+        var vb = 0
+        try {
+            val decor = window.decorView
+            val content = findViewById<android.view.View>(android.R.id.content)
+            if (content != null && decor.height > 0) {
+                val a = IntArray(2); val b = IntArray(2)
+                decor.getLocationOnScreen(a); content.getLocationOnScreen(b)
+                vb = maxOf(0, (a[1] + decor.height) - (b[1] + content.height))
+            }
+        } catch (e: Exception) {}
+        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble(), "nav" to (navPx / d).toDouble(), "vb" to (vb / d).toDouble())) } catch (e: Exception) {}
     }
 
     private fun watchKeyboard(engine: FlutterEngine) {

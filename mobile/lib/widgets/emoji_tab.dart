@@ -403,7 +403,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     KeyboardWatch.settled.addListener(_onNative); // the slide ended: settle on Android's final number
     KeyboardWatch.onEvent = (kind, h, nav) {
       final t = _trace;
-      if (t != null) _traceLines.add('${t.elapsedMilliseconds}ms android $kind ${h.toStringAsFixed(0)} (buttons bar ${nav.toStringAsFixed(0)})');
+      if (t != null) _traceLines.add('${t.elapsedMilliseconds}ms android $kind ${h.toStringAsFixed(0)} (buttons bar ${nav.toStringAsFixed(0)}, app ends ${KeyboardWatch.viewBottom.toStringAsFixed(0)} above the edge)');
     };
     if (!_loaded) {
       _loaded = true;
@@ -429,7 +429,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   // ---- keyboard timing report: how this phone moves the app while the keyboard opens (the first 3
   // times only, to Admin → App crashes as "Keyboard timing", not a crash). It shows whether the phone
   // slides the app along with the keyboard and how long the app's frames take meanwhile.
-  static const _traceKey = 'keyboard_trace_sent_v4';
+  static const _traceKey = 'keyboard_trace_sent_v5';
   static int? _tracesSent;
   Stopwatch? _trace;
   final _traceLines = <String>[];
@@ -491,13 +491,16 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     // after the frame, so following it made the box lag a frame now and then (a small judder).
     // So: Flutter's number plus what it is short of on this phone (learnt), and Android's only
     // while Flutter hasn't moved yet (phones that move the app at the end of the slide).
-    if (raw > 0) return KeyboardWatch.gap != null ? flutterIns : math.max(flutterIns, native + safe);
-    return native > 0 ? native + safe : 0;
+    // Android's number is from the screen's edge; the app's view may end above it (see viewBottom)
+    final nativeIn = math.max(0.0, native + safe - KeyboardWatch.viewBottom);
+    if (raw > 0) return KeyboardWatch.gap != null ? flutterIns : math.max(flutterIns, nativeIn);
+    return native > 0 ? nativeIn : 0;
   }
 
   /// Remembers how tall the keyboard gets (the emoji panel takes that height).
   void _track(double top) {
-    if (top > 150) _peak = math.max(_peak, top);
+    // kept from the screen's edge: the emoji panel is shown with the app's view reaching the edge
+    if (top > 150) _peak = math.max(_peak, top + KeyboardWatch.viewBottom);
     if (top < 50 && _peak > 0) {
       if ((_peak - _keyboardH).abs() > 1) _save(_peak);
       _keyboardH = _peak;
