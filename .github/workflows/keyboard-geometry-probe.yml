@@ -1,0 +1,72 @@
+name: Hushavia Android keyboard geometry probe
+on:
+  push:
+    branches: ['diag/keyboard-gap-real-ime']
+    paths: ['.github/workflows/keyboard-geometry-probe.yml', 'mobile/**']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          channel: stable
+          cache: true
+      - name: Build the same chat keyboard slot in a standalone app
+        working-directory: mobile
+        run: |
+          flutter create . --org com.hushavia --project-name chatapp --platforms=android
+          dart run tool/patch_platforms.dart
+          sed -i 's#</application>#    <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n    </application>#' android/app/src/main/AndroidManifest.xml
+          flutter build apk --debug --target=tool/keyboard_geometry_probe.dart --target-platform android-x64
+          (cd android && ./gradlew --stop >/dev/null 2>&1 || true)
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure real IME layout and typing
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 3072M
+          heap-size: 512M
+          cores: 3
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            set -e
+            mkdir -p probe
+            adb shell settings put secure show_ime_with_hard_keyboard 1
+            adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
+            adb shell cmd overlay list | grep navbar | tee probe/navbar.txt
+            adb install mobile/build/app/outputs/flutter-apk/app-debug.apk
+            adb logcat -c
+            adb shell am start -n com.hushavia.app/.MainActivity
+            sleep 8
+            adb exec-out screencap -p > probe/open.png
+            adb shell dumpsys window > probe/open-window.txt
+            adb shell input text keyboard-probe
+            sleep 2
+            adb exec-out screencap -p > probe/typing.png
+            adb shell input keyevent 4
+            sleep 2
+            adb exec-out screencap -p > probe/closed.png
+            adb logcat -d -s flutter | grep IME_PROBE | tee probe/geometry.txt
+            grep -Eq 'raw=[1-9]|native=[1-9]' probe/geometry.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Hushavia-IME-probe
+          path: probe/
+          if-no-files-found: ignore
+          retention-days: 7
