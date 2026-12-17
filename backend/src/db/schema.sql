@@ -1718,3 +1718,28 @@ CREATE TABLE IF NOT EXISTS login_codes (
   used_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS login_codes_old ON login_codes(expires_at);
+
+-- Bot API log for the owner's console: hourly counts per method/status, and the latest errors
+CREATE TABLE IF NOT EXISTS bot_api_hourly (
+  bot_id BIGINT NOT NULL REFERENCES bots(user_id) ON DELETE CASCADE,
+  hour TIMESTAMPTZ NOT NULL,
+  api VARCHAR(8) NOT NULL,
+  method VARCHAR(64) NOT NULL,
+  status INTEGER NOT NULL,
+  calls INTEGER NOT NULL DEFAULT 0,
+  ms BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (bot_id, hour, api, method, status)
+);
+CREATE TABLE IF NOT EXISTS bot_api_errors (
+  id BIGSERIAL PRIMARY KEY,
+  bot_id BIGINT NOT NULL REFERENCES bots(user_id) ON DELETE CASCADE,
+  at TIMESTAMPTZ NOT NULL,
+  api VARCHAR(8) NOT NULL,
+  method VARCHAR(64) NOT NULL,
+  status INTEGER NOT NULL,
+  code VARCHAR(48),
+  message VARCHAR(200),
+  ms INTEGER
+);
+CREATE INDEX IF NOT EXISTS bot_api_errors_bot ON bot_api_errors(bot_id, id DESC);
+CREATE INDEX IF NOT EXISTS bot_api_hourly_old ON bot_api_hourly(hour);

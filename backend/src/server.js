@@ -79,6 +79,7 @@ const scheduler = setInterval(() => {
   if (secretSweepTick % 2 === 1) require('./services/coinplus.service').sweep().catch(() => {}); // giveaway draws, subscriptions that ran out
   if (secretSweepTick % 20 === 2) require('./services/qr.service').sweep().catch(() => {});
   if (secretSweepTick % 20 === 7) require('./services/login.service').sweep().catch(() => {}); // used / expired login codes
+  if (secretSweepTick % 20 === 12) require('./services/botlog.service').sweep().catch(() => {}); // bot API logs older than 7 days
   require('./services/bot.service').sweep().catch((err) => console.error('bot sweep error', err)); // eslint-disable-line no-console
   // birthday reminders: once a day, after 05:00 UTC
   if (secretSweepTick % 40 === 5 && new Date().getUTCHours() >= 5) require('./services/user.service').sendBirthdayReminders().catch(() => {});

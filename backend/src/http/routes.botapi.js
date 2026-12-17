@@ -12,6 +12,7 @@ const botService = require('../services/bot.service');
 const { storage } = require('./routes.user');
 const { AppError } = require('../utils/errors');
 const guard = require('./botGuard');
+const botlog = require('../services/botlog.service');
 
 async function parseMultipart(req, res) {
   if (!req.is('multipart/form-data')) return null;
@@ -28,7 +29,7 @@ async function parseMultipart(req, res) {
   });
 }
 
-module.exports = async function botApi(req, res) {
+async function botApi(req, res) {
   let file = null;
   try {
     guard.checkIp(req);
@@ -40,6 +41,7 @@ module.exports = async function botApi(req, res) {
     const token = early || String(params.token || '');
     delete params.token;
     const data = await botService.callMethod(token, req.params.method, params, file);
+    botlog.done('v1', req.params.method, 200);
     res.json({ ok: true, data });
   } catch (err) {
     guard.noteFailure(req, err);
@@ -48,6 +50,8 @@ module.exports = async function botApi(req, res) {
     if (status === 500) console.error('bot api error', err); // eslint-disable-line no-console
     const error = { code: status === 500 ? 'internal_error' : err.code || 'bad_request', message: status === 500 ? 'Internal Server Error' : err.message };
     if (err.extra && err.extra.retry_after) error.retry_after = err.extra.retry_after;
+    botlog.done('v1', req.params.method, status, error.code, error.message);
     res.status(status).json({ ok: false, error });
   }
-};
+}
+module.exports = (req, res) => botlog.track(() => botApi(req, res));

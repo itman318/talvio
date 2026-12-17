@@ -13,6 +13,7 @@ const classic = require('../services/botclassic.service');
 const media = require('../services/media.service');
 const { storage } = require('./routes.user');
 const guard = require('./botGuard');
+const botlog = require('../services/botlog.service');
 
 async function parseMultipart(req, res) {
   if (!req.is('multipart/form-data')) return {};
@@ -35,11 +36,13 @@ async function method(req, res) {
     files = await parseMultipart(req, res);
     const params = { ...req.query, ...(req.body && typeof req.body === 'object' ? req.body : {}) };
     const result = await classic.call(req.params[0], req.params[1], params, files);
+    botlog.done('classic', req.params[1], 200);
     res.json({ ok: true, result });
   } catch (err) {
     guard.noteFailure(req, err);
     const { status, body } = classic.errorBody(err);
     if (status === 500) console.error('classic bot api error', err); // eslint-disable-line no-console
+    botlog.done('classic', req.params[1], status, body && body.error_code, body && body.description);
     res.status(status).json(body);
   } finally {
     for (const f of req.files || []) {
@@ -68,4 +71,4 @@ async function file(req, res) {
   }
 }
 
-module.exports = { method, file };
+module.exports = { method: (req, res) => botlog.track(() => method(req, res)), file };

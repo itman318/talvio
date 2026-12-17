@@ -11,6 +11,7 @@ const v2 = require('../services/botv2.service');
 const { storage } = require('./routes.user');
 const { AppError } = require('../utils/errors');
 const guard = require('./botGuard');
+const botlog = require('../services/botlog.service');
 
 async function parseMultipart(req, res) {
   if (!req.is('multipart/form-data')) return null;
@@ -61,6 +62,7 @@ async function botApiV2(req, res) {
     const key = early || String(params.key || '');
     delete params.key;
     const data = await v2.call(key, req.params.method, params, file);
+    botlog.done('v2', req.params.method, 200);
     res.json({ ok: true, data });
   } catch (err) {
     guard.noteFailure(req, err);
@@ -69,6 +71,7 @@ async function botApiV2(req, res) {
     if (status === 500) console.error('bot api v2 error', err); // eslint-disable-line no-console
     const error = { code: status === 500 ? 'internal_error' : err.code || 'bad_request', message: status === 500 ? 'Internal Server Error' : err.message };
     if (err.extra && err.extra.retry_after) error.retry_after = err.extra.retry_after;
+    botlog.done('v2', req.params.method, status, error.code, error.message);
     res.status(status).json({ ok: false, error });
   } finally {
     if (req.params.method === 'message.album') {
@@ -77,5 +80,6 @@ async function botApiV2(req, res) {
   }
 }
 
-module.exports = botApiV2;
+// each request in its own log context (filled once the key is accepted)
+module.exports = (req, res) => botlog.track(() => botApiV2(req, res));
 module.exports.fileDownload = fileDownload;

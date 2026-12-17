@@ -190,8 +190,37 @@ def done(code: str, state: str):
 
 <section>
   <h2 id="sdk">Hushavia SDKs<a class="anchor" href="#sdk" aria-label="Link to this section">#</a></h2>
-  <p>Download a server-side client next to your bot script. Native JSON calls use the standard library only. Set <code>HUSHAVIA_KEY</code> in the server environment. Keep this key out of browser code, source control and logs.</p>
+  <p>Use the official library, or download a single-file client next to your bot script. Native JSON calls use the standard library only. Set <code>HUSHAVIA_KEY</code> in the server environment. Keep this key out of browser code, source control and logs.</p>
   <p><a href="/developers/sdk/hushavia.py" download>Download Python 3.10+ · hushavia.py</a> &nbsp; · &nbsp; <a href="/developers/sdk/hushavia.cjs" download>Download Node.js 20+ · hushavia.cjs</a></p>
+  <h3>Official libraries</h3>
+  <p>The <code>hushavia</code> library for Python 3.9+ and Node.js 18+ gives you handlers, buttons, polling and webhooks without any other packages. Both libraries work the same way.</p>
+  <div class="code"><div class="bar"><span>Install</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="bash">pip install "git+https://github.com/itman318/talvio#subdirectory=backend/developers/sdk/python"
+npm install https://hushavia.com/developers/sdk/js/hushavia-0.1.0.tgz</code></pre></div>
+  <div class="code"><div class="bar"><span>Python · commands and buttons</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">from hushavia import Bot
+
+bot = Bot()  # reads HUSHAVIA_KEY
+
+@bot.command("start")
+async def start(msg):
+    await msg.reply("Hello! Choose one:", buttons=[[("Gold", "pick:gold"), ("Silver", "pick:silver")]])
+
+@bot.button(prefix="pick:")
+async def picked(press):
+    await press.edit("You picked " + press.data.split(":")[1])
+
+bot.run()  # long polling; bot.run_webhook(...) for webhooks</code></pre></div>
+  <div class="code"><div class="bar"><span>Node.js · commands and buttons</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="js">const { Bot } = require('hushavia');
+const bot = new Bot(); // reads HUSHAVIA_KEY
+
+bot.command('start', msg =&gt;
+  msg.reply('Hello! Choose one:', { buttons: [[['Gold', 'pick:gold'], ['Silver', 'pick:silver']]] }));
+
+bot.button({ prefix: 'pick:' }, press =&gt; press.edit('You picked ' + press.data.split(':')[1]));
+
+bot.run();</code></pre></div>
+  <p>A button press is always answered, so its spinner stops even if your handler does not answer it. If one handler fails, the bot keeps running. Your error handler (<code>@bot.error</code> in Python, <code>bot.catch(fn)</code> in Node.js) gets the error. The library retries <code>429</code> and short network failures on its own. Coins invoices, refunds and Login with Hushavia (<code>login_url</code>, <code>login_exchange</code>) are included. See the README inside each package for every method.</p>
+  <h3>Single-file clients</h3>
+  <p>If you can't install a package, the single files below do the same basic calls.</p>
   <h3>Choose access</h3>
   <p>In <a href="/developers/console/">Console</a> open Settings → Create limited key. Inspect allows <code>profile.get</code> and <code>commands.get</code>. Send also allows <code>message.send</code> in any chat the bot can reach. Keys expire in 15 minutes, one hour or one day. Rotate the main key to revoke all of them early. Polling and Mini App validation need the original native key.</p>
   <div class="code"><div class="bar"><span>Python · reply to /ping</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">from hushavia import Bot

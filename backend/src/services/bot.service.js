@@ -151,6 +151,13 @@ async function consoleStats(ownerId, rawId) {
     last_used_at: bot.last_used_at, error: bot.webhook_error, error_at: bot.webhook_error_at };
 }
 
+/** The owner's API log (Console → Logs): counts and timings per method, recent errors. No contents. */
+async function consoleLogs(ownerId, rawId) {
+  const bot = await ownedBot(ownerId, rawId);
+  rateLimit.enforce(`bot:logs:${ownerId}`, 60, 60000, 'Please wait before refreshing');
+  return require('./botlog.service').forOwner(bot.user_id); // eslint-disable-line global-require
+}
+
 async function consoleRetry(ownerId, rawId, rawEvent) {
   const id = v.id(rawId, 'bot_id');
   const event = v.id(rawEvent, 'event_id');
@@ -339,6 +346,7 @@ async function authenticate(token, method) {
   // (row.status is the bots.status column — b.* comes after u.*)
   if (!(await settings.get('feature_bots'))) throw forbidden('feature_disabled', 'Bots are turned off right now');
   db.query('UPDATE bots SET last_used_at = now() WHERE user_id = $1', [row.user_id]).catch(() => {});
+  require('./botlog.service').authenticated(row.user_id); // eslint-disable-line global-require — the owner's log
   return row;
 }
 
@@ -1516,7 +1524,7 @@ module.exports = {
   sendInlineResult,
   createBot,
   listMyBots,
-  consoleStats,
+  consoleStats, consoleLogs,
   issueLimitedKey,
   consoleRetry,
   updateBot,

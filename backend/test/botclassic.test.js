@@ -749,6 +749,42 @@ test('owner console limits access, omits payloads and requeues a failed event on
   await bots.deleteBot(U.id, id);
 });
 
+test('Console logs: counts per method and recent errors for the owner only, never contents', async () => {
+  const botlog = require('../src/services/botlog.service');
+  const created = await bots.createBot(U.id, { name: 'Logs', username: 'logs_check_bot' });
+  const id = created.bot.id;
+  const c = await chats.getOrCreatePrivate(OWNER.id, id);
+  // what the API routes do around every call
+  const call = (key, method, params) => botlog.track(async () => {
+    try {
+      await bots.callMethod(key, method, params);
+      botlog.done('v2', method, 200);
+    } catch (e) {
+      botlog.done('v2', method, e.status || 500, e.code, e.message);
+    }
+  });
+  await call(created.token, 'messages.send', { chat_id: c.id, text: 'secret words in a message' });
+  await call(created.token, 'messages.send', { chat_id: c.id, text: 'secret words again' });
+  await call(created.token, 'messages.send', { chat_id: c.id, text: '' });
+  await call('hsv_' + id + '_wrongwrongwrongwrongwrong', 'messages.send', { chat_id: c.id, text: 'x' }); // a wrong key logs nothing
+  await assert.rejects(bots.consoleLogs(OWNER.id, id), { status: 404 }); // only the owner
+  const log = await bots.consoleLogs(U.id, id);
+  const send = log.methods.find(m => m.method === 'messages.send');
+  assert.equal(send.calls, 3);
+  assert.equal(send.errors, 1);
+  assert.equal(log.errors.length, 1);
+  assert.equal(log.errors[0].status, 400);
+  assert.ok(log.errors[0].code);
+  assert.equal(log.days.at(-1).calls, 3);
+  assert.ok(!JSON.stringify(log).includes('secret words'));
+  // another bot's log is separate
+  const other = await bots.consoleLogs(U.id, (await bots.createBot(U.id, { name: 'Quiet', username: 'quiet_logs_bot' })).bot.id);
+  assert.equal(other.methods.length, 0);
+  await botlog.sweep();
+  assert.equal((await bots.consoleLogs(U.id, id)).methods[0].calls, 3); // recent rows stay
+  await bots.deleteBot(U.id, id);
+});
+
 test('BotForge: stats, share links, about text, transfer to another person', async () => {
   const forge = require('../src/services/botforge.service');
   const fid = await forge.ensure();

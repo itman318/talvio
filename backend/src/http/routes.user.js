@@ -383,6 +383,7 @@ router.get('/bots/:id/dashboard', h(async (req,res) => res.json(await platform.d
 router.post('/bots/:id/publish', h(async (req,res) => res.json(await platform.publish(req.userId,req.params.id,req.body || {}))));
 router.post('/bots/:id/review', h(async (req,res) => res.json(await platform.review(req.userId,req.params.id,req.body || {}))));
 router.post('/bots/:id/limited-key', h(async (req, res) => res.json(await botService.issueLimitedKey(req.userId, req.params.id, req.body))));
+router.get('/bots/:id/logs', h(async (req, res) => res.json(await botService.consoleLogs(req.userId, req.params.id))));
 router.get('/bots/:id/console', h(async (req, res) => res.json(await botService.consoleStats(req.userId, req.params.id))));
 router.post('/bots/:id/failed/:event/retry', h(async (req, res) => res.json(await botService.consoleRetry(req.userId, req.params.id, req.params.event))));
 router.get('/bots', h(async (req, res) => res.json(await botService.listMyBots(req.userId))));

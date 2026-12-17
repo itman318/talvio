@@ -275,6 +275,24 @@ function playground() {
     finally { button.disabled = false; }
   };
 }
+const apiName = { v2: 'API', classic: 'Classic', v1: 'API v1' };
+function logs(d) {
+  const calls = d.methods.reduce((n, m) => n + m.calls, 0);
+  const errs = d.methods.reduce((n, m) => n + m.errors, 0);
+  const slow = d.methods.reduce((n, m) => Math.max(n, m.avg_ms || 0), 0);
+  const methods = d.methods.map(m => `<div class="row"><div><b>${esc(m.method)}</b> <small>${esc(apiName[m.api] || m.api)}</small><br>
+    <small>${fmt(m.calls)} calls · ${m.errors ? fmt(m.errors) + ' errors · ' : ''}${fmt(m.avg_ms || 0)} ms average</small></div></div>`).join('')
+    || '<div class="row">No API calls in the last 24 hours.</div>';
+  const week = d.days.map(x => row(new Date(x.day + 'T00:00:00Z').toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }),
+    fmt(x.calls) + (x.errors ? ' · ' + fmt(x.errors) + ' errors' : ''))).join('') || '<p>Nothing in the last 7 days.</p>';
+  const errors = d.errors.map(e => `<div class="row"><div><b>${esc(e.method)} · ${esc(String(e.status))} ${esc(e.code || '')}</b><br>
+    <small>${esc(e.message || '')}</small><br><small>${esc(date(e.at))} · ${esc(apiName[e.api] || e.api)} · ${fmt(e.ms || 0)} ms</small></div></div>`).join('')
+    || '<div class="row">No errors in the last 7 days.</div>';
+  $('content').innerHTML = `<div class="stats">${card('Calls · 24 h', calls)}${card('Errors · 24 h', errs)}${card('Slowest average · ms', slow)}</div>
+    <div class="split"><section class="panel"><h2>Methods · last 24 hours</h2><p>Only which method, the result and the time it took. Never what was sent.</p>${methods}</section>
+    <section class="panel"><h2>Last 7 days</h2>${week}</section></div>
+    <section class="panel"><h2>Recent errors</h2>${errors}</section>`;
+}
 async function render(quiet = false) {
   if (!selected) return;
   const stamp = ++version;
@@ -292,6 +310,13 @@ async function render(quiet = false) {
       if (version !== stamp) return;
       dashboard(data,stamp);
       notice('Last 30 days · Mini App counts use UTC calendar days.');
+      return;
+    }
+    if (tab === 'logs') {
+      const data = await request('bots/' + selected.id + '/logs');
+      if (version !== stamp) return;
+      logs(data);
+      notice('Updated ' + new Date().toLocaleTimeString() + ' · Kept 7 days · Times in your time zone');
       return;
     }
     const stats = await request('bots/' + selected.id + '/console');
@@ -312,7 +337,7 @@ window.addEventListener('storage', e => {
 window.addEventListener('pagehide', () => reset('Checking session…'));
 window.addEventListener('pageshow', e => { if (e.persisted) start(); });
 setInterval(() => {
-  if (!document.hidden && !modal.open && selected && ['overview','events'].includes(tab)) render(true);
+  if (!document.hidden && !modal.open && selected && ['overview','events','logs'].includes(tab)) render(true);
 },60000);
 start();
 
