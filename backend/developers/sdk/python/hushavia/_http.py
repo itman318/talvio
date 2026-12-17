@@ -1,0 +1,97 @@
+"""HTTP for the Hushavia Bot API v2 (standard library only)."""
+import json
+import os
+import random
+import time
+import uuid
+from urllib import request as _rq
+from urllib.error import HTTPError, URLError
+
+DEFAULT_BASE = "https://hushavia.com"
+
+
+class APIError(Exception):
+    """The API said no. ``status`` (HTTP), ``code`` (e.g. "invalid_token"), ``retry_after`` (seconds) when slowed down."""
+
+    def __init__(self, status, error=None):
+        error = error if isinstance(error, dict) else {}
+        self.status = status
+        self.code = error.get("code", "invalid_response")
+        self.retry_after = error.get("retry_after")
+        super().__init__(error.get("message", "Unexpected API response"))
+
+
+def _multipart(fields, files):
+    boundary = "hushavia" + uuid.uuid4().hex
+    out = bytearray()
+    for k, v in fields.items():
+        if v is None:
+            continue
+        if not isinstance(v, str):
+            v = json.dumps(v) if isinstance(v, (dict, list, bool)) else str(v)
+        out += f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    for k, (name, data, mime) in files.items():
+        safe = name.replace('"', "").replace("\r", "").replace("\n", "")
+        out += f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"; filename="{safe}"\r\nContent-Type: {mime}\r\n\r\n'.encode()
+        out += data + b"\r\n"
+    out += f"--{boundary}--\r\n".encode()
+    return bytes(out), "multipart/form-data; boundary=" + boundary
+
+
+class Http:
+    """One bot key, one server. Retries what's safe to retry: slow-downs (429) and the server being unreachable."""
+
+    def __init__(self, key, base=None, timeout=70, retries=3):
+        self.key = key
+        self.base = (base or os.environ.get("HUSHAVIA_API_BASE") or DEFAULT_BASE).rstrip("/")
+        if not (self.base.startswith("https://") or self.base.startswith("http://localhost") or self.base.startswith("http://127.0.0.1")):
+            raise ValueError("The API address must be https")
+        self.timeout = timeout
+        self.retries = retries
+
+    def call(self, method, params=None, files=None):
+        params = {k: v for k, v in (params or {}).items() if v is not None}
+        if files:
+            body, ctype = _multipart(params, files)
+        else:
+            body, ctype = json.dumps(params).encode(), "application/json"
+        url = f"{self.base}/api/bots/v2/{method}"
+        attempt = 0
+        while True:
+            attempt += 1
+            req = _rq.Request(url, data=body, method="POST", headers={
+                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.1",
+            })
+            try:
+                with _rq.urlopen(req, timeout=self.timeout) as r:
+                    data = json.loads(r.read() or b"{}")
+                    if data.get("ok") is True:
+                        return data.get("data")
+                    raise APIError(r.status, data.get("error"))
+            except HTTPError as e:
+                try:
+                    data = json.loads(e.read() or b"{}")
+                except ValueError:
+                    data = {}
+                err = APIError(e.code, data.get("error") if isinstance(data, dict) else None)
+                if err.retry_after is None and e.headers.get("Retry-After", "").isdigit():
+                    err.retry_after = int(e.headers["Retry-After"])
+                if e.code == 429 and attempt <= self.retries:
+                    time.sleep(min(float(err.retry_after or 1), 30))
+                    continue
+                if e.code in (502, 503, 504) and attempt <= self.retries:
+                    time.sleep(min(2 ** attempt, 10) + random.random())
+                    continue
+                raise err from None
+            except (URLError, TimeoutError, ConnectionError) as e:
+                if attempt <= self.retries and method != "events.poll":
+                    time.sleep(min(2 ** attempt, 10) + random.random())
+                    continue
+                raise APIError(0, {"code": "network_error", "message": str(e)}) from None
+
+    def download(self, url):
+        if not url.startswith(self.base + "/"):
+            raise ValueError("Files are downloaded from the Hushavia server only")  # never send the key elsewhere
+        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.1"})
+        with _rq.urlopen(req, timeout=self.timeout) as r:
+            return r.read()

@@ -9,6 +9,9 @@ on:
       - 'backend/src/http/routes.botclassic.js'
       - 'backend/test/botclassic.test.js'
       - 'backend/test/e2e/classic_python.py'
+      - 'backend/test/e2e/sdk_*'
+      - 'backend/developers/sdk/**'
+      - 'backend/src/services/login.service.js'
       - '.github/workflows/python-classic.yml'
 permissions:
   contents: read
@@ -67,3 +70,15 @@ jobs:
           node src/server.js > /tmp/local.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:4000/health && break; sleep 1; done
           /tmp/py/bin/python test/e2e/classic_python.py
+          # the official libraries, against the same server
+          python3 test/e2e/sdk_python_lib.py
+          node test/e2e/sdk_js_lib.cjs
+      - name: The Node library's download matches its source
+        run: |
+          cd developers/sdk/js && mkdir -p /tmp/pk && npm pack --silent --pack-destination /tmp/pk >/dev/null
+          mkdir -p /tmp/a /tmp/b && tar -xzf /tmp/pk/hushavia-*.tgz -C /tmp/a && tar -xzf hushavia-*.tgz -C /tmp/b
+          diff -r /tmp/a/package /tmp/b/package && echo "tgz is current"
+      - name: The Python library installs as a package
+        run: |
+          python3 -m venv /tmp/pkg && /tmp/pkg/bin/pip install -q ./developers/sdk/python
+          /tmp/pkg/bin/python -c "import hushavia; print('installed', hushavia.__version__)"
