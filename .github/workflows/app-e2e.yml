@@ -79,7 +79,18 @@ jobs:
           printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g' 'org.gradle.workers.max=2' 'kotlin.daemon.jvmargs=-Xmx1g' >> android/gradle.properties
           flutter pub get
           # build the test app now (before the emulator starts), then free the memory Gradle holds
-          flutter build apk --debug --target=integration_test/app_test.dart --dart-define=API_BASE=http://10.0.2.2:4000 2>&1 | tail -5
+          # Keep the actual Gradle error and retry only transient dependency downloads.
+          for attempt in 1 2; do
+            if flutter build apk --debug --target=integration_test/app_test.dart --dart-define=API_BASE=http://10.0.2.2:4000 > "$RUNNER_TEMP/app-build.log" 2>&1; then
+              tail -5 "$RUNNER_TEMP/app-build.log"
+              break
+            fi
+            tail -120 "$RUNNER_TEMP/app-build.log"
+            if [ "$attempt" = 2 ] || ! grep -Eiq 'Could not (GET|HEAD|download)|timed out|connection reset|temporary failure|HTTP (429|5[0-9]{2})' "$RUNNER_TEMP/app-build.log"; then
+              exit 1
+            fi
+            sleep 10
+          done
           cp build/app/outputs/flutter-apk/app-debug.apk ../app-test.apk
           (cd android && ./gradlew --stop >/dev/null 2>&1 || true)
           pkill -f KotlinCompileDaemon || true
