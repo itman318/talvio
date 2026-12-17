@@ -373,9 +373,18 @@ async function toBotMessage(m, chatRow, extra = {}, sender = null) {
     ...extra,
   };
   if (m.text) out[m.type === 'text' ? 'text' : 'caption'] = m.text;
+  if (m.reply_markup?.inline_keyboard) out.reply_markup = m.reply_markup;
   if (m.reply_to_id) out.reply_to_message = { message_id: Number(m.reply_to_id) };
   if (m.album_id) out.media_group_id = m.album_id;
-  if (m.topic_id) out.message_thread_id = Number(m.topic_id);
+  if (m.topic_id) {
+    out.message_thread_id = Number(m.topic_id);
+    out.is_topic_message = true;
+    chat.is_forum = true;
+  }
+  if (m.type === 'poll') {
+    const poll = (await require('./message.service').loadPolls(null, [m.id])).get(m.id);
+    if (poll) out.poll = classicPoll(poll);
+  }
   if (m.media_id && ['image', 'video', 'voice', 'file'].includes(m.type)) {
     const md = await db.one('SELECT id, mime, size_bytes, original_name, width, height, duration_sec FROM media WHERE id = $1', [m.media_id]);
     if (md) {
@@ -454,8 +463,10 @@ async function privacyLets(botId, username, row) {
   if (!row) return false;
   if (Number(row.sender_id) === Number(botId)) return true;
   const text = String(row.text || '');
-  if (text.startsWith('/')) return true;
-  if (username && text.toLowerCase().includes(`@${String(username).toLowerCase()}`)) return true;
+  const command = /^\/[A-Za-z0-9_]{1,32}(?:@([A-Za-z0-9_]{1,32}))?(?=\s|$)/.exec(text);
+  const handle = String(username || '').toLowerCase();
+  if (command) return !command[1] || command[1].toLowerCase() === handle;
+  if (handle && [...text.matchAll(/(?:^|[^A-Za-z0-9_])@([A-Za-z0-9_]+)/g)].some(m => m[1].toLowerCase() === handle)) return true;
   if (row.reply_to_id) {
     const r = await db.one('SELECT sender_id FROM messages WHERE id = $1', [row.reply_to_id]);
     if (r && Number(r.sender_id) === Number(botId)) return true;
@@ -644,6 +655,18 @@ function bool(x) {
   return x === true || x === 'true';
 }
 
+function classicPoll(p) {
+  return {
+    id: String(p.id), question: p.question, total_voter_count: Number(p.total_voters),
+    is_anonymous: p.anonymous, is_closed: p.closed, allows_multiple_answers: p.multiple,
+    type: p.quiz ? 'quiz' : 'regular',
+    options: p.options.map(o => ({ text: o.text, voter_count: Number(o.votes) })),
+    ...(p.correct_option != null ? { correct_option_id: Number(p.correct_option) } : {}),
+    ...(p.explanation ? { explanation: p.explanation } : {}),
+    ...(p.close_at ? { close_date: unix(new Date(p.close_at)) } : {}),
+  };
+}
+
 async function sendPoll(bot, p) {
   const messageService = require('./message.service');
   const chat = await botChat(bot, p.chat_id);
@@ -659,43 +682,73 @@ async function sendPoll(bot, p) {
     explanation: p.explanation,
   };
   if (p.open_period) poll.close_in_sec = Number(p.open_period);
-  const msg = await messageService.sendMessage(bot.user_id, chat.id, { type: 'poll', poll }, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
+  const msg = await messageService.sendMessage(bot.user_id, chat.id, { type: 'poll', poll, topic_id: p.message_thread_id, reply_to_id: p.reply_to_message_id, silent: bool(p.disable_notification) }, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
   return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
 }
 
 async function sendLocation(bot, p) {
   const messageService = require('./message.service');
   const chat = await botChat(bot, p.chat_id);
-  const body = { type: 'location', location: { lat: Number(p.latitude), lng: Number(p.longitude), title: p.title || '' } };
+  const body = { type: 'location', topic_id: p.message_thread_id, silent: bool(p.disable_notification), location: { lat: Number(p.latitude), lng: Number(p.longitude), title: p.title || '' } };
   if (p.client_id) body.client_id = sha256(`${chat.id}:${String(p.client_id)}`);
   if (p.reply_to_message_id) body.reply_to_id = p.reply_to_message_id;
   const msg = await messageService.sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
   return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
 }
 
-async function forwardMessage(bot, p) {
-  const messageService = require('./message.service');
+async function forwardMessage(bot, p, copy = false, batch = false) {
+  const service = require('./message.service');
   const from = await botChat(bot, p.from_chat_id);
-  if (from.type === 'group' && bot.group_privacy) {
-    // privacy mode: a bot can only forward what it was allowed to see
-    const src = await db.one('SELECT id, sender_id, text, reply_to_id FROM messages WHERE id = $1 AND chat_id = $2', [v.id(p.message_id, 'message_id'), from.id]);
-    if (!(await privacyLets(bot.user_id, bot.username, src))) throw badRequest('message_not_found', 'message to forward not found');
-  }
   const to = await botChat(bot, p.chat_id);
-  await messageService.forwardMessages(bot.user_id, { from_chat_id: p.from_chat_id, message_ids: [p.message_id], to_chat_ids: [to.id] });
-  const row = await db.one('SELECT * FROM messages WHERE chat_id = $1 AND sender_id = $2 ORDER BY id DESC LIMIT 1', [to.id, bot.user_id]);
+  const ids = batch ? v.idList(p.message_ids, 'message_ids', 100) : [v.id(p.message_id, 'message_id')];
+  if (!ids.length || (batch && ids.length !== p.message_ids.length) || ids.some((id, i) => i && id <= ids[i - 1])) {
+    throw badRequest('invalid_input', 'Expected increasing message IDs');
+  }
+  if (from.type === 'group' && bot.group_privacy) {
+    const rows = await db.many('SELECT id, sender_id, text, reply_to_id FROM messages WHERE id = ANY($1::bigint[]) AND chat_id = $2', [ids, from.id]);
+    if (rows.length !== ids.length) throw badRequest('message_not_found', 'message to forward not found');
+    for (const row of rows) {
+      if (!(await privacyLets(bot.user_id, bot.username, row))) throw badRequest('message_not_found', 'message to forward not found');
+    }
+  }
+  let topicId = null;
+  if (p.message_thread_id != null) {
+    const topic = await db.one('SELECT id, is_closed FROM chat_topics WHERE id=$1 AND chat_id=$2', [v.id(p.message_thread_id, 'message_thread_id'), to.id]);
+    if (!to.is_forum || !topic || (topic.is_closed && !chatService.ADMIN_ROLES.includes(to.my_role))) {
+      throw badRequest('invalid_topic', 'Topic not available');
+    }
+    topicId = topic.id;
+  }
+  const sent = await service.forwardMessages(bot.user_id, { from_chat_id: from.id, message_ids: ids, to_chat_ids: [to.id] },
+    { copy, collectIds: true, topicId });
+  if (batch) return sent.map(message_id => ({ message_id }));
+  if (copy) return { message_id: sent[0] };
+  const row = await db.one('SELECT * FROM messages WHERE id = $1 AND chat_id = $2', [sent[0], to.id]);
+  if (!row) throw badRequest('message_not_found', 'forwarded message unavailable');
   return toBotMessage(row, to);
+}
+
+function memberInfo(row, chat, actor) {
+  const status = row.role === 'owner' ? 'creator' : row.role === 'admin' ? 'administrator' : 'member';
+  const result = { status, user: botUser(row) };
+  if (status === 'administrator') {
+    result.rights = Object.fromEntries(chatService.RIGHTS.map(k =>
+      [k, chatService.hasRight({ my_role: row.role, my_rights: row.admin_rights }, k)]));
+    result.can_be_edited = chat.my_role === 'owner' ||
+      (chatService.hasRight(chat, 'add_admins') && Number(row.promoted_by) === Number(actor) && Number(row.id) !== Number(actor));
+    if (row.admin_title) result.custom_title = row.admin_title;
+  }
+  return result;
 }
 
 async function getChatMember(bot, p) {
   const chat = await botChat(bot, p.chat_id);
   const row = await db.one(
-    `SELECT u.*, cm.role FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = $1 AND cm.user_id = $2`,
+    `SELECT u.*, cm.role, cm.admin_rights, cm.admin_title, cm.promoted_by FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = $1 AND cm.user_id = $2`,
     [chat.id, v.id(p.user_id, 'user_id')],
   );
   if (!row) return { status: 'left' };
-  const status = row.role === 'owner' ? 'creator' : row.role === 'admin' ? 'administrator' : 'member';
-  return { status, user: botUser(row) };
+  return memberInfo(row, chat, bot.user_id);
 }
 
 async function setProfile(bot, p) {
@@ -704,6 +757,10 @@ async function setProfile(bot, p) {
   if (p.description !== undefined) {
     vals.push(v.str(String(p.description), { field: 'description', max: 512 }) || '');
     sets.push(`about = $${vals.length}`);
+  }
+  if (p.short_description !== undefined) {
+    const bio = v.str(p.short_description, { field: 'short_description', max: 120 }) || '';
+    await db.query('UPDATE users SET bio = $2, updated_at = now() WHERE id = $1', [bot.user_id, bio]);
   }
   if (p.menu_url !== undefined) {
     vals.push(p.menu_url ? parseHttpsUrl(p.menu_url, 'menu_url') : null);
@@ -771,7 +828,25 @@ async function emitEdited(chat, messageId) {
   bus.emit('message:edited', { chatId: chat.id, message: map.get(messageId), memberIds: await chatService.memberIds(chat.id) });
 }
 
+// A callback is scoped to one bot and one inline result. Never expose the
+// conversation ID or the original sender to a bot outside that conversation.
+async function editInline(bot, p, markupOnly) {
+  const m = await db.one(
+    `SELECT m.* FROM bot_callback_queries q JOIN messages m ON m.id = q.message_id
+     WHERE q.id = $1 AND q.bot_id = $2 AND m.via_bot_id = $2 AND m.type = 'text'
+       AND m.deleted_at IS NULL AND q.created_at > now() - interval '1 hour'`,
+    [String(p.inline_message_id), bot.user_id],
+  );
+  if (!m || !m.sender_id) throw badRequest('invalid_inline_id', 'Invalid or expired inline message');
+  const markup = p.reply_markup === undefined && !markupOnly ? m.reply_markup : parseReplyMarkup(p.reply_markup, bot.username);
+  if (markup && !markup.inline_keyboard) throw badRequest('invalid_markup', 'Inline keyboard required');
+  const text = markupOnly ? m.text : v.str(p.text, { field: 'text', min: 1, max: 4096, required: true });
+  await require('./message.service').editInlineResult(bot.user_id, m, text, markup);
+  return true;
+}
+
 async function editMessageText(bot, p, caption = false) {
+  if (!caption && p.inline_message_id) return editInline(bot, p, false);
   const { chat, m } = await botMessage(bot, p);
   if (caption && !m.media_id) throw badRequest('no_media', 'Message has no media caption');
   const text = caption
@@ -788,6 +863,7 @@ async function editMessageText(bot, p, caption = false) {
 }
 
 async function editMessageReplyMarkup(bot, p) {
+  if (p.inline_message_id) return editInline(bot, p, true);
   const { chat, m } = await botMessage(bot, p);
   const markup = parseReplyMarkup(p.reply_markup, bot.username);
   const r = await db.one('UPDATE messages SET reply_markup = $2 WHERE id = $1 RETURNING *', [m.id, markup ? JSON.stringify(markup) : null]);
@@ -856,6 +932,57 @@ async function callMethod(token, method, params = {}, file = null) {
     RETURNING hits, GREATEST(1,ceil(extract(epoch FROM expires_at-now()))) AS retry`, [bot.user_id]);
   if (limit.hits > 120) throw tooMany(Number(limit.retry), 'Too many requests — slow down');
   switch (method) {
+    case 'profile.get':
+      return { name: bot.first_name || '', description: bot.about || '', short_description: bot.bio || '', menu_url: bot.menu_url || null };
+    case 'topics.unpin':
+    case 'topics.unpinGeneral': {
+      const chat = await botChat(bot, params.chat_id);
+      if (chat.type !== 'group' || !chat.is_forum) throw badRequest('not_a_forum', 'Topics are not enabled');
+      chatService.requireRight(chat, 'pin_messages');
+      const id = method === 'topics.unpin' ? v.id(params.message_thread_id, 'message_thread_id') : null;
+      if (id && !await db.one('SELECT id FROM chat_topics WHERE chat_id=$1 AND id=$2', [chat.id, id])) {
+        throw badRequest('topic_not_found', 'Topic not found');
+      }
+      await db.query('DELETE FROM pinned_messages p USING messages m WHERE p.chat_id=$1 AND m.chat_id=$1 AND m.id=p.message_id AND m.topic_id IS NOT DISTINCT FROM $2::bigint', [chat.id, id]);
+      await chatService.emitUpdated(chat.id);
+      return true;
+    }
+    case 'topics.create':
+    case 'topics.edit':
+    case 'topics.close':
+    case 'topics.reopen':
+    case 'topics.delete': {
+      const topics = require('./topic.service');
+      const chat = await botChat(bot, params.chat_id);
+      chatService.requireRight(chat, method === 'topics.delete' ? 'delete_messages' : 'change_info');
+      if (method === 'topics.create') return topics.create(bot.user_id, chat.id, { title: params.name, icon_color: params.icon_color });
+      const id = v.id(params.message_thread_id, 'message_thread_id');
+      if (method === 'topics.delete') await topics.remove(bot.user_id, chat.id, id);
+      else await topics.update(bot.user_id, chat.id, id, method === 'topics.edit' ?
+        { title: params.name || undefined } : { is_closed: method === 'topics.close' });
+      return true;
+    }
+    case 'chats.promote':
+      await chatService.setMemberRole(bot.user_id, params.chat_id, params.user_id, params.role, { rights: params.rights });
+      return true;
+    case 'chats.title':
+    case 'chats.description': {
+      const patch = method === 'chats.title' ? { title: v.str(params.title, { field: 'title', min: 1, max: 128, required: true }) }
+        : { description: params.description || '' };
+      await chatService.updateGroup(bot.user_id, params.chat_id, patch);
+      return true;
+    }
+    case 'polls.stop': {
+      const chat = await botChat(bot, params.chat_id);
+      const id = v.id(params.message_id, 'message_id');
+      const owned = await db.one("SELECT id FROM messages WHERE id=$1 AND chat_id=$2 AND sender_id=$3 AND type='poll' AND deleted_at IS NULL", [id, chat.id, bot.user_id]);
+      if (!owned) throw badRequest('invalid_poll', 'Poll not found or not sent by this bot');
+      return classicPoll(await require('./message.service').closePoll(bot.user_id, id));
+    }
+    case 'messages.copy':
+    case 'messages.copyMany':
+    case 'messages.forwardMany':
+      return forwardMessage(bot, params, method !== 'messages.forwardMany', method !== 'messages.copy');
     case 'me':
       return { ...botUser(bot), can_join_groups: true, can_read_all_group_messages: !bot.group_privacy, supports_inline_queries: !!bot.inline_placeholder };
     case 'updates':
@@ -915,6 +1042,13 @@ async function callMethod(token, method, params = {}, file = null) {
       return editMessageText(bot, params, true);
     case 'messages.edit-buttons':
       return editMessageReplyMarkup(bot, params);
+    case 'messages.deleteMany': {
+      const chat = await botChat(bot, params.chat_id);
+      const ids = v.idList(params.message_ids, 'message_ids', 100);
+      if (!ids.length) throw badRequest('invalid_input', 'At least one message ID required');
+      await require('./message.service').deleteMessages(bot.user_id, chat.id, { message_ids: ids, for_everyone: true });
+      return true;
+    }
     case 'messages.delete':
       return deleteMessage(bot, params);
     case 'buttons.answer':
@@ -948,7 +1082,14 @@ async function callMethod(token, method, params = {}, file = null) {
     }
     case 'messages.unpin': {
       const chat = await botChat(bot, params.chat_id);
-      await require('./message.service').unpinMessage(bot.user_id, chat.id, params.message_id);
+      let id = params.message_id;
+      if (id == null) {
+        if (chat.type !== 'private') chatService.requireRight(chat, 'pin_messages');
+        const pin = await db.one('SELECT message_id FROM pinned_messages WHERE chat_id=$1 ORDER BY pinned_at DESC LIMIT 1', [chat.id]);
+        if (!pin) return true;
+        id = pin.message_id;
+      }
+      await require('./message.service').unpinMessage(bot.user_id, chat.id, id);
       return true;
     }
     case 'chats.member':
@@ -961,7 +1102,7 @@ async function callMethod(token, method, params = {}, file = null) {
       return setProfile(bot, params);
     case 'chats.get': {
       const chat = await botChat(bot, params.chat_id);
-      return { id: chat.id, type: chat.type, title: chat.title || undefined, description: chat.description || undefined };
+      return { id: chat.id, type: chat.type, is_forum: !!chat.is_forum, title: chat.title || undefined, description: chat.description || undefined };
     }
     // ---- group management (the bot needs to be an admin with the right to do it, like a person)
     case 'chats.ban': {
@@ -992,11 +1133,11 @@ async function callMethod(token, method, params = {}, file = null) {
     case 'chats.admins': {
       const chat = await botChat(bot, params.chat_id);
       const rows = await db.many(
-        `SELECT u.*, cm.role FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = $1 AND cm.role IN ('owner', 'admin')
+        `SELECT u.*, cm.role, cm.admin_rights, cm.admin_title, cm.promoted_by FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = $1 AND cm.role IN ('owner', 'admin')
          ORDER BY cm.role = 'owner' DESC, cm.joined_at`,
         [chat.id],
       );
-      return rows.map((r) => ({ status: r.role === 'owner' ? 'creator' : 'administrator', user: botUser(r) }));
+      return rows.map(r => memberInfo(r, chat, bot.user_id));
     }
     case 'chats.join-request': {
       const chat = await botChat(bot, params.chat_id);
@@ -1015,7 +1156,7 @@ async function callMethod(token, method, params = {}, file = null) {
       const chat = await botChat(bot, params.chat_id);
       const name = [params.first_name, params.last_name].filter(Boolean).join(' ') || params.name;
       const sent = await require('./message.service').sendMessage(bot.user_id, chat.id, { // eslint-disable-line global-require
-        type: 'contact',
+        type: 'contact', topic_id: params.message_thread_id, silent: bool(params.disable_notification),
         contact: { name, phone: params.phone_number || params.phone || null, email: params.email || null },
         reply_to_id: params.reply_to_message_id || undefined,
       });
@@ -1118,7 +1259,7 @@ async function pressButton(userId, messageIdRaw, body = {}) {
   const data = String(body.data || '');
   const buttons = ((m.reply_markup && m.reply_markup.inline_keyboard) || []).flat();
   if (!buttons.some((b) => b.callback_data === data)) throw badRequest('invalid_button', 'This button is no longer available');
-  const bot = await db.one(`SELECT b.user_id FROM bots b WHERE b.user_id = $1 AND b.status = 'active'`, [m.sender_id]);
+  const bot = await db.one(`SELECT b.user_id FROM bots b WHERE b.user_id = $1 AND b.status = 'active'`, [m.via_bot_id || m.sender_id]);
   if (!bot) throw badRequest('bot_unavailable', 'This bot is not available');
   rateLimit.enforce(`botbtn:${userId}`, 30, 60 * 1000, 'Slow down');
   const id = crypto.randomBytes(12).toString('hex');
@@ -1137,7 +1278,9 @@ async function pressButton(userId, messageIdRaw, body = {}) {
   const chat = await db.one('SELECT id, type, title FROM chats WHERE id = $1', [m.chat_id]);
   const from = await db.one('SELECT * FROM users WHERE id = $1', [userId]);
   const queued = await enqueue(bot.user_id, {
-    callback_query: { id, from: botUser(from), message: await toBotMessage(m, chat), chat_instance: String(m.chat_id), data },
+    callback_query: { id, from: botUser(from), data, ...(m.via_bot_id
+      ? { inline_message_id: id, chat_instance: crypto.createHmac('sha256', require('../config').jwtSecret).update(String(m.chat_id)).digest('hex').slice(0, 24) }
+      : { message: await toBotMessage(m, chat), chat_instance: String(m.chat_id) }) },
   });
   if (!queued) {
     await db.query('DELETE FROM bot_callback_queries WHERE id=$1', [id]);

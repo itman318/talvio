@@ -16,6 +16,7 @@
  *   message.photo / message.file (multipart "file", text = caption) · message.edit {to, message, text, buttons}
  *   message.buttons {to, message, buttons} · message.delete · message.pin · message.unpin {to, message}
  *   message.forward {to, from, message} · poll.send {to, question, options, anonymous, multiple, quiz, closes_in}
+ *   poll.stop {to, message} · message.edit / message.buttons accept inline_message_id from a press
  *   place.send {to, lat, lng, title} · activity.show {to, activity: typing|photo|video|file|voice|sticker}
  *   button.reply {press, notice, alert, link} · commands.set {commands: [{name, about}]} · commands.get · commands.clear
  *   conversation.get {to} · conversation.member {to, person} · conversation.size {to}
@@ -62,6 +63,7 @@ function message(m) {
     text: m.text || m.caption || '',
     reply_to: m.reply_to_message ? m.reply_to_message.message_id : null,
     topic: m.message_thread_id || null,
+    ...(m.poll ? { poll: m.poll } : {}),
     album: m.media_group_id || null,
     attachment: file ? { kind, file_id: file.file_id, size: file.file_size, mime: file.mime_type, name: file.file_name || null } : null,
     place: m.location ? { lat: m.location.latitude, lng: m.location.longitude } : null,
@@ -76,7 +78,7 @@ function event(update, at) {
     return {
       ...base,
       kind: 'button_press',
-      press: { id: q.id, data: q.data, message_id: q.message ? q.message.message_id : null, conversation: q.message ? conversation(q.message.chat) : null, author: person(q.from) },
+      press: { id: q.id, data: q.data, ...(q.inline_message_id ? { inline_message_id: q.inline_message_id } : {}), message_id: q.message ? q.message.message_id : null, conversation: q.message ? conversation(q.message.chat) : null, author: person(q.from) },
     };
   }
   if (update.inline_query) {
@@ -195,9 +197,9 @@ function translate(method, p) {
     case 'message.file':
       return ['files.send', send(), msg];
     case 'message.edit':
-      return ['messages.edit', { chat_id: p.to, message_id: p.message, text: p.text, reply_markup: p.buttons === undefined ? undefined : buttons(p.buttons) || '' }, msg];
+      return ['messages.edit', { inline_message_id: p.inline_message_id, chat_id: p.to, message_id: p.message, text: p.text, reply_markup: p.buttons === undefined ? undefined : buttons(p.buttons) || '' }, msg];
     case 'message.buttons':
-      return ['messages.edit-buttons', { chat_id: p.to, message_id: p.message, reply_markup: buttons(p.buttons) || '' }, msg];
+      return ['messages.edit-buttons', { inline_message_id: p.inline_message_id, chat_id: p.to, message_id: p.message, reply_markup: buttons(p.buttons) || '' }, msg];
     case 'message.delete':
       return ['messages.delete', { chat_id: p.to, message_id: p.message }, () => true];
     case 'message.pin':
@@ -205,11 +207,16 @@ function translate(method, p) {
     case 'message.unpin':
       return ['messages.unpin', { chat_id: p.to, message_id: p.message }, () => true];
     case 'message.forward':
-      return ['messages.forward', { chat_id: p.to, from_chat_id: p.from, message_id: p.message }, msg];
+      return ['messages.forward', { message_thread_id: p.topic, chat_id: p.to, from_chat_id: p.from, message_id: p.message }, msg];
+    case 'poll.stop':
+      return ['polls.stop', { chat_id: p.to, message_id: p.message }, null];
     case 'poll.send': {
       const quiz = parseJson(p.quiz);
       return ['polls.send', {
         chat_id: p.to,
+        message_thread_id: p.topic,
+        reply_to_message_id: p.reply_to,
+        disable_notification: yes(p.silent),
         question: p.question,
         options: parseJson(p.options),
         is_anonymous: p.anonymous === undefined ? undefined : yes(p.anonymous),
@@ -222,7 +229,7 @@ function translate(method, p) {
       }, msg];
     }
     case 'place.send':
-      return ['locations.send', { chat_id: p.to, latitude: p.lat, longitude: p.lng, title: p.title, reply_to_message_id: p.reply_to, reply_markup: markup(p) }, msg];
+      return ['locations.send', { message_thread_id: p.topic, disable_notification: yes(p.silent), chat_id: p.to, latitude: p.lat, longitude: p.lng, title: p.title, reply_to_message_id: p.reply_to, reply_markup: markup(p) }, msg];
     case 'activity.show':
       return ['chat.action', { chat_id: p.to, action: ACTIVITIES[p.activity] || 'typing' }, () => true];
     case 'button.reply':

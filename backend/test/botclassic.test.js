@@ -144,6 +144,7 @@ test('updates: a batch resolves a private peer once and keeps the classic shape'
   const m = ups[ups.length - 1].message;
   checkMessage(m);
   assert.equal(m.text, '/start');
+  assert.deepEqual(m.entities, [{ type: 'bot_command', offset: 0, length: 6 }]);
   assert.equal(m.chat.id, U.id); // private chats are addressed by the user's ID
   assert.equal(m.chat.first_name, 'Usman');
   await classic.call(TOKEN, 'getUpdates', { offset: String(ups[ups.length - 1].update_id + 1) });
@@ -322,9 +323,11 @@ test('commands, chat info, members, webhook info', async () => {
 
 test('groups use negative IDs; an unknown user is "chat not found"', async () => {
   const g = (await chats.createGroup(OWNER.id, { title: 'VIP Gold', member_ids: [U.id, BOT_ID] })).chat;
+  await messages.sendMessage(U.id, g.id, { text: '/signal@another_bot' });
   await messages.sendMessage(U.id, g.id, { text: '/signal' });
   await flush();
   const ups = await classic.call(TOKEN, 'getUpdates', {});
+  assert.equal(ups.some(x => x.message?.text === '/signal@another_bot'), false);
   const m = ups.map((u) => u.message).filter(Boolean).find((x) => x.text === '/signal');
   assert.equal(m.chat.id, classic.toGroupId(g.id));
   assert.match(String(m.chat.id), /^-100\d{10}$/);
@@ -580,6 +583,121 @@ test('negative offsets retain the requested tail and invalid offsets cannot ackn
   await classic.call(token, 'deleteWebhook');
   assert.deepEqual(await classic.call(token, 'getUpdates'), []);
   await bots.deleteBot(U.id, r.bot.id);
+});
+
+test('Classic profiles and native v2 agree on the bot identity', async () => {
+  const native = require('../src/services/botv2.service');
+  const profile = await native.call(classic.toHushaviaToken(TOKEN), 'profile.get');
+  assert.equal(profile.id, BOT_ID);
+  assert.equal((await classic.call(TOKEN, 'getMyName')).name, profile.name);
+  assert.equal((await classic.call(TOKEN, 'getChatMenuButton')).type, 'default');
+  const before = await classic.call(TOKEN, 'getMyDescription');
+  await classic.call(TOKEN, 'setMyShortDescription', { short_description: 'Market news' });
+  assert.equal((await classic.call(TOKEN, 'getMyShortDescription')).short_description, 'Market news');
+  assert.deepEqual(await classic.call(TOKEN, 'getMyDescription'), before);
+});
+
+test('Classic forum lifecycle, scoped promotion, admin flags and poll ownership', async () => {
+  const g = (await chats.createGroup(OWNER.id, { title: 'Forum', member_ids: [U.id, BOT_ID] })).chat;
+  await chats.updateGroup(OWNER.id, g.id, { is_forum: true });
+  const chat_id = classic.toGroupId(g.id);
+  const run = (name, args = {}) => classic.call(TOKEN, name, { chat_id, ...args });
+  await assert.rejects(run('createForumTopic', { name: 'Help' }), { status: 403 });
+  await chats.setMemberRole(OWNER.id, g.id, BOT_ID, 'admin', { rights: { add_admins: true, ban_users: false } });
+  await assert.rejects(run('promoteChatMember', { user_id: U.id, can_restrict_members: true }), { status: 403 });
+  await assert.rejects(run('promoteChatMember', { user_id: U.id }), { status: 400 });
+  await run('promoteChatMember', { user_id: U.id, can_invite_users: 'true', can_delete_messages: 'false' });
+  const member = await run('getChatMember', { user_id: U.id });
+  assert.equal(member.status, 'administrator');
+  assert.equal(member.can_invite_users, true);
+  assert.equal(member.can_delete_messages, false);
+  assert.equal(member.can_restrict_members, false);
+  assert.deepEqual((await run('getChatAdministrators')).find(x => x.user.id === U.id), member);
+  await run('promoteChatMember', { user_id: U.id, can_invite_users: false });
+  assert.equal((await run('getChatMember', { user_id: U.id })).status, 'member');
+  await run('setChatTitle', { title: 'New forum' });
+  await run('setChatDescription', { description: 'Questions' });
+  assert.equal((await run('getChat')).is_forum, true);
+  const topic = await run('createForumTopic', { name: 'Help', icon_color: '7322096' });
+  assert.equal(topic.icon_color, 0x6FB9F0);
+  const thread = { message_thread_id: topic.message_thread_id };
+  await run('editForumTopic', { ...thread, name: 'Support' });
+  const post = await run('sendMessage', { ...thread, text: 'Welcome' });
+  assert.equal(post.message_thread_id, topic.message_thread_id);
+  assert.equal(post.is_topic_message, true);
+  await run('pinChatMessage', { message_id: post.message_id });
+  await run('unpinAllGeneralForumTopicMessages');
+  assert.equal((await messages.listPins(U.id, g.id)).length, 1);
+  await run('unpinAllForumTopicMessages', thread);
+  assert.equal((await messages.listPins(U.id, g.id)).length, 0);
+  const poll = await run('sendPoll', { ...thread, question: 'Ready?', options: '[{"text":"Yes"},{"text":"No"}]' });
+  assert.equal(poll.message_thread_id, topic.message_thread_id);
+  assert.equal(poll.poll.is_closed, false);
+  assert.equal(poll.poll.options[0].voter_count, 0);
+  await assert.rejects(classic.call(TOKEN, 'stopPoll', { chat_id: U.id, message_id: poll.message_id }), { status: 400 });
+  assert.equal((await run('stopPoll', { message_id: poll.message_id })).is_closed, true);
+  await run('closeForumTopic', thread);
+  assert.equal((await db.one('SELECT is_closed FROM chat_topics WHERE id=$1', [topic.message_thread_id])).is_closed, true);
+  await run('reopenForumTopic', thread);
+  await run('deleteForumTopic', thread);
+  await assert.rejects(run('reopenForumTopic', thread), /not found/i);
+});
+
+test('batch copy omits attribution and returns the exact inserted IDs, forward retains attribution', async () => {
+  const ids = [];
+  for (const text of ['alpha', 'beta']) ids.push((await classic.call(TOKEN, 'sendMessage', { chat_id: U.id, text })).message_id);
+  const p = { chat_id: U.id, from_chat_id: U.id, message_ids: JSON.stringify(ids) };
+  const copied = await classic.call(TOKEN, 'copyMessages', p);
+  const forwarded = await classic.call(TOKEN, 'forwardMessages', p);
+  assert.equal(copied.length, 2);
+  assert.equal(forwarded.length, 2);
+  for (const [i, x] of copied.entries()) {
+    const row = await db.one('SELECT * FROM messages WHERE id=$1', [x.message_id]);
+    assert.equal(row.text, ['alpha', 'beta'][i]);
+    assert.equal(row.forwarded_from_name, null);
+    assert.equal(row.forward_source_id, null);
+    assert.equal((await db.one('SELECT forward_source_id FROM messages WHERE id=$1', [forwarded[i].message_id])).forward_source_id, ids[i]);
+  }
+  await assert.rejects(classic.call(TOKEN, 'deleteMessages', { chat_id: U.id, message_ids: 'bad' }), { status: 400 });
+  assert.equal(await classic.call(TOKEN, 'deleteMessages', { chat_id: U.id, message_ids: copied.map(x => x.message_id) }), true);
+  await classic.call(TOKEN, 'pinChatMessage', { chat_id: U.id, message_id: ids[0] });
+  assert.equal(await classic.call(TOKEN, 'unpinAllChatMessages', { chat_id: U.id }), true);
+  assert.equal((await messages.listPins(U.id, CHAT.id)).length, 0);
+});
+
+test('inline article callback edits are scoped to the originating bot and stop on manual edits', async () => {
+  await bots.updateBot(OWNER.id, BOT_ID, { inline_placeholder: 'Search' });
+  const waiting = bots.inlineQuery(U.id, { username: 'xau_signals_bot', q: 'price', timeout_ms: 3000 });
+  const updates = () => classic.call(TOKEN, 'getUpdates', {});
+  let query;
+  for (let i = 0; !query && i < 15; i++) {
+    await flush(50);
+    query = (await updates()).find(x => x.inline_query?.query === 'price')?.inline_query;
+  }
+  assert.ok(query);
+  await classic.call(TOKEN, 'answerInlineQuery', { inline_query_id: query.id, results: JSON.stringify([{
+    type: 'article', id: 'a1', title: 'Quote', input_message_content: { message_text: '<b>Quote</b>', parse_mode: 'HTML' },
+    reply_markup: { inline_keyboard: [[{ text: 'Refresh', callback_data: 'refresh' }]] },
+  }]) });
+  const result = await waiting;
+  assert.equal(result.results[0].text, '**Quote**');
+  const own = await chats.getOrCreatePrivate(U.id, OWNER.id);
+  const sent = await bots.sendInlineResult(U.id, { chat_id: own.id, query_id: query.id, result_id: 'a1' });
+  await bots.pressButton(OWNER.id, sent.id, { data: 'refresh' });
+  const callback = (await updates()).find(x => x.callback_query?.data === 'refresh').callback_query;
+  assert.ok(callback.inline_message_id);
+  assert.equal(callback.message, undefined);
+  const v2 = require('../src/services/botv2.service');
+  const event = v2.event({ update_id: 1, callback_query: callback });
+  assert.equal(event.press.inline_message_id, callback.inline_message_id);
+  assert.equal(event.press.conversation, null);
+  const args = { inline_message_id: callback.inline_message_id, text: 'Updated' };
+  await assert.rejects(classic.call(TOKEN, 'editMessageText', { ...args, inline_message_id: 'bad' }), { status: 400 });
+  assert.equal(await classic.call(TOKEN, 'editMessageText', args), true);
+  assert.equal((await db.one('SELECT text FROM messages WHERE id=$1', [sent.id])).text, args.text);
+  assert.equal(await classic.call(TOKEN, 'editMessageReplyMarkup', { inline_message_id: args.inline_message_id }), true);
+  await messages.editMessage(U.id, sent.id, { text: 'Personal edit' });
+  await assert.rejects(classic.call(TOKEN, 'editMessageText', args), { status: 400 });
 });
 
 test('BotForge: stats, share links, about text, transfer to another person', async () => {
