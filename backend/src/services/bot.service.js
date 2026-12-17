@@ -462,8 +462,10 @@ async function privacyLets(botId, username, row) {
   if (!row) return false;
   if (Number(row.sender_id) === Number(botId)) return true;
   const text = String(row.text || '');
-  if (text.startsWith('/')) return true;
-  if (username && text.toLowerCase().includes(`@${String(username).toLowerCase()}`)) return true;
+  const command = /^\/[A-Za-z0-9_]{1,32}(?:@([A-Za-z0-9_]{1,32}))?(?=\s|$)/.exec(text);
+  const handle = String(username || '').toLowerCase();
+  if (command) return !command[1] || command[1].toLowerCase() === handle;
+  if (handle && [...text.matchAll(/(?:^|[^A-Za-z0-9_])@([A-Za-z0-9_]+)/g)].some(m => m[1].toLowerCase() === handle)) return true;
   if (row.reply_to_id) {
     const r = await db.one('SELECT sender_id FROM messages WHERE id = $1', [row.reply_to_id]);
     if (r && Number(r.sender_id) === Number(botId)) return true;

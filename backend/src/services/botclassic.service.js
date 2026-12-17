@@ -119,6 +119,12 @@ async function message(m) {
   const out = { ...m };
   if (!out.date) out.date = Math.floor(Date.now() / 1000);
   if (out.from) out.from = { language_code: 'en', ...out.from };
+  // CommandHandler and filters.COMMAND inspect MessageEntity, not just text.
+  for (const [field, key] of [['text', 'entities'], ['caption', 'caption_entities']]) {
+    if (!out[field] || out[key]) continue;
+    const command = /^\/[A-Za-z0-9_]{1,32}(?:@[A-Za-z0-9_]{1,32})?(?=\s|$)/.exec(out[field]);
+    if (command) out[key] = [{ type: 'bot_command', offset: 0, length: command[0].length }];
+  }
   if (out.photo && !Array.isArray(out.photo)) {
     const f = await fileFields(out.photo);
     out.photo = [{ file_id: f.file_id, file_unique_id: f.file_unique_id, width: f.width, height: f.height, file_size: f.file_size }];

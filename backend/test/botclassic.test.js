@@ -144,6 +144,7 @@ test('updates: a batch resolves a private peer once and keeps the classic shape'
   const m = ups[ups.length - 1].message;
   checkMessage(m);
   assert.equal(m.text, '/start');
+  assert.deepEqual(m.entities, [{ type: 'bot_command', offset: 0, length: 6 }]);
   assert.equal(m.chat.id, U.id); // private chats are addressed by the user's ID
   assert.equal(m.chat.first_name, 'Usman');
   await classic.call(TOKEN, 'getUpdates', { offset: String(ups[ups.length - 1].update_id + 1) });
@@ -322,9 +323,11 @@ test('commands, chat info, members, webhook info', async () => {
 
 test('groups use negative IDs; an unknown user is "chat not found"', async () => {
   const g = (await chats.createGroup(OWNER.id, { title: 'VIP Gold', member_ids: [U.id, BOT_ID] })).chat;
+  await messages.sendMessage(U.id, g.id, { text: '/signal@another_bot' });
   await messages.sendMessage(U.id, g.id, { text: '/signal' });
   await flush();
   const ups = await classic.call(TOKEN, 'getUpdates', {});
+  assert.equal(ups.some(x => x.message?.text === '/signal@another_bot'), false);
   const m = ups.map((u) => u.message).filter(Boolean).find((x) => x.text === '/signal');
   assert.equal(m.chat.id, classic.toGroupId(g.id));
   assert.match(String(m.chat.id), /^-100\d{10}$/);

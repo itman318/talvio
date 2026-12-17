@@ -51,11 +51,11 @@ jobs:
           /tmp/py/bin/pip install -q aiogram python-telegram-bot pyTelegramBotAPI
           node scripts/migrate.js
           node test/e2e/classic_bot_drive.js setup > /tmp/keys
-          set -a
-          source /tmp/keys
-          set +a
+          export BOT_TOKEN="$(sed -n 's/^BOT_TOKEN=//p' /tmp/keys)"
+          export TEST_USER_ID="$(sed -n 's/^TEST_USER_ID=//p' /tmp/keys)"
+          test -n "$BOT_TOKEN" && test -n "$TEST_USER_ID"
           echo "::add-mask::$BOT_TOKEN"
-          node -e "const s=require('./drive-state.json');require('./src/services/chat.service').getOrCreatePrivate(s.user,s.botId).then(()=>require('./src/db').close())"
+          export TEST_CHAT_ID=$(node -e "const s=require('./drive-state.json');require('./src/services/chat.service').getOrCreatePrivate(s.user,s.botId).then(c=>{console.log(c.id);return require('./src/db').close()})")
           node src/server.js > /tmp/local.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:4000/health && break; sleep 1; done
           /tmp/py/bin/python test/e2e/classic_python.py
