@@ -36,6 +36,7 @@ import 'package:chatapp/widgets/coin_cards.dart';
 import 'package:chatapp/widgets/album_view.dart';
 import 'package:chatapp/widgets/extras.dart';
 import 'package:chatapp/widgets/message_bubble.dart';
+import 'package:chatapp/widgets/sponsored_card.dart';
 
 const _channel = {
   'id': 20, 'type': 'channel', 'title': 'Global Sports', 'description': 'Scores, highlights and match news — every day.',
@@ -398,6 +399,19 @@ void main() {
         ];
     await show(Builder(builder: (c) => bubbles(fx, updateRows())), 'chat-signal-updates');
     await show(Builder(builder: (c) => bubbles(fx, updateRows())), 'chat-signal-updates-dark', dark: true);
+    // a sponsored post under a channel's newest message (how ads look to subscribers)
+    List<Widget> channelAdRows() => [
+          DateChip(date: day),
+          b(fx, cm({'id': 88, 'type': 'text', 'text': 'Gold Buy Now 3708', 'created_at': day.toIso8601String()})),
+          b(fx, cm({'id': 89, 'type': 'text', 'text': 'SL 3705 TP 3732', 'created_at': day.add(const Duration(minutes: 2)).toIso8601String()})),
+          b(fx, cm({'id': 92, 'type': 'text', 'text': 'BUY XAUUSD: 🎯 TP1 hit (3716) · +80 pips', 'created_at': day.add(const Duration(minutes: 30)).toIso8601String()})),
+          SponsoredCard(
+            ad: const {'advertiser': 'Kot Addu Mobiles', 'text': 'New and used phones with a 6-month warranty. Free delivery in Kot Addu and Multan.', 'button_text': 'Visit the shop'},
+            onOpen: () {}, onAdvertise: () {}, onNoAds: () {},
+          ),
+        ];
+    await show(Builder(builder: (c) => bubbles(fx, channelAdRows())), 'chat-channel-ad');
+    await show(Builder(builder: (c) => bubbles(fx, channelAdRows())), 'chat-channel-ad-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(fx, channelSigRows())), 'chat-channel-signal');
     await show(Builder(builder: (c) => bubbles(fx, channelSigRows())), 'chat-channel-signal-dark', dark: true);
     await show(Builder(builder: (c) => bubbles(priv, sigRows())), 'chat-signal');

@@ -65,6 +65,7 @@ import 'album_send_screen.dart';
 import 'video_send_screen.dart';
 import 'live_map_screen.dart';
 import '../widgets/swipe_reply.dart';
+import '../widgets/sponsored_card.dart';
 import '../widgets/media_widgets.dart' show VoiceWavePainter, resampleBars, saveToGallery;
 import '../widgets/album_view.dart';
 import 'thread_screen.dart';
@@ -813,49 +814,22 @@ class _ChatScreenState extends State<ChatScreen> {
       _adSeen = true;
       api.post('/ads/${ad['id']}/view', {'chat_id': chatId}).catchError((_) => null);
     }
-    final colors = ChatColors.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(8, 6, 40, 6),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: colors.other, borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Sponsored · ${ad['advertiser']}', style: TextStyle(fontSize: 12, color: colors.meta, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        Text('${ad['text']}', style: const TextStyle(fontSize: 15)),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: () async {
-              try {
-                final r = await api.post('/ads/${ad['id']}/click') as Map;
-                var link = '${r['url'] ?? ad['url'] ?? ''}'.trim();
-                if (RegExp(r'^@[A-Za-z0-9_]{3,64}$').hasMatch(link)) link = publicChatLink(link.substring(1));
-                // a channel, group or bot of ours opens right here in the app
-                if (context.mounted && await openChatLink(context, link)) return;
-                final uri = Uri.tryParse(link);
-                if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) launchUrl(uri, mode: LaunchMode.externalApplication);
-              } catch (_) {}
-            },
-            child: Text('${ad['button_text']}'),
-          ),
-        ),
-        Row(children: [
-          if (context.read<AuthState>().feature('coins'))
-            TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), visualDensity: VisualDensity.compact),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdsScreen())),
-              child: const Text('Advertise here', style: TextStyle(fontSize: 12)),
-            ),
-          const Spacer(),
-          if (context.read<AuthState>().plusAvailable)
-            TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), visualDensity: VisualDensity.compact),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PremiumScreen())),
-              child: const Text('No ads with Plus ⭐', style: TextStyle(fontSize: 12)),
-            ),
-        ]),
-      ]),
+    final auth = context.read<AuthState>();
+    return SponsoredCard(
+      ad: ad,
+      onOpen: () async {
+        try {
+          final r = await api.post('/ads/${ad['id']}/click') as Map;
+          var link = '${r['url'] ?? ad['url'] ?? ''}'.trim();
+          if (RegExp(r'^@[A-Za-z0-9_]{3,64}$').hasMatch(link)) link = publicChatLink(link.substring(1));
+          // a channel, group or bot of ours opens right here in the app
+          if (context.mounted && await openChatLink(context, link)) return;
+          final uri = Uri.tryParse(link);
+          if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) launchUrl(uri, mode: LaunchMode.externalApplication);
+        } catch (_) {}
+      },
+      onAdvertise: auth.feature('coins') ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdsScreen())) : null,
+      onNoAds: auth.plusAvailable ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PremiumScreen())) : null,
     );
   }
 
