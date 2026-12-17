@@ -1,0 +1,40 @@
+# Test ad: turns sponsored posts on and shows the team's "Hushavia Plus" ad under one channel only
+# (mode on), or ends it and puts the subscriber minimum back (mode off). Prints only ids and yes/no.
+name: Ads test
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: on or off
+        default: 'on'
+      channel:
+        description: channel title
+        default: OutlookFX
+
+permissions:
+  contents: read
+
+jobs:
+  ads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: On the server
+        env:
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          HOST: ${{ secrets.SERVER_HOST || vars.SERVER_HOST }}
+          API_BASE: ${{ vars.API_BASE }}
+          MODE: ${{ inputs.mode }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          HOST=$(echo "$HOST" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g')
+          if ! echo "$HOST" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then HOST=$(echo "$API_BASE" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g'); fi
+          case "$MODE" in on|off) ;; *) echo "mode must be on or off"; exit 1;; esac
+          echo "$CHANNEL" | grep -Eq '^[A-Za-z0-9 _.-]{1,64}$' || { echo "plain channel title only"; exit 1; }
+          sudo apt-get install -y -qq sshpass >/dev/null
+          bash .github/scripts/ssh-key.sh
+          SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o LogLevel=ERROR"
+          sshpass -e scp $SSH_OPTS .github/scripts/ads-demo.js root@"$HOST":/root/
+          sshpass -e ssh $SSH_OPTS root@"$HOST" "cd /opt/hushavia/app && set -a && . /etc/hushavia/hushavia.env && set +a && node /root/ads-demo.js $MODE '$CHANNEL'; rm -f /root/ads-demo.js"
