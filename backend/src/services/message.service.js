@@ -315,10 +315,13 @@ async function listMessages(userId, chatIdRaw, query = {}) {
     cond += ` AND m.id > $${params.length}`;
     order = 'ASC';
   }
-  params.push(lim);
+  params.push(lim + 1);
   const rows = await db.many(`SELECT m.* FROM messages m WHERE ${cond} ORDER BY m.id ${order} LIMIT $${params.length}`, params);
+  // Remove the lookahead row in query order, before reversing forward pages.
+  const hasMore = rows.length > lim;
+  if (hasMore) rows.pop();
   if (order === 'ASC') rows.reverse();
-  return { messages: await serializeRows(userId, rows), has_more: rows.length === lim };
+  return { messages: await serializeRows(userId, rows), has_more: hasMore };
 }
 
 async function getVisibleMessage(userId, messageIdRaw) {

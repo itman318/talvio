@@ -110,11 +110,37 @@ test('getMe, bad token, unknown method', async () => {
   });
 });
 
-test('updates: a user message arrives in the classic shape', async () => {
+test('history distinguishes an exact last page and trims forward lookahead before reversing', async () => {
+  const c = await chats.getOrCreatePrivate(U.id, OWNER.id);
+  const sent = [];
+  for (const text of ['one', 'two', 'three']) {
+    sent.push((await messages.sendMessage(OWNER.id, c.id, { text })).id);
+  }
+  const forward = await messages.listMessages(U.id, c.id, { after: sent[0], limit: 1 });
+  assert.deepEqual(forward.messages.map(m => m.id), [sent[1]]);
+  assert.equal(forward.has_more, true);
+  const exact = await messages.listMessages(U.id, c.id, { after: sent[0], limit: 2 });
+  assert.deepEqual(exact.messages.map(m => m.id), [sent[2], sent[1]]);
+  assert.equal(exact.has_more, false);
+  const latest = await messages.listMessages(U.id, c.id, { limit: 2 });
+  assert.deepEqual(latest.messages.map(m => m.id), [sent[2], sent[1]]);
+  assert.equal(latest.has_more, true);
+});
+
+test('updates: a batch resolves a private peer once and keeps the classic shape', async (t) => {
+  await messages.sendMessage(U.id, CHAT.id, { text: 'hello' });
+  await flush();
+  const one = db.one;
+  let reads = 0;
+  t.mock.method(db, 'one', (...args) => {
+    if (args[0].includes('FROM chat_members m JOIN users u') && args[0].includes('u.first_name')) reads++;
+    return one.apply(db, args);
+  });
   await messages.sendMessage(U.id, CHAT.id, { text: '/start' });
   await flush();
   const ups = await classic.call(TOKEN, 'getUpdates', { offset: '0', timeout: '0' });
-  assert.ok(ups.length >= 1);
+  assert.ok(ups.length >= 2);
+  assert.equal(reads, 1);
   const m = ups[ups.length - 1].message;
   checkMessage(m);
   assert.equal(m.text, '/start');

@@ -106,6 +106,10 @@ const uniq = (id) => crypto.createHash('sha1').update(`tlv-file-${id}`).digest('
 
 async function fileFields(f) {
   if (!f || !f.file_id) return f;
+  if (f.width != null && f.height != null && f.duration != null) {
+    return { ...f, file_unique_id: uniq(f.file_id) };
+  }
+  // Older queued updates did not include the media dimensions.
   const row = await db.one('SELECT width, height, duration_sec FROM media WHERE id = $1', [Number(f.file_id)]).catch(() => null);
   return { ...f, file_unique_id: uniq(f.file_id), width: (row && row.width) || 0, height: (row && row.height) || 0, duration: (row && row.duration_sec) || 0 };
 }
@@ -245,7 +249,12 @@ async function resolveChatId(raw, botId) {
 async function classicChat(chat, botId, cache) {
   if (!chat || chat.id === undefined || !chat.type) return chat;
   const key = `${chat.id}`;
-  if (cache.has(key)) return cache.get(key);
+  // mapIds walks arrays concurrently. Share the pending lookup within this response.
+  if (!cache.has(key)) cache.set(key, resolveClassicChat(chat, botId));
+  return cache.get(key);
+}
+
+async function resolveClassicChat(chat, botId) {
   let out;
   if (chat.type === 'private') {
     const peer = await db.one(
@@ -259,7 +268,6 @@ async function classicChat(chat, botId, cache) {
   } else {
     out = { ...chat, id: toGroupId(chat.id), type: chat.type === 'group' ? 'supergroup' : chat.type };
   }
-  cache.set(key, out);
   return out;
 }
 

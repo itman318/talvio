@@ -357,8 +357,11 @@ async function sweep() {
   for (const r of rows) await deliverWebhook(r.user_id);
 }
 
-async function toBotMessage(m, chatRow, extra = {}) {
-  const from = m.sender_id ? await db.one('SELECT * FROM users WHERE id = $1', [m.sender_id]) : null;
+const senderSql = 'SELECT id, is_bot, first_name, last_name, username, phone FROM users WHERE id = $1';
+
+async function toBotMessage(m, chatRow, extra = {}, sender = null) {
+  const from = sender && Number(sender.id) === Number(m.sender_id)
+    ? sender : (m.sender_id ? await db.one(senderSql, [m.sender_id]) : null);
   const chat = { id: chatRow.id, type: chatRow.type };
   if (chatRow.type !== 'private') chat.title = chatRow.title;
   else if (from) Object.assign(chat, { first_name: from.first_name, last_name: from.last_name, username: from.username });
@@ -374,9 +377,10 @@ async function toBotMessage(m, chatRow, extra = {}) {
   if (m.album_id) out.media_group_id = m.album_id;
   if (m.topic_id) out.message_thread_id = Number(m.topic_id);
   if (m.media_id && ['image', 'video', 'voice', 'file'].includes(m.type)) {
-    const md = await db.one('SELECT id, mime, size_bytes, original_name FROM media WHERE id = $1', [m.media_id]);
+    const md = await db.one('SELECT id, mime, size_bytes, original_name, width, height, duration_sec FROM media WHERE id = $1', [m.media_id]);
     if (md) {
-      const file = { file_id: String(md.id), file_size: Number(md.size_bytes), mime_type: md.mime, file_name: md.original_name };
+      const file = { file_id: String(md.id), file_size: Number(md.size_bytes), mime_type: md.mime, file_name: md.original_name,
+        width: md.width || 0, height: md.height || 0, duration: md.duration_sec || 0 };
       const audio = m.type === 'file' && (m.meta?.bot_audio || md.mime.startsWith('audio/'));
       out[audio ? 'audio' : { image: 'photo', video: 'video', voice: 'voice', file: 'document' }[m.type]] = file;
     }
@@ -470,9 +474,11 @@ async function onNewMessage({ chatId, message, memberIds, senderId }) {
   if (!bots.length) return;
   const chat = await db.one('SELECT id, type, title FROM chats WHERE id = $1', [chatId]);
   if (!chat || chat.type === 'channel') return;
-  const sender = senderId ? await db.one('SELECT is_bot FROM users WHERE id = $1', [senderId]) : null;
+  const sender = senderId ? await db.one(senderSql, [senderId]) : null;
   if (sender && sender.is_bot) return; // bots don't see each other's messages
   const row = await db.one('SELECT * FROM messages WHERE id = $1', [message.id]);
+  if (!row) return; // deleted before this asynchronous listener read it
+  let sharedMessage;
   const text = String(row.text || '');
   const botfather = require('./botforge.service'); // eslint-disable-line global-require
   const idbot = require('./idbot.service'); // eslint-disable-line global-require
@@ -492,7 +498,9 @@ async function onNewMessage({ chatId, message, memberIds, senderId }) {
       continue;
     }
     if (chat.type === 'group' && b.group_privacy && !(await privacyLets(b.id, b.username, row))) continue;
-    await enqueue(b.id, { message: await toBotMessage(row, chat) });
+    // The serialized message is identical for all eligible recipients.
+    sharedMessage ??= await toBotMessage(row, chat, {}, sender);
+    await enqueue(b.id, { message: sharedMessage });
   }
 }
 
