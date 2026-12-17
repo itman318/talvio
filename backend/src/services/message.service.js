@@ -431,7 +431,7 @@ async function prepareMessage(userId, chat, body, internal = {}) {
       out.meta = { effect: v.oneOf(body.effect, EFFECTS, 'effect') };
     }
   } else if (type === 'poll') {
-    if (chat.type === 'private') throw badRequest('invalid_poll', 'Polls can be sent in groups and channels');
+    if (chat.type === 'private' && !internal.botPoll) throw badRequest('invalid_poll', 'Polls can be sent in groups and channels');
     out.poll = parsePoll(body.poll);
     out.text = out.poll.question;
   } else if (type === 'sticker' && body.anim) {
@@ -1687,9 +1687,10 @@ async function pollFor(userId, messageIdRaw) {
   return { m, chat, poll };
 }
 
-async function emitPoll(chat, messageId) {
+async function emitPoll(chat, messageId, answer = null) {
   const summary = (await loadPolls(BROADCAST_VIEWER, [messageId])).get(messageId);
   bus.emit('message:poll', { chatId: chat.id, messageId, poll: summary, memberIds: await chatService.memberIds(chat.id) });
+  if (summary) bus.emit('bot:poll', { messageId, summary, answer: summary.anonymous ? null : answer });
 }
 
 async function vote(userId, messageIdRaw, optionsRaw) {
@@ -1713,7 +1714,7 @@ async function vote(userId, messageIdRaw, optionsRaw) {
       await c.query('INSERT INTO poll_votes (poll_id, user_id, option_idx) VALUES ($1, $2, $3)', [poll.id, userId, o]);
     }
   });
-  await emitPoll(chat, m.id);
+  await emitPoll(chat, m.id, { userId, options });
   return (await loadPolls(userId, [m.id])).get(m.id);
 }
 

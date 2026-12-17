@@ -73,6 +73,8 @@ function message(m) {
 /** A stored update (v1 shape) as a v2 event. */
 function event(update, at) {
   const base = { event_id: Number(update.update_id), at: at ? new Date(at).toISOString() : new Date().toISOString() };
+  if (update.poll) return { ...base, kind: 'poll', poll: update.poll };
+  if (update.poll_answer) return { ...base, kind: 'poll_answer', poll_answer: update.poll_answer };
   if (update.callback_query) {
     const q = update.callback_query;
     return {

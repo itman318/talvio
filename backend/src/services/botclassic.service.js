@@ -471,7 +471,9 @@ const MAP = {
   sendPoll: async (t, p) => {
     const options = json(p.options);
     if (!Array.isArray(options)) throw badRequest('invalid_poll', 'Expected an array of poll options');
-    return message(await bot.callMethod(t, 'polls.send', { ...p, options: options.map(o => typeof o === 'string' ? o : o?.text || '') }));
+    const correct = json(p.correct_option_ids);
+    if (correct != null && (!Array.isArray(correct) || correct.length !== 1)) throw badRequest('invalid_poll', 'A quiz needs one correct answer');
+    return message(await bot.callMethod(t, 'polls.send', { ...p, correct_option_id: correct?.[0] ?? p.correct_option_id, options: options.map(o => typeof o === 'string' ? o : o?.text || '') }));
   },
   sendLocation: async (t, p) => message(await bot.callMethod(t, 'locations.send', p)),
   forwardMessage: async (t, p) => message(await bot.callMethod(t, 'messages.forward', p)),
