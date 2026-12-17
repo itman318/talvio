@@ -24,13 +24,13 @@
 </header>
 
 <div class="layout">
-<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="#sdk">SDKs &amp; migration</a><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
+<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="#academy">Developer Academy</a><a href="#invoices">Coin invoices</a><a href="#sdk">SDKs &amp; migration</a><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
 <main>
 <section class="hero" id="overview">
   <span class="eyebrow"><i></i> Bot API v2</span>
   <h1>Build bots people love to use</h1>
   <p>Bots are accounts run by your program. People chat with them, press their buttons, add them to groups and open their mini apps. Use any language — everything is a simple HTTPS call.</p>
-  <div class="cta"><a class="btn light" href="/developers/console/">Developer Console →</a><a class="btn ghost" href="#quick-start">Quick start</a></div>
+  <div class="cta"><a class="btn light" href="/developers/console/">Developer Console →</a><a class="btn ghost" href="/developers/store/">Bot Store</a><a class="btn ghost" href="#quick-start">Quick start</a></div>
   <div class="endpoint"><b>POST</b><span><span class="base"></span>/api/bots/v2/&lt;method&gt;</span></div>
 </section>
 
@@ -111,6 +111,33 @@ const genuine = (rawBody, header, secret) =&gt; {
   return !!header &amp;&amp; good.length === header.length &amp;&amp; crypto.timingSafeEqual(Buffer.from(good), Buffer.from(header));
 };</code></pre></div></div><div role="tabpanel" id="verify-2" aria-labelledby="verify-t2" hidden><div class="code"><pre><code data-lang="php">$good = 'sha256=' . hash_hmac('sha256', $raw, $secret);
 $genuine = hash_equals($good, $_SERVER['HTTP_X_HUSHAVIA_SIGNATURE'] ?? '');</code></pre></div></div></div>
+</section>
+
+<section>
+  <h2 id="academy">Developer Academy<a class="anchor" href="#academy" aria-label="Link to this section">#</a></h2>
+  <p>Build a bot from your first request to a verified listing. Each lesson ends with a check you can run yourself.</p>
+  <details open><summary><b>01 · Connect your first bot</b></summary>
+    <p>Open <a href="/developers/console/">Developer Console</a> and select New bot. Store the original keys privately. Under Settings create a 15-minute Inspect key, open Playground and run <code>profile.get</code>. Check that the username matches your bot.</p></details>
+  <details><summary><b>02 · Send a reply</b></summary>
+    <p>Download a <a href="#sdk">server SDK</a> and run its example with your native key. Start a private chat with your bot and send <code>/ping</code>. Expect one reply. If you get no reply, check Delivery for a configured webhook before starting another poller.</p></details>
+  <details><summary><b>03 · Launch a Mini App</b></summary>
+    <p>Open Apps &amp; sales and save an HTTPS URL. Open the bot menu in Hushavia. Extract <code>hushaviaData</code> from the URL fragment with <code>new URLSearchParams(location.hash.slice(1)).get('hushaviaData')</code>. Pass it to your own backend for <a href="#sdk">one-time validation</a>. Verify that the same login fails on a second attempt. Launch counts measure signed launch requests, not completed visits.</p></details>
+  <details><summary><b>04 · Verify and publish</b></summary>
+    <p>In Apps &amp; sales describe your bot and provide public evidence of ownership. HushaviaVerifyBot handles follow-up questions. After approval, select a category and save. Find the username in the <a href="/developers/store/">Bot Store</a>. To remove it, select Unlisted. Transferring a bot resets verification, listing and payment access.</p></details>
+  <details><summary><b>05 · Check your payment flow</b></summary>
+    <p>Use a test server and test balances. Create the same <a href="#invoices">invoice</a> twice with identical fields and verify that the ID stays the same. Confirm payment once. Check the paid amount on your server and process fulfillment once per invoice ID.</p></details>
+</section>
+<section>
+  <h2 id="invoices">Native coin invoices<a class="anchor" href="#invoices" aria-label="Link to this section">#</a></h2>
+  <p>For verified bots with payments enabled in Apps &amp; sales. The buyer must already have a private chat with the bot. The bot owner receives Hushavia Coins, an in-app balance. This flow does not handle card payments, bank payouts or cash withdrawals.</p>
+  <p>Call <code>invoice.create</code> with a full native key. Set <code>to</code> to a private conversation ID, <code>amount</code> to 1–100,000 whole coins, <code>title</code> to a short order description and <code>reference</code> to a unique order ID of up to 64 characters. Identical retries return the same invoice. Conflicting orders fail. Invoices expire after 30 minutes.</p>
+  <div class="code"><div class="bar"><span>Python · send a checkout link</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">def send_invoice(bot, chat_id, order_id):
+    bill = bot.call("invoice.create", to=chat_id, title="Workshop",
+                    amount=20, reference=order_id)
+    if bill["status"] == "pending":
+        bot.link(chat_id, "Workshop · 20 coins", "Review invoice", bill["url"])
+    return bill["id"]</code></pre></div>
+  <p>The buyer signs in to Hushavia Web and confirms the amount. Query <code>invoice.get</code> with the original <code>reference</code> from your server. Compare the returned ID, reference, currency and amount with your order. Fulfill only when <code>status</code> is <code>paid</code>. Other states are <code>pending</code> and <code>expired</code>. Save the ID with a unique constraint to prevent duplicate fulfillment. Never rely on a buyer’s screenshot or browser redirect.</p>
 </section>
 
 <section>

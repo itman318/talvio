@@ -140,6 +140,42 @@ async function login(phone, first) {
   await consoleTab.screenshot({ path: `${OUT}/web-console-desktop.png` });
   await consoleTab.click('#inspect');
   await consoleTab.waitForSelector('text=No failed events on record.');
+  await consoleTab.setViewportSize({ width: 380, height: 820 });
+  await consoleTab.click('[data-tab=apps]');
+  await consoleTab.fill('#appUrl', 'https://example.com/launch');
+  await consoleTab.click('#mini button');
+  await consoleTab.waitForSelector('#notice:has-text("Mini App menu saved")');
+  await consoleTab.screenshot({ path: OUT + '/web-apps.png', fullPage:true });
+  await consoleTab.goto(BASE + '/developers/store/');
+  await consoleTab.fill('#query','phase3_store_test');
+  await consoleTab.click('#search button');
+  await consoleTab.waitForSelector('#note:has-text("No verified bots found")');
+  if (await consoleTab.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Store overflow');
+  await consoleTab.screenshot({ path: OUT + '/web-store.png', fullPage:true });
+  const demoBill = {id:'00000000-0000-4000-8000-000000000001',status:'pending',bot:'example_bot',recipient:'demo',
+    reference:'Workshop-01',amount:20,title:'Example workshop',expires_at:new Date(Date.now()+1800000).toISOString()};
+  let payments = 0;
+  await consoleTab.route('**/api/bots/invoices/**', async route => {
+    if (route.request().method() === 'POST') {
+      payments++;
+      if (route.request().postDataJSON().amount !== 20) throw Error('Wrong confirmation amount');
+      demoBill.status = 'paid';
+      demoBill.paid_at = new Date().toISOString();
+    }
+    await route.fulfill({json:demoBill});
+  });
+  await consoleTab.goto(BASE + '/developers/store/#pay=' + demoBill.id);
+  await consoleTab.click('#review');
+  await consoleTab.click('#cancel');
+  if (payments) throw Error('Payment before confirmation');
+  await consoleTab.click('#review');
+  await consoleTab.screenshot({ path: OUT + '/web-checkout-demo.png' });
+  await consoleTab.click('#pay');
+  await consoleTab.waitForSelector('#note:has-text("Payment complete")');
+  if (payments !== 1) throw Error('Wrong payment count');
+  await consoleTab.goto(BASE + '/developers/#academy');
+  await consoleTab.waitForSelector('#academy');
+  console.log('PASS Mini App menu, mobile store search and Academy');
   await consoleTab.close();
   console.log('PASS developer console: web session, create, analytics, v2 profile, settings and delivery');
 

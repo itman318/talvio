@@ -1,0 +1,15 @@
+.hero{background:radial-gradient(circle at 90% -65%,#ffffff45 0 36%,transparent 36.2% 43%,#ffffff20 43.2% 55%,transparent 55.2%),linear-gradient(115deg,#362179,#7451eb);border-radius:24px;padding:clamp(22px,5vw,55px);color:white}
+.hero h1{font-size:clamp(30px,5vw,48px);margin:15px 0 8px}
+.hero p,.hero .tag{color:#eeeaff}
+form{display:grid;grid-template-columns:minmax(0,1fr) 195px auto;gap:10px;margin-top:25px;color:var(--ink)}
+form button.primary{background:#251856}
+#note{margin:22px 0}
+#items{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+article{display:flex;flex-direction:column;align-items:flex-start;overflow-wrap:anywhere}
+article p{white-space:pre-line;margin:16px 0}
+article a{margin-top:auto}article h2{margin:16px 0 3px}
+#next{margin-top:22px}
+#invoice{width:min(100%,490px);margin:auto;overflow-wrap:anywhere}
+#invoice h1{margin:14px 0 22px}#invoice button{width:100%}
+#invoice p{margin:16px 0}
+@media(max-width:650px){form{grid-template-columns:minmax(0,1fr) auto}input{grid-column:1/-1}form input,form select{font-size:16px}}

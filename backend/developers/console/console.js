@@ -121,6 +121,57 @@ async function start(id) {
 }
 const row = (label, value) => `<div class="row"><span class="muted">${esc(label)}</span><b>${esc(value)}</b></div>`;
 const card = (label, n) => `<div class="panel"><small>${label}</small><b>${fmt(n)}</b></div>`;
+function dashboard(s, stamp) {
+  const b = selected;
+  const path = 'bots/' + b.id;
+  const percent = Number(s.issued) ? Math.round(100 * s.paid / s.issued) + '%' : '—';
+  $('content').innerHTML = `<div class="stats">${card('Messages sent',s.sent)}${card('Chats reached',s.reached)}${card('Mini App launches',s.launches)}${card('Data submissions',s.submissions)}</div>
+    <div class="split"><form class="panel" id="mini"><h2>Mini App</h2><p>Set the page that opens from your bot’s menu. Clear the URL to remove it.</p>
+    <label class="field">App URL<input type="url" id="appUrl" maxlength="500" placeholder="https://example.com/app" value="${esc(b.menu_url)}"></label>
+    <div class="actions"><button class="primary">Save menu</button><a href="/developers/#sdk">Login guide ↗</a></div></form>
+    <section class="panel"><h2>Coin invoices</h2>${row('Issued',fmt(s.issued))}${row('Paid',fmt(s.paid))}${row('Payment rate',percent)}${row('Coins earned',fmt(s.earned))}
+    <a href="/developers/#invoices">Integration guide ↗</a></section></div>
+    <div class="split"><section class="panel"><h2>Verification &amp; distribution</h2>
+    ${s.is_verified ? `<span class="badge">✓ Verified</span><form id="listing"><label class="field">Bot Store category<select id="category"><option value="">Unlisted</option>
+      ${s.categories.map(x=>`<option ${s.store_category===x?'selected':''}>${esc(x)}</option>`).join('')}</select></label>
+      <label class="check"><input type="checkbox" id="payments" ${s.accept_coins?'checked':''}>Accept Hushavia Coins from customers</label>
+      <p>Payments go to your account. Turning this off blocks unpaid invoices.</p><button>Save preferences</button></form>`
+      : s.review==='open' ? '<p>In review. Check HushaviaVerifyBot for follow-up questions.</p>' :
+      `<p>Verification is required for public listings and coin invoices. Your account must meet the verification requirements.</p>
+      <form id="review"><label class="field">Describe the bot and include public evidence of ownership<textarea id="details" required minlength="20" maxlength="1000"></textarea></label>
+      <p>Do not include credentials or private documents.</p><button>Request verification</button></form>`}
+    </section><section class="panel"><h2>Resources</h2><p><a href="/developers/store/">Explore the Bot Store →</a></p><a href="/developers/#academy">Developer Academy →</a></section></div>`;
+  function bind(id, action) {
+    if (!$(id)) return;
+    $(id).onsubmit = async e => {
+      e.preventDefault();
+      const button = e.target.querySelector('button');
+      button.disabled = true;
+      try {
+        const message = await action();
+        if (stamp === version) notice(message);
+      } catch (err) { if (stamp === version) notice(err.message,true); }
+      finally { button.disabled = false; }
+    };
+  }
+  bind('mini', async () => {
+    const url = $('appUrl').value.trim();
+    if (url && new URL(url).protocol !== 'https:') throw Error('Use an HTTPS address.');
+    const updated = await request(path,{menu_url:url || null},null,'PATCH');
+    if (stamp === version) Object.assign(b,updated);
+    return 'Mini App menu saved.';
+  });
+  bind('listing', async () => {
+    await request(path+'/publish',{category:$('category').value || null,payments:$('payments').checked});
+    return 'Preferences saved.';
+  });
+  bind('review', async () => {
+    const result = await request(path+'/review',{details:$('details').value});
+    if (stamp === version) $('review').textContent = 'In review · ' + result.code;
+    return 'Request sent.';
+  });
+}
+
 function overview(s) {
   const total = s.daily.reduce((n,d) => n + d.sent, 0);
   const max = Math.max(...s.daily.map(d => d.sent),1);
@@ -233,6 +284,13 @@ async function render(quiet = false) {
   if (tab === 'api') return playground();
   if (!quiet) notice('Loading activity…');
   try {
+    if (tab === 'apps') {
+      const data = await request('bots/' + selected.id + '/dashboard');
+      if (version !== stamp) return;
+      dashboard(data,stamp);
+      notice('Last 30 days · Mini App counts use UTC calendar days.');
+      return;
+    }
     const stats = await request('bots/' + selected.id + '/console');
     if (version !== stamp) return;
     if (tab === 'overview') overview(stats); else delivery(stats);

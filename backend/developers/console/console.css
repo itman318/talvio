@@ -74,3 +74,4 @@ dialog .actions{margin-top:20px;justify-content:flex-end}
   nav{justify-content:space-between;gap:8px}nav button{font-size:13px}.stats b{font-size:26px}
   .day,.day small,.day strong{font-size:11px}.chart{gap:1%}.row{font-size:13px}
 }
+nav button{white-space:nowrap} @media(max-width:560px){nav{display:flex;justify-content:flex-start;gap:0 17px;flex-wrap:wrap}nav button{padding:8px 0}}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Bot Store · Hushavia</title>
+<link rel="icon" href="/web/icon.svg">
+<link rel="stylesheet" href="../console/console.css">
+<link rel="stylesheet" href="store.css">
+<script defer src="store.js"></script>
+</head>
+<body>
+<header><div class="wrap top"><a class="brand" href="/"><img src="/web/icon.svg" width="34" height="34" alt="">Hushavia</a><span class="sep">/</span><a href="/developers/store/">Bot Store</a><a class="docs" href="/developers/console/">Developer Console ↗</a></div></header>
+<main class="wrap">
+<section id="browse">
+<div class="hero"><span class="tag">HUSHAVIA &nbsp; / &nbsp; DISCOVER</span>
+<h1>Find a verified bot</h1><p>Search by name, username or what you want to do.</p>
+<form id="search"><input id="query" maxlength="60" type="search" aria-label="Search bots" placeholder="Search bots"><select id="category" aria-label="Category"><option value="">All categories</option></select><button class="primary">Search</button></form></div>
+</section>
+<p id="note" role="status"></p>
+<div id="login" class="panel" hidden><h2>Continue with Hushavia</h2><p>Sign in to Hushavia Web in this browser, then return here.</p><div class="actions"><a class="primary button" href="/web/" target="_blank" rel="noopener">Open Hushavia Web ↗</a><button id="again">Continue</button></div></div>
+<div id="items"></div>
+<button id="next" hidden>Show more</button>
+<dialog id="confirm"><h2>Confirm payment</h2><p id="summary"></p><div class="actions"><button id="cancel">Cancel</button><button class="primary" id="pay">Pay now</button></div></dialog>
+<noscript>Enable JavaScript to browse bots or review an invoice.</noscript>
+</main></body></html>
