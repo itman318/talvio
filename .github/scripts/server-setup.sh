@@ -377,7 +377,7 @@ write_dev_block() { # $1 = with https (the certificate covers it)
     echo 'server {'
     echo '    listen 80;'
     echo '    listen [::]:80;'
-    if [ "$1" = tls ]; then
+    if [ "${1:-}" = tls ]; then
       echo '    listen 443 ssl http2;'
       echo '    listen [::]:443 ssl http2;'
       echo '    ssl_certificate /etc/letsencrypt/live/hushavia.com/fullchain.pem;'
