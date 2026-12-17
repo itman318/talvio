@@ -34,7 +34,8 @@ async function login(phone, first) {
   await call('POST', `/chats/${chat.id}/messages`, { text: 'Web pe aa gaye?' }, friend.token);
 
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const webContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await webContext.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -98,7 +99,7 @@ async function login(phone, first) {
 
   // Use the web session in a second tab. Never put credentials in the test
   // output, screenshots or URLs.
-  const consoleTab = await page.context().newPage();
+  const consoleTab = await webContext.newPage();
   consoleTab.on('pageerror', e => errors.push(e.message));
   consoleTab.setDefaultTimeout(12000);
   await consoleTab.setViewportSize({ width: 380, height: 820 });
