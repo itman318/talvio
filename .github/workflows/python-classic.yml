@@ -1,37 +1,14 @@
-name: Python Classic checks
+name: Console browser checks
 on:
   push:
     branches: [qa/console-owners]
 permissions:
   contents: read
-
 jobs:
-  test:
+  web:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: chat
-          POSTGRES_PASSWORD: chat
-          POSTGRES_DB: chatapp
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U chat" --health-interval 5s --health-timeout 5s --health-retries 10
-    defaults:
-      run:
-        working-directory: backend
-    env:
-      PGPASSWORD: chat
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-
-      - run: npm install --no-audit --no-fund --omit=optional
-      - name: Classic database tests
-        run: |
-          psql -h localhost -U chat -d chatapp -c 'CREATE DATABASE chatapp_test'
-          TEST_DATABASE_URL=postgres://chat:chat@localhost:5432/chatapp_test node --test test/botclassic.test.js
+      - run: pip install playwright
+      - working-directory: backend
+        run: python test/e2e/console_test.py
