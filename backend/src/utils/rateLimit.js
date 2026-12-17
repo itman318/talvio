@@ -28,6 +28,18 @@ function enforce(key, limit, windowMs, message) {
   if (!r.allowed) throw tooMany(r.retryAfterSec, message);
 }
 
+/** Counts n hits at once; throws 429 (counting none) when they don't all fit in the window. */
+function enforceMany(key, n, limit, windowMs, message) {
+  const now = Date.now();
+  let b = buckets.get(key);
+  if (!b || b.resetAt <= now) {
+    b = { count: 0, resetAt: now + windowMs };
+    buckets.set(key, b);
+  }
+  if (b.count + n > limit) throw tooMany(Math.max(1, Math.ceil((b.resetAt - now) / 1000)), message);
+  b.count += n;
+}
+
 /** True when the key is already over its limit (does not count a hit). */
 function blocked(key, limit) {
   const b = buckets.get(key);
@@ -44,4 +56,4 @@ const sweeper = setInterval(() => {
 }, 60 * 1000);
 sweeper.unref();
 
-module.exports = { hit, enforce, reset, blocked };
+module.exports = { hit, enforce, enforceMany, reset, blocked };

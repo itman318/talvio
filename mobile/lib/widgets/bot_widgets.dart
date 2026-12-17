@@ -12,6 +12,7 @@ import '../models/models.dart';
 import '../screens/chat_screen.dart';
 import '../theme/brand.dart';
 import '../utils/format.dart';
+import 'bot_invoice_sheet.dart';
 
 /// Inline buttons under a bot's message.
 class InlineKeyboard extends StatelessWidget {
@@ -165,7 +166,13 @@ class _KeyButtonState extends State<_KeyButton> {
 }
 
 /// A bot's mini app (web page) inside the app. The page gets signed user data in
-/// `location.hash` (#hushaviaData=…) and `window.Hushavia`: { initData, user, close(), sendData(text) }.
+/// `location.hash` (#hushaviaData=…) and `window.Hushavia` (version 2):
+///   initData, user, colorScheme ("light"/"dark"), theme {bg, secondary_bg, text, hint, link, button, button_text},
+///   close(), sendData(text), openLink(url), openInvoice(linkOrId, callback(status)),
+///   haptic("light"|"medium"|"heavy"|"success"|"error"|"selection"),
+///   BackButton { isVisible, show(), hide(), onClick(cb), offClick(cb) },
+///   onEvent(name, cb) / offEvent(name, cb) — "backButtonClicked", "invoiceClosed" {id, status}, "themeChanged".
+/// Only the mini app's own https site gets the data and the bridge.
 class MiniAppScreen extends StatefulWidget {
   const MiniAppScreen({super.key, required this.botId, required this.url, required this.title});
   final int botId;
@@ -181,6 +188,8 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
   String? _error;
   int _progress = 0;
   String? _origin; // the mini app's own site: only it gets the signed data and the bridge
+  bool _backVisible = false; // the page asked for a back button: Back goes to the page, not out
+  bool _invoiceOpen = false;
 
   static String _originOf(Uri u) => '${u.scheme}://${u.host}:${u.hasPort ? u.port : 443}';
   bool _sameSite(String? url) {
@@ -205,11 +214,7 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
       if (uri.scheme != 'https' || uri.host.isEmpty) throw const FormatException('bad url');
       _origin = _originOf(uri);
       final target = uri.replace(fragment: 'hushaviaData=${Uri.encodeComponent(init)}');
-      final js = 'window.Hushavia = { initData: ${jsonEncode(init)}, user: ${jsonEncode(Uri.splitQueryString(init)['user'] ?? '{}')}, '
-          'close: function(){ HushaviaBridge.postMessage(JSON.stringify({type:"close"})); }, '
-          'sendData: function(d){ HushaviaBridge.postMessage(JSON.stringify({type:"send_data", data: String(d)})); } }; '
-          'try { window.Hushavia.user = JSON.parse(window.Hushavia.user); } catch(e) {} '
-          'window.dispatchEvent(new Event("chatappready"));';
+      final js = _bridgeJs(init);
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..addJavaScriptChannel('HushaviaBridge', onMessageReceived: (msg) => _onBridge(msg.message))
@@ -236,6 +241,72 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
     }
   }
 
+  Map<String, String> _theme() {
+    final t = Theme.of(context);
+    String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+    return {
+      'bg': hex(t.scaffoldBackgroundColor),
+      'secondary_bg': hex(t.colorScheme.surfaceContainerHighest),
+      'text': hex(t.colorScheme.onSurface),
+      'hint': hex(t.hintColor),
+      'link': hex(Brand.primary),
+      'button': hex(Brand.primary),
+      'button_text': '#ffffff',
+    };
+  }
+
+  String _bridgeJs(String init) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final user = Uri.splitQueryString(init)['user'] ?? '{}';
+    return '''(function(){
+  if (window.Hushavia && window.Hushavia.version === "2") return;
+  var post = function(o){ HushaviaBridge.postMessage(JSON.stringify(o)); };
+  var handlers = {}; var invoiceCbs = {};
+  var H = {
+    version: "2", platform: "android",
+    initData: ${jsonEncode(init)},
+    user: (function(){ try { return JSON.parse(${jsonEncode(user)}); } catch(e) { return {}; } })(),
+    colorScheme: ${jsonEncode(dark ? 'dark' : 'light')},
+    theme: ${jsonEncode(_theme())},
+    ready: function(){},
+    close: function(){ post({type:"close"}); },
+    sendData: function(d){ post({type:"send_data", data: String(d)}); },
+    openLink: function(u){ post({type:"open_link", url: String(u)}); },
+    openInvoice: function(ref, cb){ var id = String(ref).split("#pay=").pop(); if (cb) invoiceCbs[id] = cb; post({type:"open_invoice", id: id}); },
+    haptic: function(kind){ post({type:"haptic", kind: String(kind || "light")}); },
+    onEvent: function(n, cb){ (handlers[n] = handlers[n] || []).push(cb); },
+    offEvent: function(n, cb){ handlers[n] = (handlers[n] || []).filter(function(f){ return f !== cb; }); },
+    _emit: function(n, data){
+      if (n === "invoiceClosed" && data && invoiceCbs[data.id]) { var f = invoiceCbs[data.id]; delete invoiceCbs[data.id]; try { f(data.status); } catch(e) {} }
+      (handlers[n] || []).slice().forEach(function(f){ try { f(data); } catch(e) {} });
+    }
+  };
+  H.BackButton = {
+    isVisible: false,
+    show: function(){ H.BackButton.isVisible = true; post({type:"back_button", visible: true}); },
+    hide: function(){ H.BackButton.isVisible = false; post({type:"back_button", visible: false}); },
+    onClick: function(cb){ H.onEvent("backButtonClicked", cb); },
+    offClick: function(cb){ H.offEvent("backButtonClicked", cb); }
+  };
+  window.Hushavia = H;
+  window.dispatchEvent(new Event("hushaviaready"));
+  window.dispatchEvent(new Event("chatappready"));
+})();''';
+  }
+
+  void _emit(String name, [Object? data]) {
+    _controller?.runJavaScript('window.Hushavia && window.Hushavia._emit(${jsonEncode(name)}, ${jsonEncode(data)});');
+  }
+
+  /// Back (the arrow or the phone's Back): to the page while it shows its own back button.
+  void _back() {
+    if (_backVisible) {
+      _emit('backButtonClicked');
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
   Future<void> _onBridge(String raw) async {
     Map<String, dynamic> m;
     try {
@@ -247,9 +318,33 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
     // only the mini app's own site may close it or send data as the bot's button
     if (!_sameSite(await _controller?.currentUrl())) return;
     if (!mounted) return;
-    if (m['type'] == 'close') {
+    final type = m['type'];
+    if (type == 'close') {
       Navigator.pop(context);
-    } else if (m['type'] == 'send_data') {
+    } else if (type == 'back_button') {
+      setState(() => _backVisible = m['visible'] == true);
+    } else if (type == 'haptic') {
+      switch ('${m['kind']}') {
+        case 'heavy' || 'error':
+          HapticFeedback.heavyImpact();
+        case 'medium' || 'success':
+          HapticFeedback.mediumImpact();
+        case 'selection':
+          HapticFeedback.selectionClick();
+        default:
+          HapticFeedback.lightImpact();
+      }
+    } else if (type == 'open_link') {
+      final u = Uri.tryParse('${m['url']}');
+      if (u != null && (u.scheme == 'https' || u.scheme == 'http')) launchUrl(u, mode: LaunchMode.externalApplication);
+    } else if (type == 'open_invoice') {
+      final id = '${m['id']}';
+      if (_invoiceOpen || !RegExp(r'^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$').hasMatch(id)) return;
+      _invoiceOpen = true;
+      final status = await showBotInvoice(context, id);
+      _invoiceOpen = false;
+      if (mounted) _emit('invoiceClosed', {'id': id, 'status': status});
+    } else if (type == 'send_data') {
       try {
         await context.read<AppServices>().api.post('/bots/${widget.botId}/web-app-data', {'data': '${m['data']}', 'button_text': widget.title});
         if (mounted) Navigator.pop(context);
@@ -261,8 +356,23 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // the theme changed while the app is open (light ↔ dark): the page hears of it
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (_lastDark != null && _lastDark != dark && _controller != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _controller?.runJavaScript('if (window.Hushavia) { window.Hushavia.colorScheme = ${jsonEncode(dark ? 'dark' : 'light')}; '
+            'window.Hushavia.theme = ${jsonEncode(_theme())}; window.Hushavia._emit("themeChanged"); }');
+      });
+    }
+    _lastDark = dark;
+    return PopScope(
+      canPop: !_backVisible,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
       appBar: AppBar(
+        leading: IconButton(icon: Icon(_backVisible ? Icons.arrow_back_rounded : Icons.close_rounded), onPressed: _back),
         title: Text(widget.title),
         actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: () => _controller?.reload())],
         bottom: _progress > 0 && _progress < 100
@@ -274,8 +384,11 @@ class _MiniAppScreenState extends State<MiniAppScreen> {
           : _controller == null
               ? const Center(child: CircularProgressIndicator())
               : WebViewWidget(controller: _controller!),
+      ),
     );
   }
+
+  bool? _lastDark;
 }
 
 /// Shown in an empty chat with a bot: what it does + START.

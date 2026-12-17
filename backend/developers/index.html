@@ -24,7 +24,7 @@
 </header>
 
 <div class="layout">
-<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="#academy">Developer Academy</a><a href="#invoices">Coin invoices</a><a href="#sdk">SDKs &amp; migration</a><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
+<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="#academy">Developer Academy</a><a href="#miniapps">Mini Apps</a><a href="#invoices">Coin invoices</a><a href="#login">Login with Hushavia</a><a href="#sdk">SDKs &amp; migration</a><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
 <main>
 <section class="hero" id="overview">
   <span class="eyebrow"><i></i> Bot API v2</span>
@@ -128,6 +128,35 @@ $genuine = hash_equals($good, $_SERVER['HTTP_X_HUSHAVIA_SIGNATURE'] ?? '');</cod
     <p>Use a test server and test balances. Create the same <a href="#invoices">invoice</a> twice with identical fields and verify that the ID stays the same. Confirm payment once. Check the paid amount on your server and process fulfillment once per invoice ID.</p></details>
 </section>
 <section>
+  <h2 id="miniapps">Mini Apps<a class="anchor" href="#miniapps" aria-label="Link to this section">#</a></h2>
+  <p>A mini app is your own HTTPS web page that opens inside Hushavia from the bot's menu button or a button with <code>app</code>. Hushavia adds <code>window.Hushavia</code> to your page (only on your page's own site). Include the helper and use the same code in the app and in a browser:</p>
+  <div class="code"><div class="bar"><span>HTML · mini app</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="html">&lt;script src="https://hushavia.com/developers/sdk/hushavia-webapp.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+HushaviaApp.ready(function (app) {
+  document.body.style.background = app.theme.bg;      // match the app's colours
+  document.body.style.color = app.theme.text;
+  fetch('/login', { method: 'POST', body: app.initData }); // check it on YOUR server first
+
+  app.BackButton.show();                                // Back goes to your page now
+  app.BackButton.onClick(function () { history.back(); });
+
+  buyButton.onclick = async function () {
+    const bill = await (await fetch('/order', { method: 'POST' })).json(); // your server calls invoice.create
+    app.openInvoice(bill.url, function (status) {      // "paid", "cancelled", "expired", "failed"
+      if (status === 'paid') showThanks();             // still confirm with invoice.get on your server
+    });
+  };
+});
+&lt;/script&gt;</code></pre></div>
+  <ul>
+    <li><code>initData</code>, <code>user</code> — the signed launch data and who opened the app. Trust it only after your server validates <code>initData</code> once.</li>
+    <li><code>colorScheme</code> (<code>light</code>/<code>dark</code>) and <code>theme</code> — <code>bg</code>, <code>secondary_bg</code>, <code>text</code>, <code>hint</code>, <code>link</code>, <code>button</code>, <code>button_text</code>. The <code>themeChanged</code> event says when they change.</li>
+    <li><code>BackButton.show()</code> / <code>hide()</code> / <code>onClick(cb)</code> — while shown, the arrow and the phone's Back go to your page instead of closing the app.</li>
+    <li><code>openInvoice(urlOrId, cb)</code> — the buyer pays your <a href="#invoices">coin invoice</a> without leaving the app. <code>cb</code> gets how it ended.</li>
+    <li><code>openLink(url)</code> opens the browser. <code>haptic(kind)</code> — <code>light</code>, <code>medium</code>, <code>heavy</code>, <code>success</code>, <code>error</code>, <code>selection</code>.</li>
+    <li><code>sendData(text)</code> sends text to your bot as the button's answer and closes the app. <code>close()</code> just closes it.</li>
+  </ul>
+
   <h2 id="invoices">Native coin invoices<a class="anchor" href="#invoices" aria-label="Link to this section">#</a></h2>
   <p>For verified bots with payments enabled in Apps &amp; sales. The buyer must already have a private chat with the bot. The bot owner receives Hushavia Coins, an in-app balance. This flow does not handle card payments, bank payouts or cash withdrawals.</p>
   <p>Call <code>invoice.create</code> with a full native key. Set <code>to</code> to a private conversation ID, <code>amount</code> to 1–100,000 whole coins, <code>title</code> to a short order description and <code>reference</code> to a unique order ID of up to 64 characters. Identical retries return the same invoice. Conflicting orders fail. Invoices expire after 30 minutes.</p>

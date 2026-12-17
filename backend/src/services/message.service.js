@@ -891,12 +891,24 @@ async function assertCanSendVoice(userId, chat) {
   throw forbidden('privacy_voice', `${(peer && peer.first_name) || 'This user'} doesn’t accept voice and video messages from you`);
 }
 
+/**
+ * How many messages a bot may put into one conversation a minute (forwards and copies count each
+ * message) — so a bot, or a stolen bot key, can't flood a chat however many calls it makes.
+ */
+const BOT_PER_CHAT_MINUTE = { private: 30, group: 20, channel: 20 };
+function botPace(sender, chat, n = 1) {
+  if (!sender || !sender.is_bot) return;
+  rateLimit.enforceMany(`botchat:${sender.id}:${chat.id}`, n, BOT_PER_CHAT_MINUTE[chat.type] || 20, 60 * 1000,
+    'Too many messages in this chat — the bot can send more in a minute');
+}
+
 async function sendMessage(userId, chatIdRaw, body = {}, internal = {}) {
   if (!internal.skipRateLimit) rateLimit.enforce(`msg:${userId}`, 30, 10 * 1000, 'You are sending messages too fast');
   const chat = await chatService.requireMember(chatIdRaw, userId);
   await assertCanSend(userId, chat, { comment: !!body.thread_id });
   if (body.type === 'voice' || body.type === 'video_note') await assertCanSendVoice(userId, chat);
   const sender = await db.one('SELECT * FROM users WHERE id = $1', [userId]);
+  if (!internal.delivery && !internal.skipRateLimit) botPace(sender, chat);
   if (chat.slow_mode_sec > 0 && chat.type === 'group' && !chatService.ADMIN_ROLES.includes(chat.my_role) && !body.schedule_at) {
     const last = await db.one(
       `SELECT created_at FROM messages WHERE chat_id = $1 AND sender_id = $2 AND type <> 'system' ORDER BY id DESC LIMIT 1`,
@@ -1050,7 +1062,8 @@ async function forwardMessages(userId, body = {}, { copy = false, collectIds = f
   const targets = v.idList(body.to_chat_ids, 'to_chat_ids', 10);
   if (!ids.length || !targets.length) throw badRequest('invalid_input', 'Nothing to forward');
   rateLimit.enforce(`fwd:${userId}`, 20, 60 * 1000, 'You are forwarding too fast');
-  moderation.assertNotRestricted(await db.one('SELECT * FROM users WHERE id = $1', [userId]));
+  const forwarder = await db.one('SELECT * FROM users WHERE id = $1', [userId]);
+  moderation.assertNotRestricted(forwarder);
 
   const rows = await db.many(
     `SELECT m.* FROM messages m
@@ -1080,6 +1093,7 @@ async function forwardMessages(userId, body = {}, { copy = false, collectIds = f
         && Date.now() - new Date(chat.my_joined_at).getTime() < 24 * 3600 * 1000) {
       throw forbidden('new_member_limits', 'New members can forward messages here after 24 hours');
     }
+    botPace(forwarder, chat, rows.length);
     // the group's rules apply to forwarded messages too (links, banned words, media…)
     if (chat.type === 'group' && !chatService.ADMIN_ROLES.includes(chat.my_role)) {
       if (chat.slow_mode_sec > 0) {

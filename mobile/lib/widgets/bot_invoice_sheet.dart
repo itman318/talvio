@@ -11,17 +11,23 @@ final _invoiceLink = RegExp(r'^https?://(?:www\.)?hushavia\.com/developers/store
 String? invoiceIdFromLink(String link) => _invoiceLink.firstMatch(link.trim())?.group(1);
 
 /// A bot's coin invoice, paid right here in the app: what it is, from which bot, how much, one
-/// confirm. (On the web the same link opens the store page.)
-Future<void> showBotInvoice(BuildContext context, String id) => showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _InvoiceSheet(id: id),
-    );
+/// confirm. (On the web the same link opens the store page.) Returns how it ended: "paid",
+/// "cancelled" (closed unpaid), "expired", "refunded" or "failed".
+Future<String> showBotInvoice(BuildContext context, String id) async {
+  var last = 'cancelled';
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => _InvoiceSheet(id: id, onStatus: (s) => last = s),
+  );
+  return last == 'pending' ? 'cancelled' : last;
+}
 
 class _InvoiceSheet extends StatefulWidget {
-  const _InvoiceSheet({required this.id});
+  const _InvoiceSheet({required this.id, required this.onStatus});
   final String id;
+  final ValueChanged<String> onStatus;
   @override
   State<_InvoiceSheet> createState() => _InvoiceSheetState();
 }
@@ -39,9 +45,11 @@ class _InvoiceSheetState extends State<_InvoiceSheet> {
 
   Future<void> _load() async {
     try {
-      final r = await context.read<AppServices>().api.get('/bots/invoices/${widget.id}');
-      if (mounted) setState(() => _r = Map<String, dynamic>.from(r as Map));
+      final r = Map<String, dynamic>.from(await context.read<AppServices>().api.get('/bots/invoices/${widget.id}') as Map);
+      widget.onStatus('${r['status']}');
+      if (mounted) setState(() => _r = r);
     } catch (e) {
+      widget.onStatus('failed');
       if (mounted) setState(() => _error = friendlyError(e));
     }
   }
@@ -50,8 +58,9 @@ class _InvoiceSheetState extends State<_InvoiceSheet> {
     final r = _r!;
     setState(() => _paying = true);
     try {
-      final paid = await context.read<AppServices>().api.post('/bots/invoices/${widget.id}/pay', {'amount': r['amount'], 'confirm': true});
-      if (mounted) setState(() => _r = Map<String, dynamic>.from(paid as Map));
+      final paid = Map<String, dynamic>.from(await context.read<AppServices>().api.post('/bots/invoices/${widget.id}/pay', {'amount': r['amount'], 'confirm': true}) as Map);
+      widget.onStatus('${paid['status']}');
+      if (mounted) setState(() => _r = paid);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {

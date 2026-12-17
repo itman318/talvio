@@ -882,3 +882,15 @@ test('bot review, opt-in discovery, coin checkout concurrency and transfer', asy
   assert.equal((await platform.dashboard(buyer,bot.id)).is_verified,false);
   await assert.rejects(platform.checkout(buyer,next.id,confirm),{status:404});
 });
+
+test('a bot can put at most 30 messages a minute into one private chat (copies count each one)', async () => {
+  rateLimit.reset();
+  const one = await classic.call(TOKEN, 'sendMessage', { chat_id: U.id, text: 'pace 1' });
+  for (let i = 2; i <= 28; i += 1) await classic.call(TOKEN, 'sendMessage', { chat_id: U.id, text: `pace ${i}` });
+  // 28 sent: a copy of 3 doesn't fit, nothing of it is sent; a copy of 2 does
+  await assert.rejects(classic.call(TOKEN, 'copyMessages', { chat_id: U.id, from_chat_id: U.id, message_ids: JSON.stringify([one.message_id, one.message_id + 1, one.message_id + 2]) }),
+    (e) => classic.errorBody(e).status === 429);
+  await classic.call(TOKEN, 'copyMessages', { chat_id: U.id, from_chat_id: U.id, message_ids: JSON.stringify([one.message_id, one.message_id + 1]) });
+  await assert.rejects(classic.call(TOKEN, 'sendMessage', { chat_id: U.id, text: 'one too many' }), (e) => classic.errorBody(e).status === 429);
+  rateLimit.reset();
+});
