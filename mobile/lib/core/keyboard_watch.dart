@@ -66,6 +66,15 @@ class KeyboardWatch {
   static const _gapKey = 'keyboard_gap_v1';
   static bool _moving = false; // between Android's start and end of a keyboard slide
   static bool get moving => _moving;
+
+  // ---- the slide in progress, as Android announced it: the box is placed where the keyboard is in
+  // the same frame (a little ahead, for the frame Flutter shows next), not a frame behind it
+  static _Slide? _slide;
+  static const _lead = 16.0; // ms: Flutter's frame reaches the screen about one frame later
+  /// The keyboard's top above the screen's edge right now (dp), while a slide is under way; null otherwise.
+  /// Ticks when a keyboard slide begins.
+  static final slide = ValueNotifier<int>(0);
+  static double? get predicted => _moving && _slide != null && !_slide!.done ? _slide!.at(_lead) : null;
   /// Android's keyboard top above the screen's edge, buttons bar included (0 when closed).
   static double get ime => _lastIme;
   static double _lastIme = 0; // Android's last keyboard top
@@ -126,6 +135,7 @@ class KeyboardWatch {
     final nav = (e['nav'] as num?)?.toDouble() ?? 0;
     final h = math.max(0.0, ime - nav);
     final geometryChanged = _lastIme != ime || _lastVb != ((e['vb'] as num?)?.toDouble() ?? 0);
+    final from = _lastIme;
     _lastIme = ime;
     _lastNav = nav;
     _lastVb = (e['vb'] as num?)?.toDouble() ?? 0;
@@ -136,6 +146,13 @@ class KeyboardWatch {
     switch (kind) {
       case 'start':
         _moving = true;
+        _slide = null;
+        final dur = (e['dur'] as num?)?.toDouble() ?? 0;
+        final curve = (e['curve'] as List?)?.whereType<num>().map((n) => n.toDouble()).toList();
+        if (dur > 30 && curve != null && curve.length >= 2 && (ime - from).abs() > 1) {
+          _slide = _Slide(from, ime, dur, curve);
+        }
+        slide.value++;
         _steps = false;
         _noSteps?.cancel();
         // if the phone sends no steps of the slide, go to where the keyboard will stop
@@ -145,6 +162,14 @@ class KeyboardWatch {
         break;
       case 'progress':
         _steps = true;
+        // the slide doesn't go the way Android announced (some keyboards drive it themselves):
+        // follow its steps instead
+        final s = _slide;
+        if (s != null && s.checked < 3) {
+          s.checked++;
+          final was = s.at(0); // where it was predicted for the frame Android just drew
+          if ((was - ime).abs() > 24) _slide = null;
+        }
         final unchanged = height.value == h;
         height.value = h;
         // Navigation bar and view offsets can change while ime - nav is constant.
@@ -152,10 +177,30 @@ class KeyboardWatch {
         break;
       case 'end':
         _noSteps?.cancel();
+        _slide = null;
         height.value = h;
         _moving = false;
         settled.value++;
         break;
     }
+  }
+}
+
+
+class _Slide {
+  _Slide(this.from, this.to, this.dur, this.curve) : clock = (Stopwatch()..start());
+  final double from, to, dur;
+  final List<double> curve;
+  final Stopwatch clock;
+  int checked = 0;
+  bool get done => clock.elapsedMilliseconds > dur + 120;
+
+  /// The keyboard's place [leadMs] after now.
+  double at(double leadMs) {
+    final t = ((clock.elapsedMicroseconds / 1000 + leadMs) / dur).clamp(0.0, 1.0);
+    final x = t * (curve.length - 1);
+    final i = x.floor().clamp(0, curve.length - 2);
+    final f = curve[i] + (curve[i + 1] - curve[i]) * (x - i);
+    return from + (to - from) * f;
   }
 }

@@ -333,7 +333,7 @@ $anchor''');
     // by the buttons bar while the keyboard is up; the keyboard's height inside the app is then h - vb)
     private var lastKbLayout: List<Int>? = null
 
-    private fun kbSend(kind: String, px: Int, navPx: Int) {
+    private fun kbSend(kind: String, px: Int, navPx: Int, extra: Map<String, Any>? = null) {
         if (kbSink == null) return
         val d = resources.displayMetrics.density
         var vb = 0; var vt = 0; var vh = 0; var sh = 0
@@ -357,7 +357,7 @@ $anchor''');
         } else {
             lastKbLayout = null
         }
-        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble(), "nav" to (navPx / d).toDouble(), "vb" to (vb / d).toDouble(), "vt" to (vt / d).toDouble(), "vh" to (vh / d).toDouble(), "sh" to (sh / d).toDouble())) } catch (e: Exception) {}
+        try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble(), "nav" to (navPx / d).toDouble(), "vb" to (vb / d).toDouble(), "vt" to (vt / d).toDouble(), "vh" to (vh / d).toDouble(), "sh" to (sh / d).toDouble()) + (extra ?: emptyMap())) } catch (e: Exception) {}
     }
 
     private fun watchKeyboard(engine: FlutterEngine) {
@@ -408,7 +408,12 @@ $anchor''');
                     decor.postDelayed(recover, 120L)
                     // the window is already laid out for the end: this is where the keyboard will stop
                     val w = decor.rootWindowInsets
-                    kbSend("start", w?.getInsets(ime)?.bottom ?: 0, w?.getInsets(nav)?.bottom ?: 0)
+                    // how the slide will go: its length and its curve (21 points), so the app can place the
+                    // box where the keyboard is in the very same frame instead of a frame behind it
+                    val ip = animation.interpolator
+                    val curve = List(21) { i -> (ip?.getInterpolation(i / 20f) ?: (i / 20f)).toDouble() }
+                    kbSend("start", w?.getInsets(ime)?.bottom ?: 0, w?.getInsets(nav)?.bottom ?: 0,
+                        mapOf("dur" to animation.durationMillis.toDouble(), "curve" to curve))
                 }
                 return bounds
             }

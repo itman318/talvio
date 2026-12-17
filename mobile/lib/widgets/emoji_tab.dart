@@ -389,7 +389,17 @@ class KeyboardPanelSlot extends StatefulWidget {
   State<KeyboardPanelSlot> createState() => _KeyboardPanelSlotState();
 }
 
-class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindingObserver {
+class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  // redraws every frame while a keyboard slide is being followed by its announced curve
+  Ticker? _slideTicker;
+  void _followSlide() {
+    final t = _slideTicker ??= createTicker((_) {
+      if (!mounted) return;
+      if (KeyboardWatch.predicted == null) _slideTicker?.stop();
+      setState(() {});
+    });
+    if (!t.isActive) t.start();
+  }
   static const _prefKey = 'keyboard_height_v1';
   static double _keyboardH = 0; // the last full keyboard height (kept between app starts)
   static bool _loaded = false;
@@ -405,6 +415,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     KeyboardWatch.start();
     KeyboardWatch.height.addListener(_onNative);
     KeyboardWatch.settled.addListener(_onNative); // the slide ended: settle on Android's final number
+    KeyboardWatch.slide.addListener(_onNative); // a slide begins: follow it from its first frame
     KeyboardWatch.onEvent = (kind, h, nav) {
       // Android's own number when the keyboard stops: the emoji panel takes exactly this height
       // (from the screen's edge, as the panel shows with nothing under it)
@@ -431,6 +442,8 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     KeyboardPanelSlot._wanted.removeListener(_onWanted);
     KeyboardWatch.height.removeListener(_onNative);
     KeyboardWatch.settled.removeListener(_onNative);
+    KeyboardWatch.slide.removeListener(_onNative);
+    _slideTicker?.dispose();
     if (_trace != null) SchedulerBinding.instance.removeTimingsCallback(_onFrames);
     _waitEnd?.cancel();
     super.dispose();
@@ -537,6 +550,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
 
   void _onNative() {
     if (!mounted) return;
+    if (KeyboardWatch.predicted != null) _followSlide();
     _aligned = null;
     if (!KeyboardWatch.moving) _checkPlacementSoon();
     _track(_kbTop(View.of(context)));
@@ -623,7 +637,8 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   Widget build(BuildContext context) {
     final v = View.of(context);
     final nativeOn = KeyboardWatch.height.value != null;
-    final insets = nativeOn ? math.max(0.0, KeyboardWatch.ime - KeyboardWatch.viewBottom) : _kbTop(v);
+    // during a slide: where the keyboard is in this very frame (its announced curve), not where it was
+    final insets = nativeOn ? math.max(0.0, (KeyboardWatch.predicted ?? KeyboardWatch.ime) - KeyboardWatch.viewBottom) : _kbTop(v);
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
     if (!widget.open) {
       if (_waiting && insets <= 0 && _raw(v) <= 0) {

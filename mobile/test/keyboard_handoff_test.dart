@@ -45,4 +45,19 @@ void main() {
     expect(height(), 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  test('a slide is followed by its announced curve, and dropped when it goes another way', () {
+    KeyboardWatch.simulateInsets({'e': 'end', 'h': 0, 'nav': 40});
+    final linear = List<double>.generate(21, (i) => i / 20);
+    KeyboardWatch.simulateInsets({'e': 'start', 'h': 328, 'nav': 40, 'dur': 300.0, 'curve': linear});
+    final p = KeyboardWatch.predicted;
+    expect(p, isNotNull);
+    expect(p!, greaterThan(0)); // a frame ahead of the start
+    expect(p, lessThan(60));
+    // Android's steps don't match the announced curve: follow the steps instead
+    KeyboardWatch.simulateInsets({'e': 'progress', 'h': 300, 'nav': 40});
+    expect(KeyboardWatch.predicted, isNull);
+    KeyboardWatch.simulateInsets({'e': 'end', 'h': 328, 'nav': 40});
+    expect(KeyboardWatch.predicted, isNull);
+  });
 }
