@@ -280,18 +280,60 @@ async function update(u, botId) {
 }
 
 // ------------------------------------------------------------------ methods
-async function sendWithFile(token, p, files, field, kind) {
-  const ref = typeof p[field] === 'string' && p[field].startsWith('attach://') ? p[field].slice(9) : null;
-  const uploaded = ref === null ? files[field] || files.file : (Object.hasOwn(files, ref) ? files[ref] : undefined);
-  const r = await resolveFile(p[field], uploaded);
-  const params = { ...p, caption: formatText(p.caption, p.parse_mode) };
-  if (r.mediaId) {
-    // resend a file the bot already has
-    const b = await bot.authenticate(token);
-    await media.getAccessible(b.user_id, r.mediaId);
-    return bot.sendMessageWithMedia(b, params, kind, r.mediaId);
+const kinds = new Map([
+  ['photo', 'image'], ['video', 'video'], ['voice', 'voice'], ['audio', 'file'],
+  ['document', 'file'], ['animation', 'file'], ['sticker', 'image'],
+]);
+
+async function resolvePart(owner, part, files, direct, cache) {
+  const type = kinds.get(part.type);
+  if (!type) throw badRequest('invalid_media', 'Unsupported media type');
+  const value = part.media;
+  const ref = typeof value === 'string' && value.startsWith('attach://') ? value.slice(9) : null;
+  const upload = ref !== null ? (Object.hasOwn(files, ref) ? files[ref] : undefined)
+    : direct ? files[part.type] || files.file : undefined;
+  let md = upload && cache.get(upload);
+  if (!md) {
+    const resolved = await resolveFile(value, upload);
+    if (resolved.file) {
+      const f = resolved.file;
+      if (part.type === 'audio' && !/^audio\//i.test(f.mimetype)) {
+        if (!upload) await fs.promises.unlink(f.path).catch(() => {});
+        throw badRequest('invalid_audio', 'Expected an audio file');
+      }
+      md = await media.registerUpload(owner, f, { kind: type, duration: part.duration, width: part.width, height: part.height });
+      if (upload) {
+        upload.registered = true;
+        cache.set(upload, md);
+      }
+    } else {
+      md = await media.getAccessible(owner, resolved.mediaId);
+    }
   }
-  return bot.callMethod(token, kind === 'image' ? 'photos.send' : 'files.send', params, r.file);
+  if (part.type === 'audio' && !/^audio\//i.test(md.mime)) throw badRequest('invalid_audio', 'Expected an audio file');
+  return { type, media_id: md.id, audio: part.type === 'audio', text: formatText(part.caption, part.parse_mode) || '' };
+}
+
+async function publish(token, p, files, field) {
+  const group = field === 'album';
+  const replace = field === 'replace';
+  const parts = group ? json(p.media) : [replace ? json(p.media) : { ...p, type: field, media: p[field] }];
+  if (!Array.isArray(parts) || (group && (parts.length < 2 || parts.length > 10))) {
+    throw badRequest('invalid_album', 'An album needs 2 to 10 photos or videos');
+  }
+  for (const part of parts) {
+    if (!part || !kinds.has(part.type) || (group && !['photo','video'].includes(part.type))) {
+      throw badRequest('invalid_media', 'Unsupported media type');
+    }
+  }
+  const result = await bot.callMethod(token, replace ? 'media.replace' : 'media.publish', p, async b => {
+    const cache = new Map();
+    const items = [];
+    for (const part of parts) items.push(await resolvePart(b.user_id, part, files, !group && !replace, cache));
+    return items;
+  });
+  if (group) return Promise.all(result.map(message));
+  return message(replace ? result : result[0]);
 }
 
 const MAP = {
@@ -304,13 +346,15 @@ const MAP = {
   deleteWebhook: (t, p) => bot.callMethod(t, 'webhook.delete', p),
   getWebhookInfo: async (t) => ({ has_custom_certificate: false, max_connections: 1, ...(await bot.callMethod(t, 'webhook.info', {})) }),
   sendMessage: async (t, p) => message(await bot.callMethod(t, 'messages.send', { ...p, text: formatText(p.text, p.parse_mode) })),
-  sendPhoto: async (t, p, f) => message(await sendWithFile(t, p, f, 'photo', 'image')),
-  sendDocument: async (t, p, f) => message(await sendWithFile(t, p, f, 'document', 'file')),
-  sendVideo: async (t, p, f) => message(await sendWithFile(t, p, f, 'video', 'file')),
-  sendAudio: async (t, p, f) => message(await sendWithFile(t, p, f, 'audio', 'file')),
-  sendVoice: async (t, p, f) => message(await sendWithFile(t, p, f, 'voice', 'file')),
-  sendAnimation: async (t, p, f) => message(await sendWithFile(t, p, f, 'animation', 'file')),
-  sendSticker: async (t, p, f) => message(await sendWithFile(t, p, f, 'sticker', 'image')),
+  sendPhoto: (t, p, f) => publish(t, p, f, 'photo'),
+  sendDocument: (t, p, f) => publish(t, p, f, 'document'),
+  sendVideo: (t, p, f) => publish(t, p, f, 'video'),
+  sendAudio: (t, p, f) => publish(t, p, f, 'audio'),
+  sendVoice: (t, p, f) => publish(t, p, f, 'voice'),
+  sendAnimation: (t, p, f) => publish(t, p, f, 'animation'),
+  sendSticker: (t, p, f) => publish(t, p, f, 'sticker'),
+  sendMediaGroup: (t, p, f) => publish(t, p, f, 'album'),
+  editMessageMedia: (t, p, f) => publish(t, p, f, 'replace'),
   editMessageText: async (t, p) => message(await bot.callMethod(t, 'messages.edit', { ...p, text: formatText(p.text, p.parse_mode) })),
   editMessageReplyMarkup: async (t, p) => message(await bot.callMethod(t, 'messages.edit-buttons', { ...p, reply_markup: p.reply_markup ?? null })),
   deleteMessage: (t, p) => bot.callMethod(t, 'messages.delete', p),

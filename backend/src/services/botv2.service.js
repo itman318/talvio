@@ -52,8 +52,8 @@ const iso = (unixSec) => (unixSec ? new Date(unixSec * 1000).toISOString() : nul
 
 function message(m) {
   if (!m || typeof m !== 'object') return m;
-  const file = m.photo || m.video || m.voice || m.document;
-  const kind = m.photo ? 'photo' : m.video ? 'video' : m.voice ? 'voice' : m.document ? 'file' : null;
+  const file = m.photo || m.video || m.voice || m.audio || m.document;
+  const kind = m.photo ? 'photo' : m.video ? 'video' : m.voice ? 'voice' : m.audio ? 'audio' : m.document ? 'file' : null;
   return {
     id: m.message_id,
     conversation: conversation(m.chat),
@@ -62,6 +62,7 @@ function message(m) {
     text: m.text || m.caption || '',
     reply_to: m.reply_to_message ? m.reply_to_message.message_id : null,
     topic: m.message_thread_id || null,
+    album: m.media_group_id || null,
     attachment: file ? { kind, file_id: file.file_id, size: file.file_size, mime: file.mime_type, name: file.file_name || null } : null,
     place: m.location ? { lat: m.location.latitude, lng: m.location.longitude } : null,
   };
@@ -177,7 +178,7 @@ function translate(method, p) {
       if (p.after !== undefined && (!/^\d+$/.test(String(p.after)) || !Number.isSafeInteger(Number(p.after) + 1))) {
         throw badRequest('invalid_cursor', 'after must be a non-negative integer');
       }
-      return ['updates', { offset: p.after !== undefined ? Number(p.after) + 1 : undefined, timeout: p.wait, limit: p.max }, null];
+      return ['updates', { offset: p.after !== undefined ? Number(p.after) + 1 : undefined, timeout: p.wait, limit: p.max, allowed_updates: p.allowed_updates }, null];
     case 'hook.remove':
       return ['webhook.delete', { drop_pending_updates: yes(p.drop_pending) }, () => true];
     case 'hook.failed':
@@ -281,7 +282,7 @@ async function call(key, method, params = {}, file = null) {
     // own handling: v2 hooks are signed, so a secret always exists
     await botService.authenticate(key);
     const secret = params.secret ? String(params.secret) : crypto.randomBytes(24).toString('hex');
-    await botService.callMethod(key, 'webhook.set', { url: params.url, secret_token: secret, drop_pending_updates: yes(params.drop_pending), api_version: 'v2' });
+    await botService.callMethod(key, 'webhook.set', { url: params.url, secret_token: secret, allowed_updates: params.allowed_updates, drop_pending_updates: yes(params.drop_pending), api_version: 'v2' });
     return { url: params.url || null, secret };
   }
   const t = translate(method, params);

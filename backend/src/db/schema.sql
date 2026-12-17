@@ -1016,6 +1016,7 @@ CREATE TABLE IF NOT EXISTS voice_chat_participants (
 ALTER TABLE voice_chat_participants ADD COLUMN IF NOT EXISTS video BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- ---------------------------------------------------------------- Hushavia Bot API v2 (own event shape, signed hooks)
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS allowed_updates TEXT[] NOT NULL DEFAULT '{}';
 ALTER TABLE bots ADD COLUMN IF NOT EXISTS api_version VARCHAR(4) NOT NULL DEFAULT 'v1';
 
 -- Settings → Notifications (private / groups / channels on-off, message text in notifications)

@@ -599,10 +599,11 @@ async function insertMessage({
   savedSourceTitle = null,
   forwardSourceId = null,
   delivery = null,
+  batch = null,
 }) {
   let row;
   try {
-    row = await db.tx(async (c) => {
+    const write = async (c) => {
       if (delivery) await delivery.lock(c);
       const r = await c.query(
         `INSERT INTO messages (chat_id, sender_id, type, text, media_id, reply_to_id, client_id,
@@ -671,15 +672,24 @@ async function insertMessage({
       }
       if (delivery) await delivery.finish(c, m.id);
       return m;
-    });
+    };
+    row = batch ? await write(batch.client) : await db.tx(write);
   } catch (err) {
-    if (!delivery && err.code === '23505' && clientId && senderId) {
+    if (!batch && !delivery && err.code === '23505' && clientId && senderId) {
       // Same client_id sent twice (retry after a flaky connection) → return the original.
       const existing = await db.one('SELECT * FROM messages WHERE sender_id = $1 AND client_id = $2', [senderId, clientId]);
       if (existing) return (await serializeRows(BROADCAST_VIEWER, [existing]))[0];
     }
     throw err;
   }
+  if (batch) {
+    batch.publish.push(() => broadcastInserted(row, { chatId, senderId, type, replyToId, meta, text }));
+    return row;
+  }
+  return broadcastInserted(row, { chatId, senderId, type, replyToId, meta, text });
+}
+
+async function broadcastInserted(row, { chatId, senderId, type, replyToId, meta, text }) {
   const [message] = await serializeRows(BROADCAST_VIEWER, [row]);
   const memberIds = await chatService.memberIds(chatId);
   bus.emit('message:new', { chatId, message, memberIds, senderId });
@@ -895,6 +905,9 @@ async function sendMessage(userId, chatIdRaw, body = {}, internal = {}) {
     }
   }
 
+  if (internal.botMedia && chat.type === 'channel' && !chatService.hasRight(chat, 'post_messages')) {
+    throw forbidden('no_right', 'Bot needs permission to publish');
+  }
   const clientId = !internal.delivery && body.client_id ? v.str(String(body.client_id), { field: 'client_id', max: 64 }) : null;
   if (clientId) {
     const existing = await db.one('SELECT * FROM messages WHERE sender_id = $1 AND client_id = $2', [userId, clientId]);
@@ -962,7 +975,17 @@ async function sendMessage(userId, chatIdRaw, body = {}, internal = {}) {
     if (usernames.length || replyAuthor || all) mentionCandidates = { usernames: usernames.slice(0, 50), replyAuthor, all };
   }
 
-  const message = await insertMessage({
+  if (internal.replace) {
+    const old = internal.replace;
+    const row = await db.one(`UPDATE messages SET type=$4, media_id=$5, text=$6, meta=$7, reply_markup=$8,
+      edited_at=now(), link_preview=NULL WHERE id=$1 AND chat_id=$2 AND sender_id=$3 AND deleted_at IS NULL RETURNING *`,
+      [old.id, chat.id, userId, prepared.type, prepared.mediaId, prepared.text, internal.meta || null, internal.replyMarkup || null]);
+    if (!row) throw notFound('message_not_found', 'Message no longer available');
+    const [updated] = await serializeRows(BROADCAST_VIEWER, [row]);
+    moderation.afterSend(sender, updated, flags).catch(err => console.error('moderation error', err));
+    return row;
+  }
+  const args = {
     chatId: chat.id,
     senderId: userId,
     type: prepared.type,
@@ -980,7 +1003,17 @@ async function sendMessage(userId, chatIdRaw, body = {}, internal = {}) {
     replyMarkup: internal.replyMarkup || null,
     viaBotId: internal.viaBotId || null,
     delivery: internal.delivery || null,
-  });
+  };
+  if (internal.collect) {
+    internal.collect.push({ args, sender, flags, chat });
+    return null;
+  }
+  const message = await insertMessage(args);
+  afterMessage(sender, message, flags, chat);
+  return message;
+}
+
+function afterMessage(sender, message, flags, chat) {
   moderation.afterSend(sender, message, flags).catch((err) => console.error('moderation error', err)); // eslint-disable-line no-console
   if (chat.type === 'channel' && chat.linked_chat_id && !message.thread_id) {
     copyToDiscussion(chat, message).catch((err) => console.error('discussion copy failed', err)); // eslint-disable-line no-console
@@ -2097,7 +2130,41 @@ async function markAllDelivered(userId) {
   return rows.length;
 }
 
+// Validate each part through the normal send path before opening one transaction.
+// Realtime listeners must not see any album item until every insert has committed.
+async function publishBotMedia(userId, chatId, items, replyMarkup) {
+  const collect = [];
+  for (const item of items) {
+    const result = await sendMessage(userId, chatId, item, {
+      botMedia: true, collect, replyMarkup, meta: item.audio ? { bot_audio: true } : null,
+    });
+    if (result) {
+      if (items.length !== 1) throw badRequest('duplicate_album', 'Album already submitted');
+      return [await db.one('SELECT * FROM messages WHERE id=$1', [result.id])];
+    }
+  }
+  const publish = [];
+  const rows = await db.tx(async client => {
+    const saved = [];
+    for (const part of collect) saved.push(await insertMessage({ ...part.args, batch: { client, publish } }));
+    return saved;
+  });
+  for (const [index, emit] of publish.entries()) {
+    const { sender, flags, chat } = collect[index];
+    afterMessage(sender, await emit(), flags, chat);
+  }
+  return rows;
+}
+
+function replaceBotMedia(userId, chatId, old, item, replyMarkup) {
+  return sendMessage(userId, chatId, item, {
+    botMedia: true, replace: old, replyMarkup, meta: item.audio ? { bot_audio: true } : null,
+  });
+}
+
 module.exports = {
+  publishBotMedia,
+  replaceBotMedia,
   markPlayed,
   addBookmark,
   removeBookmark,

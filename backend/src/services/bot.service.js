@@ -205,7 +205,7 @@ async function transferBot(ownerId, botId, targetId) {
     if (!target || targetId === ownerId) throw badRequest('invalid_owner', 'Choose another active user');
     const { n } = (await c.query('SELECT count(*) AS n FROM bots WHERE owner_id = $1', [targetId])).rows[0];
     if (n >= max) throw badRequest('bot_limit', `The new owner already has ${max} bots`);
-    const changed = (await c.query(`UPDATE bots SET owner_id = $2, token_hash = $4,
+    const changed = (await c.query(`UPDATE bots SET owner_id = $2, token_hash = $4, allowed_updates = '{}',
       webhook_url = NULL, webhook_secret = NULL, webhook_error = NULL, webhook_error_at = NULL
       WHERE user_id = $1 AND owner_id = $3 AND user_id <> owner_id RETURNING user_id`,
     [botId, targetId, ownerId, sha256(randomToken(32))])).rows[0];
@@ -259,8 +259,25 @@ function botUser(u) {
   return { id: u.id, is_bot: !!u.is_bot, first_name: u.first_name || '', last_name: u.last_name || '', username: u.username || null };
 }
 
+function updateFilter(raw) {
+  if (raw === undefined) return null;
+  let list = raw;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch { list = null; }
+  }
+  if (!Array.isArray(list) || list.length > 64 || list.some(k => typeof k !== 'string' || !/^[a-z_]{1,64}$/.test(k))) {
+    throw badRequest('invalid_updates', 'allowed_updates must be an array of update names');
+  }
+  return [...new Set(list)];
+}
+
 async function enqueue(botId, payload) {
-  const r = await db.one('INSERT INTO bot_updates (bot_id, payload) VALUES ($1, $2) RETURNING id', [botId, JSON.stringify(payload)]);
+  // Filter only new events, including webhook deliveries. Already queued events stay readable.
+  const r = await db.one(`INSERT INTO bot_updates (bot_id, payload)
+    SELECT user_id, $2::jsonb FROM bots WHERE user_id = $1
+    AND (cardinality(allowed_updates) = 0 OR allowed_updates && $3::text[]) RETURNING id`,
+    [botId, JSON.stringify(payload), Object.keys(payload)]);
+  if (!r) return null;
   // keep the queue bounded for bots that never read it
   await archiveUpdates('bot_id = $1 AND id <= (SELECT id FROM bot_updates WHERE bot_id = $1 ORDER BY id DESC OFFSET $2 LIMIT 1)', [botId, MAX_UPDATES_KEPT], 'queue_limit');
   waiters.emit(`bot:${botId}`);
@@ -347,12 +364,14 @@ async function toBotMessage(m, chatRow, extra = {}) {
   };
   if (m.text) out[m.type === 'text' ? 'text' : 'caption'] = m.text;
   if (m.reply_to_id) out.reply_to_message = { message_id: Number(m.reply_to_id) };
+  if (m.album_id) out.media_group_id = m.album_id;
   if (m.topic_id) out.message_thread_id = Number(m.topic_id);
   if (m.media_id && ['image', 'video', 'voice', 'file'].includes(m.type)) {
     const md = await db.one('SELECT id, mime, size_bytes, original_name FROM media WHERE id = $1', [m.media_id]);
     if (md) {
       const file = { file_id: String(md.id), file_size: Number(md.size_bytes), mime_type: md.mime, file_name: md.original_name };
-      out[{ image: 'photo', video: 'video', voice: 'voice', file: 'document' }[m.type]] = file;
+      const audio = m.type === 'file' && (m.meta?.bot_audio || md.mime.startsWith('audio/'));
+      out[audio ? 'audio' : { image: 'photo', video: 'video', voice: 'voice', file: 'document' }[m.type]] = file;
     }
   }
   if (m.type === 'location' && m.meta && m.meta.location) out.location = { latitude: m.meta.location.lat, longitude: m.meta.location.lng };
@@ -484,13 +503,15 @@ async function getUpdates(bot, q = {}) {
   if (!/^-?\d+$/.test(String(raw)) || !Number.isSafeInteger(offset)) throw badRequest('invalid_offset', 'offset must be an integer');
   const limit = Math.min(100, Math.max(1, parseInt(q.limit, 10) || 100));
   const timeout = Math.min(50, Math.max(0, parseInt(q.timeout, 10) || 0));
-  if (offset !== 0) {
+  const filter = updateFilter(q.allowed_updates);
+  if (offset !== 0 || filter) {
     // Serialize acknowledgements with key rotation and changes of delivery mode.
     await db.tx(async (c) => {
       await checkPolling(bot, c);
+      if (filter) await c.query('UPDATE bots SET allowed_updates = $2 WHERE user_id = $1', [bot.user_id, filter]);
       if (offset > 0) {
         await c.query('DELETE FROM bot_updates WHERE bot_id = $1 AND id < $2', [bot.user_id, offset]);
-      } else {
+      } else if (offset < 0) {
         await c.query(`DELETE FROM bot_updates WHERE bot_id = $1 AND id < (
           SELECT id FROM bot_updates WHERE bot_id = $1 ORDER BY id DESC OFFSET $2 LIMIT 1
         )`, [bot.user_id, -offset - 1]);
@@ -520,7 +541,7 @@ async function getUpdates(bot, q = {}) {
 }
 
 // ------------------------------------------------------------------ inline keyboards
-function parseReplyMarkup(raw) {
+function parseReplyMarkup(raw, botUsername) {
   if (raw === undefined || raw === null || raw === '') return null;
   let m = raw;
   if (typeof m === 'string') {
@@ -559,7 +580,7 @@ function parseReplyMarkup(raw) {
       if (btn.switch_inline_query !== undefined || btn.switch_inline_query_current_chat !== undefined) {
         // "share via this bot": the app puts "@bot query" in the message box
         const q = String(btn.switch_inline_query_current_chat ?? btn.switch_inline_query ?? '').slice(0, 256);
-        return { text, switch_inline_query: q, current_chat: btn.switch_inline_query_current_chat !== undefined };
+        return { text, ...(botUsername ? { bot_username: botUsername } : {}), switch_inline_query: q, current_chat: btn.switch_inline_query_current_chat !== undefined };
       }
       if (btn.web_app && btn.web_app.url) return { text, web_app: { url: parseHttpsUrl(btn.web_app.url, 'web_app.url') } };
       if (btn.copy_text && btn.copy_text.text !== undefined) {
@@ -623,7 +644,7 @@ async function sendPoll(bot, p) {
     explanation: p.explanation,
   };
   if (p.open_period) poll.close_in_sec = Number(p.open_period);
-  const msg = await messageService.sendMessage(bot.user_id, chat.id, { type: 'poll', poll }, { replyMarkup: parseReplyMarkup(p.reply_markup) });
+  const msg = await messageService.sendMessage(bot.user_id, chat.id, { type: 'poll', poll }, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
   return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
 }
 
@@ -633,7 +654,7 @@ async function sendLocation(bot, p) {
   const body = { type: 'location', location: { lat: Number(p.latitude), lng: Number(p.longitude), title: p.title || '' } };
   if (p.client_id) body.client_id = sha256(`${chat.id}:${String(p.client_id)}`);
   if (p.reply_to_message_id) body.reply_to_id = p.reply_to_message_id;
-  const msg = await messageService.sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(p.reply_markup) });
+  const msg = await messageService.sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
   return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
 }
 
@@ -703,7 +724,7 @@ async function sendMessage(bot, p, kind = 'text', file = null) {
     const media = await require('./media.service').registerUpload(bot.user_id, file, { kind: kind === 'image' ? 'image' : 'file' });
     body.media_id = media.id;
   }
-  const msg = await messageService.sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(p.reply_markup) });
+  const msg = await messageService.sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
   const row = await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]);
   return toBotMessage(row, chat);
 }
@@ -717,7 +738,7 @@ async function sendMessageWithMedia(bot, p, kind, mediaId) {
   if (p.reply_to_message_id) body.reply_to_id = p.reply_to_message_id;
   if (p.message_thread_id) body.topic_id = p.message_thread_id;
   if (p.disable_notification === true || p.disable_notification === 'true') body.silent = true;
-  const msg = await messageService.sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(p.reply_markup) });
+  const msg = await messageService.sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
   return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
 }
 
@@ -741,7 +762,7 @@ async function editMessageText(bot, p, caption = false) {
   const text = caption
     ? v.str(p.text ?? '', { field: 'caption', max: 4096 })
     : v.str(p.text, { field: 'text', min: 1, max: 4096, required: true });
-  const markup = p.reply_markup === undefined ? m.reply_markup : parseReplyMarkup(p.reply_markup);
+  const markup = p.reply_markup === undefined ? m.reply_markup : parseReplyMarkup(p.reply_markup, bot.username);
   const r = await db.one('UPDATE messages SET text = $2, reply_markup = $3, edited_at = now() WHERE id = $1 RETURNING *', [
     m.id,
     text,
@@ -753,7 +774,7 @@ async function editMessageText(bot, p, caption = false) {
 
 async function editMessageReplyMarkup(bot, p) {
   const { chat, m } = await botMessage(bot, p);
-  const markup = parseReplyMarkup(p.reply_markup);
+  const markup = parseReplyMarkup(p.reply_markup, bot.username);
   const r = await db.one('UPDATE messages SET reply_markup = $2 WHERE id = $1 RETURNING *', [m.id, markup ? JSON.stringify(markup) : null]);
   await emitEdited(chat, m.id);
   return toBotMessage(r, chat);
@@ -789,8 +810,8 @@ async function setWebhook(bot, p) {
   // which event format the hook gets: v1 updates, or (set through API v2) signed Hushavia events
   await db.tx(async (c) => {
     const changed = await c.query(`UPDATE bots SET webhook_url = $2, webhook_secret = $3, webhook_error = NULL,
-      webhook_error_at = NULL, api_version = $4 WHERE user_id = $1 AND token_hash = $5 RETURNING user_id`, [
-      bot.user_id, url, url ? secret : null, ['v2', 'cls'].includes(p.api_version) ? p.api_version : 'v1', bot.token_hash,
+      webhook_error_at = NULL, api_version = $4, allowed_updates = COALESCE($6::text[], allowed_updates) WHERE user_id = $1 AND token_hash = $5 RETURNING user_id`, [
+      bot.user_id, url, url ? secret : null, ['v2', 'cls'].includes(p.api_version) ? p.api_version : 'v1', bot.token_hash, updateFilter(p.allowed_updates),
     ]);
     if (!changed.rowCount) throw unauthorized('invalid_token', 'Invalid bot token');
     if (bool(p.drop_pending_updates)) await c.query('DELETE FROM bot_updates WHERE bot_id = $1', [bot.user_id]);
@@ -801,11 +822,12 @@ async function setWebhook(bot, p) {
 }
 
 async function getWebhookInfo(bot) {
-  const b = await db.one('SELECT webhook_url, webhook_error, webhook_error_at FROM bots WHERE user_id = $1', [bot.user_id]);
+  const b = await db.one('SELECT webhook_url, webhook_error, webhook_error_at, allowed_updates FROM bots WHERE user_id = $1', [bot.user_id]);
   const n = await db.one('SELECT count(*)::int AS n FROM bot_updates WHERE bot_id = $1', [bot.user_id]);
   return {
     url: b.webhook_url || '',
     pending_update_count: n.n,
+    allowed_updates: b.allowed_updates,
     ...(b.webhook_error ? { last_error_message: b.webhook_error, last_error_date: unix(b.webhook_error_at) } : {}),
   };
 }
@@ -838,6 +860,31 @@ async function callMethod(token, method, params = {}, file = null) {
       if (!restored) throw notFound('event_not_found', 'Failed event not found');
       if (bot.webhook_url) deliverWebhook(bot.user_id).catch(() => {});
       return { update_id: restored.id };
+    }
+    case 'media.publish':
+    case 'media.replace': {
+      // Classic passes a lazy resolver as a server argument, never from request JSON.
+      if (typeof file !== 'function') throw badRequest('invalid_media', 'Use the Classic media endpoint');
+      const chat = await botChat(bot, params.chat_id);
+      const service = require('./message.service');
+      const markup = parseReplyMarkup(params.reply_markup, bot.username);
+      if (method === 'media.replace') {
+        const { m } = await botMessage(bot, params);
+        if (!['image','video','voice','file','text'].includes(m.type) || m.meta?.view_once) throw badRequest('invalid_media', 'Cannot replace this message');
+        const [item] = await file(bot);
+        if (m.album_id && !['image','video'].includes(item.type)) throw badRequest('invalid_media', 'Albums require a photo or video');
+        const row = await service.replaceBotMedia(bot.user_id, chat.id, m, item, params.reply_markup === undefined ? m.reply_markup : markup);
+        await emitEdited(chat, row.id);
+        return toBotMessage(row, chat);
+      }
+      const items = await file(bot);
+      const group = items.length > 1 ? crypto.randomUUID() : null;
+      const messages = await service.publishBotMedia(bot.user_id, chat.id, items.map((item, index) => ({
+        ...item, album_id: group, silent: bool(params.disable_notification),
+        reply_to_id: params.reply_to_message_id, topic_id: params.message_thread_id,
+        client_id: params.client_id ? sha256(`${chat.id}:${String(params.client_id)}${group ? ':' + index : ''}`) : null,
+      })), markup);
+      return Promise.all(messages.map(row => toBotMessage(row, chat)));
     }
     case 'messages.send':
       return sendMessage(bot, params);

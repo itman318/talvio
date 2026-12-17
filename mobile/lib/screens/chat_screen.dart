@@ -86,7 +86,29 @@ import '../widgets/signal_card.dart';
 import '../widgets/skeleton.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, required this.chatId, this.initial, this.quote, this.jumpTo});
+  const ChatScreen({super.key, required this.chatId, this.initial, this.quote, this.jumpTo, this.inlineDraft});
+
+  final String? inlineDraft;
+
+  static Future<void> switchInline(BuildContext context, String query, {required bool current}) async {
+    final state = context.findAncestorStateOfType<_ChatScreenState>();
+    if (state == null) return;
+    if (current) {
+      await state._insertInline(query);
+      return;
+    }
+    final target = await Navigator.push<Chat>(context, MaterialPageRoute<Chat>(
+      builder: (_) => ForwardScreen(fromChatId: state.widget.chatId, messageIds: const [], pickOne: true),
+    ));
+    if (!state.mounted || target == null) return;
+    if (target.id == state.widget.chatId) {
+      await state._insertInline(query);
+    } else {
+      await Navigator.push<void>(state.context, MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(chatId: target.id, initial: target, inlineDraft: query),
+      ));
+    }
+  }
 
   /// Open the chat at this message (a search result, a pinned message).
   final int? jumpTo;
@@ -294,9 +316,33 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _insertInline(String query) async {
+    if (_editing != null) {
+      showInfo(context, 'Finish editing before using an inline bot.');
+      return;
+    }
+    if (_text.text.isNotEmpty && _text.text != query) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Replace your draft?'),
+          content: Text(query),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep draft')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Replace')),
+          ],
+        ),
+      );
+      if (!mounted || replace != true) return;
+    }
+    _text.value = TextEditingValue(text: query, selection: TextSelection.collapsed(offset: query.length));
+    _focus.requestFocus();
+  }
+
   void _onInlineText() {
     final m = _inlineRe.firstMatch(_text.text);
     if (m == null || _editing != null) {
+      _inlineDebounce?.cancel();
       if (_inline != null || _inlineLoading) setState(() {
         _inline = null;
         _inlineLoading = false;
@@ -305,8 +351,9 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
     final key = '${m.group(1)!.toLowerCase()}|${m.group(2)!.trim()}';
-    if (key == _inlineKey) return;
     _inlineDebounce?.cancel();
+    if (key == _inlineKey) return;
+    _inlineKey = null;
     _inlineDebounce = Timer(const Duration(milliseconds: 450), () async {
       _inlineKey = key;
       if (mounted) setState(() => _inlineLoading = true);
@@ -614,6 +661,12 @@ class _ChatScreenState extends State<ChatScreen> {
     _chat = widget.initial;
     _text.text = _prefs.draft(widget.chatId) ?? '';
     _text.addListener(_onInlineText);
+    final inlineDraft = widget.inlineDraft;
+    if (inlineDraft != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _insertInline(inlineDraft);
+      });
+    }
     // the box gets focus another way (starting a reply…): the keyboard is coming
     _focus.addListener(() {
       if (_focus.hasFocus && !_emojiOpen) KeyboardPanelSlot.expectKeyboard();

@@ -13,7 +13,9 @@ enum _Kind { all, people, groups, channels, bots }
 
 /// Pick up to 10 chats to forward messages to: search, filter, see who's picked, add a note, send.
 class ForwardScreen extends StatefulWidget {
-  const ForwardScreen({super.key, required this.fromChatId, required this.messageIds});
+  const ForwardScreen({super.key, required this.fromChatId, required this.messageIds, this.pickOne = false});
+
+  final bool pickOne;
 
   final int fromChatId;
   final List<int> messageIds;
@@ -74,6 +76,10 @@ class _ForwardScreenState extends State<ForwardScreen> {
   }
 
   void _toggle(Chat c) {
+    if (widget.pickOne) {
+      Navigator.pop(context, c);
+      return;
+    }
     setState(() {
       if (_selected.contains(c.id)) {
         _selected.remove(c.id);
@@ -133,9 +139,9 @@ class _ForwardScreenState extends State<ForwardScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          const Text('Forward', style: TextStyle(fontWeight: FontWeight.w800)),
+          Text(widget.pickOne ? 'Choose a chat' : 'Forward', style: const TextStyle(fontWeight: FontWeight.w800)),
           Text(
-            _selected.isEmpty ? (count == 1 ? '1 message · pick up to $_max chats' : '$count messages · pick up to $_max chats') : '${_selected.length} of $_max selected',
+            widget.pickOne ? 'Review the inline query before sending' : _selected.isEmpty ? (count == 1 ? '1 message · pick up to $_max chats' : '$count messages · pick up to $_max chats') : '${_selected.length} of $_max selected',
             style: TextStyle(fontSize: 12, color: _selected.isEmpty ? Brand.muted : Brand.primary, fontWeight: FontWeight.w600),
           ),
         ]),

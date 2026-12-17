@@ -202,6 +202,65 @@ test('files: upload a document, getFile, then resend a photo by file_id', async 
   assert.ok(attached.photo[0].file_id);
 });
 
+test('Classic mixed albums, native video, audio, voice and media replacement', async () => {
+  const dir = path.join(config.uploadDir, 'bot-media');
+  fs.mkdirSync(dir, { recursive: true });
+  function upload(name, mimetype) {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, 'test');
+    return { path: file, originalname: name, mimetype, size: 4 };
+  }
+  const chat_id = U.id;
+  const voice = await classic.call(TOKEN, 'sendVoice', { chat_id, duration: 7 }, { voice: upload('note.ogg','audio/ogg') });
+  assert.equal(voice.voice.duration, 7);
+  const song = await classic.call(TOKEN, 'sendAudio', { chat_id }, { audio: upload('song.mp3','audio/mpeg') });
+  assert.ok(song.audio.file_id);
+  const clip = await classic.call(TOKEN, 'sendVideo', { chat_id }, { video: upload('clip.mp4','video/mp4') });
+  assert.ok(clip.video.file_id);
+  const album = await classic.call(TOKEN, 'sendMediaGroup', { chat_id, media: JSON.stringify([
+    { type: 'photo', media: 'attach://poster', caption: 'Cover' },
+    { type: 'video', media: clip.video.file_id },
+  ]) }, { poster: upload('poster.png','image/png') });
+  assert.equal(album.length, 2);
+  assert.ok(album[0].media_group_id);
+  assert.equal(album[1].media_group_id, album[0].media_group_id);
+  assert.equal(album[0].caption, 'Cover');
+  const changed = await classic.call(TOKEN, 'editMessageMedia', { chat_id, message_id: album[0].message_id,
+    media: { type: 'video', media: clip.video.file_id, caption: 'Updated' } });
+  assert.equal(changed.message_id, album[0].message_id);
+  assert.equal(changed.video.file_id, clip.video.file_id);
+  assert.equal(changed.media_group_id, album[0].media_group_id);
+  assert.equal(changed.caption, 'Updated');
+  const count = async () => (await db.one('SELECT count(*) AS n FROM messages WHERE sender_id=$1', [BOT_ID])).n;
+  const n = await count();
+  await assert.rejects(classic.call(TOKEN, 'sendMediaGroup', { chat_id, media: [
+    { type: 'video', media: clip.video.file_id }, { type: 'photo', media: clip.video.file_id },
+  ] }), { status: 400 });
+  assert.equal(await count(), n);
+  await assert.rejects(classic.call(TOKEN, 'editMessageMedia', { chat_id, message_id: album[0].message_id,
+    media: { type: 'audio', media: song.audio.file_id } }), { status: 400 });
+});
+
+test('allowed_updates persists across polls and hooks without removing old updates', async () => {
+  const r = await bots.createBot(U.id, { name: 'Filter', username: 'event_filter_bot' });
+  const t = r.classic_token;
+  const put = key => bots.enqueue(r.bot.id, { [key]: { id: 'example' } });
+  await put('inline_query');
+  await classic.call(t, 'getUpdates', { allowed_updates: '["callback_query"]' });
+  assert.equal(await put('message'), null);
+  await put('callback_query');
+  const pending = await classic.call(t, 'getUpdates');
+  assert.ok(pending[0].inline_query && pending[1].callback_query);
+  await assert.rejects(classic.call(t, 'getUpdates', { allowed_updates: 'invalid' }), { status: 400 });
+  await classic.call(t, 'setWebhook', { url: 'https://example.invalid/hook', drop_pending_updates: true, allowed_updates: ['message'] });
+  assert.equal(await put('inline_query'), null);
+  assert.deepEqual((await classic.call(t, 'getWebhookInfo')).allowed_updates, ['message']);
+  await classic.call(t, 'deleteWebhook');
+  await classic.call(t, 'getUpdates', { allowed_updates: [] });
+  assert.ok(await put('inline_query'));
+  await bots.deleteBot(U.id, r.bot.id);
+});
+
 test('commands, chat info, members, webhook info', async () => {
   assert.equal(await classic.call(TOKEN, 'setMyCommands', { commands: JSON.stringify([{ command: 'start', description: 'Start the bot' }, { command: 'vip', description: 'VIP signals' }]) }), true);
   const cmds = await classic.call(TOKEN, 'getMyCommands', {});

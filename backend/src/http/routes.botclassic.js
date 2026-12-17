@@ -18,9 +18,9 @@ async function parseMultipart(req, res) {
   if (!req.is('multipart/form-data')) return {};
   const maxMb = Math.min(await settings.get('max_upload_mb'), config.uploadHardLimitMb);
   return new Promise((resolve, reject) => {
-    multer({ storage, limits: { fileSize: maxMb * 1024 * 1024, files: 3, fields: 60 } }).any()(req, res, (err) => {
+    multer({ storage, limits: { fileSize: maxMb * 1024 * 1024, files: 10, fields: 60 } }).any()(req, res, (err) => {
       if (err) return reject(err);
-      const files = {};
+      const files = Object.create(null);
       for (const f of req.files || []) files[f.fieldname] = f;
       return resolve(files);
     });
@@ -38,10 +38,13 @@ async function method(req, res) {
     res.json({ ok: true, result });
   } catch (err) {
     guard.noteFailure(req, err);
-    for (const f of Object.values(files)) fs.promises.unlink(f.path).catch(() => {});
     const { status, body } = classic.errorBody(err);
     if (status === 500) console.error('classic bot api error', err); // eslint-disable-line no-console
     res.status(status).json(body);
+  } finally {
+    for (const f of req.files || []) {
+      if (!f.registered) fs.promises.unlink(f.path).catch(() => {});
+    }
   }
 }
 

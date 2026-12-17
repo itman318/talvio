@@ -9,6 +9,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../core/chat_links.dart';
 import '../core/services.dart';
 import '../models/models.dart';
+import '../screens/chat_screen.dart';
 import '../theme/brand.dart';
 import '../utils/format.dart';
 
@@ -43,9 +44,12 @@ class InlineKeyboard extends StatelessWidget {
       return;
     }
     if (b.containsKey('switch_inline_query')) {
-      // "share via the bot": hand the text over so it can be pasted into any chat
-      await Clipboard.setData(ClipboardData(text: '${b['switch_inline_query'] ?? ''}'));
-      if (context.mounted) showInfo(context, 'Copied — paste it in any chat');
+      final username = message.viaBot ?? message.sender?.username ?? b['bot_username'];
+      if (username is! String || username.isEmpty) {
+        showInfo(context, 'This bot has no available username.');
+        return;
+      }
+      await ChatScreen.switchInline(context, '@$username ${b['switch_inline_query'] ?? ''}', current: b['current_chat'] == true);
       return;
     }
     final data = b['callback_data'];
