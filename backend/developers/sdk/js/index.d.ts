@@ -8,18 +8,62 @@ export class Conversation { id: number; kind: 'direct' | 'group' | 'channel'; ti
 export class Message {
   id: number; conversation: Conversation; author: Person; text: string; command: string | null; args: string;
   replyTo: number | null; topic: number | null; attachment: { kind: string; file_id: string; size?: number; mime?: string; name?: string | null } | null;
-  readonly chatId: number; raw: any;
+  readonly chatId: number; raw: any; readonly state: StateContext; [extra: string]: any;
   reply(text: string, options?: SendOptions): Promise<any>;
   answer(text: string, options?: SendOptions): Promise<any>;
   download(): Promise<Buffer>;
 }
-export class Press { id: string; data: string; messageId: number; conversation: Conversation; author: Person; answered: boolean;
+export class Press { id: string; data: string; messageId: number; conversation: Conversation; author: Person; answered: boolean; readonly state: StateContext; [extra: string]: any;
   answer(notice?: string, o?: { alert?: boolean; link?: string }): Promise<any>; edit(text?: string | null, o?: { buttons?: Buttons }): Promise<any>; send(text: string, o?: SendOptions): Promise<any> }
 export class Search { id: string; query: string; author: Person; reply(results: { id: string; title: string; subtitle?: string; text: string; image?: string; buttons?: Buttons }[]): Promise<any> }
 export class AppData { data: string; button: string; conversation: Conversation; author: Person; answer(text: string, o?: SendOptions): Promise<any> }
 type H<T> = (x: T) => any;
-export class Bot {
-  constructor(key?: string, options?: { base?: string; concurrency?: number; retries?: number });
+/** A filter: F…, a RegExp / string (text or button data), or a function. */
+export type FilterLike<T = any> = Filter | RegExp | string | ((x: T) => boolean | Promise<boolean>);
+export interface HandlerOptions { state?: string | string[] | Record<string, string> | '*'; kinds?: string[]; prefix?: string }
+type Arg<T> = FilterLike<T> | HandlerOptions;
+export class Filter {
+  check(event: any): Promise<boolean>;
+  and(...others: FilterLike[]): Filter; or(...others: FilterLike[]): Filter; not(): Filter;
+}
+/** F.text, F.author.id, F.attachment.kind … then .eq() .ne() .gt() .gte() .lt() .lte() .in() .startsWith() .endsWith()
+ *  .includes() .match() .func(); .lower() .trim() .length() change the value first. On its own: "there is one". */
+export interface FPath extends Filter {
+  eq(v: any): Filter; ne(v: any): Filter; gt(v: any): Filter; gte(v: any): Filter; lt(v: any): Filter; lte(v: any): Filter;
+  in(values: Iterable<any>): Filter; startsWith(...p: string[]): Filter; endsWith(...p: string[]): Filter; includes(v: any): Filter;
+  match(rx: RegExp | string): Filter; func(fn: (v: any) => boolean): Filter;
+  lower(): FPath; trim(): FPath; length(): FPath;
+  readonly [key: string]: any;
+}
+export const F: FPath;
+export function and(...f: FilterLike[]): Filter;
+export function or(...f: FilterLike[]): Filter;
+export function not(f: FilterLike): Filter;
+/** states('Signup', ['name', 'phone']) → { name: 'Signup.name', phone: 'Signup.phone' } */
+export function states<K extends string>(group: string, names: K[]): Readonly<Record<K, string>>;
+export interface Storage { get(key: string): Promise<[string | null, Record<string, any>]>; put(key: string, state: string | null, data: Record<string, any>): Promise<void> }
+export class MemoryStorage implements Storage { get(key: string): Promise<[string | null, Record<string, any>]>; put(key: string, state: string | null, data: Record<string, any>): Promise<void> }
+export class FileStorage extends MemoryStorage { constructor(file?: string) }
+export class StateContext {
+  get(): Promise<string | null>; set(step: string | null): Promise<void>; data(): Promise<Record<string, any>>;
+  update(values: Record<string, any>): Promise<Record<string, any>>; clear(): Promise<void>;
+}
+export type Middleware = (event: any, next: () => Promise<any>) => any;
+export interface Job { name: string; done: boolean; cancel(): void }
+export class Router {
+  constructor(name?: string);
+  include(...routers: Router[]): this;
+  /** Runs around this router's handlers (on the bot: around every event). */
+  use(fn: Middleware): this;
+  command(names: string | string[], ...args: [...Arg<Message>[], H<Message>]): this;
+  message(...args: [...Arg<Message>[], H<Message>]): this;
+  button(...args: [...Arg<Press>[], H<Press>]): this;
+  inline(...args: [...FilterLike<Search>[], H<Search>]): this;
+  appData(...args: [...FilterLike<AppData>[], H<AppData>]): this;
+  on(kind: string, ...args: [...FilterLike[], H<any>]): this;
+}
+export class Bot extends Router {
+  constructor(key?: string, options?: { base?: string; concurrency?: number; retries?: number; storage?: Storage });
   me: { id: number; username: string; name: string } | null;
   call(method: string, params?: Record<string, any>): Promise<any>;
   getMe(): Promise<any>;
@@ -40,11 +84,14 @@ export class Bot {
   getInvoice(reference: string): Promise<any>; refundInvoice(reference: string): Promise<any>;
   loginExchange(code: string, redirectUri: string): Promise<{ id: number; first_name: string; last_name: string; username: string | null; avatar_url: string | null }>;
   loginUrl(redirectUri: string, state: string): string;
-  command(names: string | string[], fn: H<Message>): this;
-  message(fn: H<Message>): this; message(filter: RegExp | string | { kinds: string[] } | ((m: Message) => boolean), fn: H<Message>): this;
-  button(fn: H<Press>): this; button(match: string | RegExp | { prefix: string }, fn: H<Press>): this;
-  inline(fn: H<Search>): this; appData(fn: H<AppData>): this; on(kind: string, fn: H<any>): this; catch(fn: (e: any, event: any) => any): this;
-  process(event: any): Promise<void>;
+  catch(fn: (e: any, event: any) => any): this;
+  state(conversation: number | Conversation, person: number | Person): StateContext;
+  every(o: { seconds?: number; minutes?: number; hours?: number; now?: boolean }, fn: () => any): Job;
+  daily(time: string, fn: () => any): Job;
+  daily(time: string, o: { tz?: string; days?: string | (string | number)[] }, fn: () => any): Job;
+  later(seconds: number, fn: (...a: any[]) => any, ...args: any[]): Job;
+  startJobs(): this;
+  process(event: any): Promise<boolean>;
   startPolling(o?: { after?: number; wait?: number }): Promise<void>; stop(): void; run(o?: { after?: number; wait?: number }): Promise<void>;
   setWebhook(url: string, o?: { secret?: string; dropPending?: boolean }): Promise<{ url: string; secret: string }>;
   removeWebhook(o?: { dropPending?: boolean }): Promise<any>;

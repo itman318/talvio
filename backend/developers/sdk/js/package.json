@@ -1,10 +1,10 @@
 {
   "name": "hushavia",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Official Node.js library for Hushavia bots: handlers, buttons, polling and webhooks, coin invoices, Login with Hushavia.",
   "main": "index.js",
   "types": "index.d.ts",
-  "files": ["index.js", "index.d.ts", "README.md"],
+  "files": ["index.js", "router.js", "index.d.ts", "README.md"],
   "engines": { "node": ">=18" },
   "license": "MIT",
   "homepage": "https://developers.hushavia.com",

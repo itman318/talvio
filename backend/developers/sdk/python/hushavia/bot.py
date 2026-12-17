@@ -11,14 +11,16 @@ import signal
 from pathlib import Path
 
 from ._http import APIError, Http
+from .jobs import Job, Scheduler, _zone, daily_plan, every_plan, once_plan, parse_days
+from .router import MemoryStorage, Router, StateContext, run_middlewares
 from .types import AppData, Message, Press, Search, buttons as _buttons
 
 log = logging.getLogger("hushavia")
 _KEY = re.compile(r"(?:hsv|tlv)_[0-9]+_[A-Za-z0-9_]+")
 
 
-class Bot:
-    """A Hushavia bot.
+class Bot(Router):
+    """A Hushavia bot. It is also a Router: handlers go on it directly or in included routers.
 
     >>> bot = Bot()                      # the key from HUSHAVIA_KEY (or Bot("hsv_…"))
     >>> @bot.command("start")
@@ -26,19 +28,16 @@ class Bot:
     >>> bot.run()
     """
 
-    def __init__(self, key=None, *, base=None, concurrency=16):
+    def __init__(self, key=None, *, base=None, concurrency=16, storage=None):
         key = key if key is not None else os.environ.get("HUSHAVIA_KEY", "")
         if not _KEY.fullmatch(key or "") and not (key or "").startswith("hcap_"):
             raise ValueError("Give the bot's Hushavia key (hsv_…) or set HUSHAVIA_KEY")
+        super().__init__("bot")
         self._http = Http(key, base)
         self._key = key
-        self._commands = {}
-        self._messages = []  # (filter, fn)
-        self._buttons = []  # (matcher, fn)
-        self._events = {}  # kind -> [fn]
-        self._inline = None
-        self._app_data = None
         self._errors = None
+        self._storage = storage or MemoryStorage()  # conversation states; FileStorage("states.json") keeps them
+        self._jobs = Scheduler(self._failed)
         self._concurrency = concurrency
         self._sem = None  # made inside the running loop
         self._stop = None
@@ -157,106 +156,127 @@ class Bot:
             raise RuntimeError("await bot.get_me() first")
         return f"https://hushavia.com/developers/login/?{urlencode({'bot': username, 'redirect_uri': redirect_uri, 'state': state})}"
 
-    # ------------------------------------------------------------------ handlers
-    def command(self, *names):
-        """@bot.command("start", "help") — messages like /start (the rest is ``msg.args``)."""
-        def deco(fn):
-            for n in names:
-                self._commands[n.lower().lstrip("/")] = fn
-            return fn
-        return deco
-
-    def message(self, pattern=None, *, kinds=None):
-        """@bot.message() — any message; @bot.message(r"^gold") — text matching a regex;
-        kinds={"photo","file",…} — only messages with such an attachment."""
-        rx = re.compile(pattern, re.I) if isinstance(pattern, str) else pattern
-
-        def check(m):
-            if kinds and (not m.attachment or m.attachment.get("kind") not in kinds):
-                return False
-            if rx is None:
-                return True
-            if callable(rx) and not hasattr(rx, "search"):
-                return bool(rx(m))
-            return bool(rx.search(m.text))
-
-        def deco(fn):
-            self._messages.append((check, fn))
-            return fn
-        return deco
-
-    def button(self, data=None, *, prefix=None):
-        """@bot.button("buy") — a press with exactly that data; prefix="item:" — any data starting with it;
-        no arguments — every press."""
-        def check(p):
-            if data is not None:
-                return p.data == data
-            if prefix is not None:
-                return p.data.startswith(prefix)
-            return True
-
-        def deco(fn):
-            self._buttons.append((check, fn))
-            return fn
-        return deco
-
-    def inline(self, fn):
-        """@bot.inline — someone typed "@yourbot …"; answer with ``await search.reply([...])``."""
-        self._inline = fn
-        return fn
-
-    def app_data(self, fn):
-        """@bot.app_data — a mini app called Hushavia.sendData(...)."""
-        self._app_data = fn
-        return fn
-
-    def on(self, kind):
-        """@bot.on("member_joined") — any event kind (member_joined, member_left, join_request, poll, poll_answer…);
-        the handler gets the raw event dict."""
-        def deco(fn):
-            self._events.setdefault(kind, []).append(fn)
-            return fn
-        return deco
-
+    # ------------------------------------------------------------------ handlers (see Router)
     def error(self, fn):
-        """@bot.error — async fn(error, event) for exceptions in handlers (otherwise they are logged)."""
+        """@bot.error — async fn(error, event) for exceptions in handlers and jobs (otherwise they are logged)."""
         self._errors = fn
         return fn
 
+    def state(self, conversation, person):
+        """The conversation state of a person in a chat (the same as ``msg.state`` in a handler)."""
+        cid = getattr(conversation, "id", conversation)
+        pid = getattr(person, "id", person)
+        return StateContext(self._storage, f"{cid}:{pid}")
+
+    # ------------------------------------------------------------------ scheduled jobs
+    def every(self, seconds=0, *, minutes=0, hours=0, now=False):
+        """@bot.every(minutes=5) — runs the function again and again (first after one interval;
+        ``now=True`` also runs it at start)."""
+        total = seconds + minutes * 60 + hours * 3600
+        if total < 1:
+            raise ValueError("every() needs at least one second")
+
+        def deco(fn):
+            self._jobs.add(Job(fn.__name__, fn), every_plan(total, now))
+            return fn
+        return deco
+
+    def daily(self, time, *, tz=None, days=None):
+        """@bot.daily("08:30", tz="Asia/Karachi", days="mon-fri") — every day at that time
+        (tz: a time zone name, UTC when not given; days: "mon-fri", "sat,sun", ["mon", "thu"])."""
+        hh, mm = (int(x) for x in str(time).split(":", 1))
+        if not (0 <= hh < 24 and 0 <= mm < 60):
+            raise ValueError("Time is HH:MM, 00:00–23:59")
+        zone, weekdays = _zone(tz), parse_days(days)
+        if not weekdays:
+            raise ValueError("No days given")
+
+        def deco(fn):
+            self._jobs.add(Job(fn.__name__, fn), daily_plan(hh, mm, zone, weekdays))
+            return fn
+        return deco
+
+    def later(self, seconds, fn, *args):
+        """Runs fn(*args) once, ``seconds`` from now (while the bot runs). Returns the job (``job.cancel()``)."""
+        return self._jobs.add(Job(getattr(fn, "__name__", "later"), fn, args), once_plan(float(seconds)))
+
+    def start_jobs(self):
+        """Starts the scheduled jobs (run() and run_webhook() do this; call it yourself with your own server)."""
+        self._jobs.start()
+
     # ------------------------------------------------------------------ dispatch
+    def _wrap(self, kind, event):
+        if kind == "message":
+            return Message(self, event.get("message"))
+        if kind == "button_press":
+            return Press(self, event.get("press"))
+        if kind == "inline_search":
+            return Search(self, event.get("search"))
+        if kind == "app_data":
+            return AppData(self, event.get("app_data"))
+        return event
+
     async def process(self, event):
         """Runs the right handler for one event (from polling or your own webhook endpoint)."""
         kind = event.get("kind")
-        try:
-            if kind == "message":
-                m = Message(self, event.get("message"))
-                if m.command and m.command in self._commands:
-                    return await self._commands[m.command](m)
-                for check, fn in self._messages:
-                    if check(m):
-                        return await fn(m)
-            elif kind == "button_press":
-                p = Press(self, event.get("press"))
-                for check, fn in self._buttons:
-                    if check(p):
-                        await fn(p)
-                        break
-                if not p.answered:  # the spinner on the button stops either way
+        obj = self._wrap(kind, event)
+
+        async def handle():
+            try:
+                done = await self._dispatch(kind, obj)
+            finally:
+                if kind == "button_press" and not obj.answered:  # the spinner on the button stops either way
                     try:
-                        await p.answer()
+                        await obj.answer()
                     except APIError:
                         pass
-            elif kind == "inline_search" and self._inline:
-                await self._inline(Search(self, event.get("search")))
-            elif kind == "app_data" and self._app_data:
-                await self._app_data(AppData(self, event.get("app_data")))
-            for fn in self._events.get(kind, []):
-                await fn(event)
+            for h, chain in self._walk():
+                if h.kind == "on:" + kind and await h.matches(event):
+                    await self._call(h, chain, event)
+                    done = True
+            return done
+
+        try:
+            return await run_middlewares(self._middlewares, obj, handle)
         except Exception as e:  # noqa: BLE001 — one bad event must not stop the bot
-            if self._errors:
+            await self._failed(e, event)
+            return False
+
+    async def _dispatch(self, kind, obj):
+        found = [(h, c) for h, c in self._walk() if h.kind == kind]
+        if not found:
+            return False
+        current = None
+        if kind in ("message", "button_press") and any(h.states for h, _ in found):
+            current = await obj.state.get()
+        # the current step's handlers first, then the ones for any step; commands before other messages
+        if current is not None:
+            passes = [[(h, c) for h, c in found if h.states == "*" or (h.states and current in h.states)],
+                      [(h, c) for h, c in found if h.states is None]]
+        else:
+            passes = [[(h, c) for h, c in found if h.states is None or h.states == "*"]]
+        for group in passes:
+            for h, chain in sorted(group, key=lambda hc: not hc[0].command):
+                if await h.matches(obj):
+                    await self._call(h, chain, obj)
+                    return True
+        return False
+
+    async def _call(self, h, chain, obj):
+        inner = [m for r in chain[1:] for m in r._middlewares]  # the bot's own ran already
+
+        async def last():
+            return await h.fn(obj)
+        return await run_middlewares(inner, obj, last)
+
+    async def _failed(self, e, event):
+        if self._errors:
+            try:
                 await self._errors(e, event)
-            else:
-                log.exception("handler failed for event %s", event.get("event_id"))
+                return
+            except Exception:  # noqa: BLE001
+                log.exception("the error handler failed too")
+        log.exception("handler failed for %s %s", event.get("kind"), event.get("event_id") or event.get("job") or "", exc_info=e)
 
     async def _guarded(self, event):
         if self._sem is None and self._concurrency:
@@ -274,6 +294,7 @@ class Bot:
             await self.get_me()
         log.info("@%s is running (polling)", self.me.get("username"))
         self._stop = asyncio.Event()
+        self.start_jobs()
         tasks = set()
         while not self._stop.is_set():
             try:
@@ -288,12 +309,14 @@ class Bot:
                 t = asyncio.create_task(self._guarded(ev))
                 tasks.add(t)
                 t.add_done_callback(tasks.discard)
+        self._jobs.stop()
         if tasks:
             await asyncio.wait(tasks, timeout=10)
 
     def stop(self):
         if self._stop:
             self._stop.set()
+        self._jobs.stop()
 
     def run(self, **kw):
         """Starts the bot (polling) and blocks; Ctrl+C stops it."""
@@ -356,6 +379,7 @@ class Bot:
 
         async def main():
             server = await asyncio.start_server(handle, host, port)
+            self.start_jobs()
             log.info("webhook listening on %s:%s%s", host, port, path)
             async with server:
                 await server.serve_forever()

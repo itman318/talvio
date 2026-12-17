@@ -68,6 +68,11 @@ class Message:
     def chat_id(self):
         return self.conversation.id
 
+    @property
+    def state(self):
+        """This person's conversation state in this chat: await msg.state.set(...), .get(), .update(...), .data(), .clear()."""
+        return self.bot.state(self.conversation.id, self.author.id)
+
     async def reply(self, text, **options):
         """Sends text to the same conversation, as a reply to this message."""
         options.setdefault("reply_to", self.id)
@@ -99,6 +104,11 @@ class Press:
         self.conversation = Conversation(self.raw.get("conversation"))
         self.author = Person(self.raw.get("author"))
         self.answered = False
+
+    @property
+    def state(self):
+        """This person's conversation state in this chat: await msg.state.set(...), .get(), .update(...), .data(), .clear()."""
+        return self.bot.state(self.conversation.id, self.author.id)
 
     async def answer(self, notice=None, *, alert=False, link=None):
         self.answered = True

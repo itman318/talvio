@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const R = require('./router');
 
 const DEFAULT_BASE = 'https://hushavia.com';
 const KEY = /^(?:hsv|tlv)_[0-9]+_[A-Za-z0-9_]+$|^hcap_/;
@@ -58,6 +59,8 @@ class Message {
     }
   }
   get chatId() { return this.conversation.id; }
+  /** This person's conversation steps in this chat: await msg.state.set(...), .get(), .update({...}), .data(), .clear() */
+  get state() { return this.bot.state(this.conversation.id, this.author.id); }
   /** Text to the same conversation, as a reply to this message. */
   reply(text, options = {}) { return this.bot.send(this.conversation.id, text, { replyTo: this.id, ...(this.topic ? { topic: this.topic } : {}), ...options }); }
   answer(text, options = {}) { return this.bot.send(this.conversation.id, text, options); }
@@ -70,6 +73,7 @@ class Press {
     this.inlineMessageId = d.inline_message_id || null;
     this.conversation = new Conversation(d.conversation || {}); this.author = new Person(d.author || {}); this.answered = false;
   }
+  get state() { return this.bot.state(this.conversation.id, this.author.id); }
   answer(notice, { alert = false, link } = {}) { this.answered = true; return this.bot.call('button.reply', { press: this.id, notice, alert: alert || undefined, link }); }
   /** Changes the message whose button was tapped. */
   edit(text, { buttons: rows } = {}) {
@@ -114,15 +118,17 @@ async function miniLogin(initData, key, consume) {
   return (await consume(`${digest}:${fields.query_id}`, issued + 331)) === true ? user : null;
 }
 
-class Bot {
-  constructor(key = process.env.HUSHAVIA_KEY, { base, concurrency = 16, retries = 3 } = {}) {
+class Bot extends R.Router {
+  constructor(key = process.env.HUSHAVIA_KEY, { base, concurrency = 16, retries = 3, storage } = {}) {
+    super('bot');
     if (!KEY.test(key || '')) throw new Error("Give the bot's Hushavia key (hsv_…) or set HUSHAVIA_KEY");
     this.key = key;
     this.base = String(base || process.env.HUSHAVIA_API_BASE || DEFAULT_BASE).replace(/\/+$/, '');
     if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(this.base)) throw new Error('The API address must be https');
     this.retries = retries; this.concurrency = concurrency; this.running = 0; this.queue = [];
-    this.commands = new Map(); this.messages = []; this.buttonsH = []; this.events = new Map();
-    this.inlineH = null; this.appDataH = null; this.errorH = null; this.me = null; this.stopped = false;
+    this.errorH = null; this.me = null; this.stopped = false;
+    this.storage = storage || new R.MemoryStorage(); // conversation steps; new FileStorage('states.json') keeps them
+    this.jobs = new R.Scheduler((e, ev) => this._failed(e, ev));
   }
 
   // ---------------------------------------------------------------- the API
@@ -130,7 +136,7 @@ class Bot {
   async call(method, params = {}, file) {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null));
     for (let attempt = 1; ; attempt += 1) {
-      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.1' };
+      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.2' };
       if (file) {
         body = new FormData();
         for (const [k, v] of Object.entries(clean)) body.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
@@ -203,51 +209,90 @@ class Bot {
     return 'https://hushavia.com/developers/login/?' + new URLSearchParams({ bot: this.me.username, redirect_uri: redirectUri, state });
   }
 
-  // ---------------------------------------------------------------- handlers
-  /** bot.command('start', fn) or bot.command(['start', 'help'], fn) */
-  command(names, fn) { for (const n of [].concat(names)) this.commands.set(n.toLowerCase().replace(/^\//, ''), fn); return this; }
-  /** bot.message(fn) — any; bot.message(/^gold/i, fn) — text matching; bot.message({ kinds: ['photo'] }, fn) */
-  message(filter, fn) {
-    if (typeof filter === 'function' && !fn) { fn = filter; filter = null; }
-    const check = (m) => {
-      if (!filter) return true;
-      if (filter instanceof RegExp) return filter.test(m.text);
-      if (typeof filter === 'string') return new RegExp(filter, 'i').test(m.text);
-      if (filter.kinds) return !!m.attachment && filter.kinds.includes(m.attachment.kind);
-      return typeof filter === 'function' ? !!filter(m) : false;
-    };
-    this.messages.push([check, fn]); return this;
-  }
-  /** bot.button('buy', fn) — exact data; bot.button({ prefix: 'item:' }, fn); bot.button(fn) — every press */
-  button(match, fn) {
-    if (typeof match === 'function' && !fn) { fn = match; match = null; }
-    const check = (p) => (match == null ? true : typeof match === 'string' ? p.data === match : match.prefix ? p.data.startsWith(match.prefix) : match instanceof RegExp ? match.test(p.data) : false);
-    this.buttonsH.push([check, fn]); return this;
-  }
-  inline(fn) { this.inlineH = fn; return this; }
-  appData(fn) { this.appDataH = fn; return this; }
-  /** Any event kind (member_joined, member_left, join_request, poll, poll_answer…); fn gets the raw event. */
-  on(kind, fn) { if (!this.events.has(kind)) this.events.set(kind, []); this.events.get(kind).push(fn); return this; }
+  // ---------------------------------------------------------------- handlers (see Router)
+  /** (error, event) => … for exceptions in handlers and jobs (otherwise they are logged). */
   catch(fn) { this.errorH = fn; return this; }
+  /** A person's conversation steps in a chat (the same as msg.state in a handler). */
+  state(conversation, person) {
+    const c = conversation && typeof conversation === 'object' ? conversation.id : conversation;
+    const p = person && typeof person === 'object' ? person.id : person;
+    return new R.StateContext(this.storage, `${c}:${p}`);
+  }
+
+  // ---------------------------------------------------------------- scheduled jobs
+  /** every({ minutes: 5 }, fn) — again and again (first after one interval; now: true also runs it at start). */
+  every({ seconds = 0, minutes = 0, hours = 0, now = false } = {}, fn) {
+    const ms = (seconds + minutes * 60 + hours * 3600) * 1000;
+    if (!(ms >= 1000)) throw new Error('every() needs at least one second');
+    return this.jobs.add(new R.Job(fn.name || 'every', fn, [], R.everyPlan(ms, now)));
+  }
+  /** daily('08:30', { tz: 'Asia/Karachi', days: 'mon-fri' }, fn) — every day at that time (UTC when no tz). */
+  daily(time, opts, fn) {
+    if (typeof opts === 'function') { fn = opts; opts = {}; }
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(time));
+    if (!m || +m[1] > 23 || +m[2] > 59) throw new Error('Time is HH:MM, 00:00–23:59');
+    const tz = (opts && opts.tz) || 'UTC';
+    new Intl.DateTimeFormat('en-US', { timeZone: tz }); // throws on an unknown time zone
+    const days = R.parseDays(opts && opts.days);
+    if (!days.size) throw new Error('No days given');
+    return this.jobs.add(new R.Job(fn.name || 'daily', fn, [], R.dailyPlan(+m[1], +m[2], tz, days)));
+  }
+  /** Runs fn(...args) once, `seconds` from now (while the bot runs). Returns the job (job.cancel()). */
+  later(seconds, fn, ...args) { return this.jobs.add(new R.Job(fn.name || 'later', fn, args, R.oncePlan(Number(seconds) * 1000))); }
+  /** Starts the scheduled jobs (run() and runWebhook() do this; call it yourself with your own server). */
+  startJobs() { this.jobs.start(); return this; }
+
+  // ---------------------------------------------------------------- dispatch
+  _wrap(kind, event) {
+    if (kind === 'message') return new Message(this, event.message);
+    if (kind === 'button_press') return new Press(this, event.press);
+    if (kind === 'inline_search') return new Search(this, event.search);
+    if (kind === 'app_data') return new AppData(this, event.app_data);
+    return event;
+  }
 
   /** Runs the right handler for one event (from polling or your own webhook route). */
   async process(event) {
-    try {
-      const kind = event.kind;
-      if (kind === 'message') {
-        const m = new Message(this, event.message);
-        if (m.command && this.commands.has(m.command)) await this.commands.get(m.command)(m);
-        else for (const [check, fn] of this.messages) if (check(m)) { await fn(m); break; }
-      } else if (kind === 'button_press') {
-        const p = new Press(this, event.press);
-        for (const [check, fn] of this.buttonsH) if (check(p)) { await fn(p); break; }
-        if (!p.answered) await p.answer().catch(() => {});
-      } else if (kind === 'inline_search' && this.inlineH) await this.inlineH(new Search(this, event.search));
-      else if (kind === 'app_data' && this.appDataH) await this.appDataH(new AppData(this, event.app_data));
-      for (const fn of this.events.get(kind) || []) await fn(event);
-    } catch (e) {
-      if (this.errorH) await this.errorH(e, event); else console.error('[hushavia] handler failed for event', event.event_id, e); // eslint-disable-line no-console
+    const kind = event.kind;
+    const obj = this._wrap(kind, event);
+    const handle = async () => {
+      let done;
+      try { done = await this._dispatch(kind, obj); } finally {
+        if (kind === 'button_press' && !obj.answered) await obj.answer().catch(() => {}); // the spinner stops either way
+      }
+      for (const [h, chain] of this._walk()) {
+        if (h.kind === 'on:' + kind && await R.matches(h, event)) { await this._call(h, chain, event); done = true; }
+      }
+      return done;
+    };
+    try { return await R.runMiddlewares(this.middlewares, obj, handle); } catch (e) { await this._failed(e, event); return false; }
+  }
+
+  async _dispatch(kind, obj) {
+    const found = [...this._walk()].filter(([h]) => h.kind === kind);
+    if (!found.length) return false;
+    let current = null;
+    if ((kind === 'message' || kind === 'button_press') && found.some(([h]) => h.state)) current = await obj.state.get();
+    const passes = current != null
+      ? [found.filter(([h]) => h.state === '*' || (h.state instanceof Set && h.state.has(current))), found.filter(([h]) => h.state == null)]
+      : [found.filter(([h]) => h.state == null || h.state === '*')];
+    for (const group of passes) {
+      const ordered = [...group.filter(([h]) => h.command), ...group.filter(([h]) => !h.command)]; // commands first
+      for (const [h, chain] of ordered) {
+        if (await R.matches(h, obj)) { await this._call(h, chain, obj); return true; }
+      }
     }
+    return false;
+  }
+
+  _call(h, chain, obj) {
+    const inner = chain.slice(1).flatMap((r) => r.middlewares); // the bot's own ran already
+    return R.runMiddlewares(inner, obj, () => h.fn(obj));
+  }
+
+  async _failed(e, event) {
+    if (this.errorH) { try { await this.errorH(e, event); return; } catch (e2) { e = e2; } }
+    console.error('[hushavia] handler failed for', event.kind, event.event_id || event.job || '', e); // eslint-disable-line no-console
   }
 
   _schedule(event) {
@@ -260,6 +305,7 @@ class Bot {
     if (!this.me) await this.getMe();
     console.log(`[hushavia] @${this.me.username} is running (polling)`); // eslint-disable-line no-console
     this.stopped = false;
+    this.startJobs();
     while (!this.stopped) {
       let got;
       try { got = await this.call('events.poll', { after, wait }); } catch (e) {
@@ -269,7 +315,7 @@ class Bot {
       for (const ev of got.events || []) { after = Math.max(after, Number(ev.event_id)); this._schedule(ev); }
     }
   }
-  stop() { this.stopped = true; }
+  stop() { this.stopped = true; this.jobs.stop(); }
   /** Starts polling; Ctrl+C stops it. */
   run(opts) {
     const quit = () => this.stop();
@@ -297,8 +343,13 @@ class Bot {
         res.writeHead(ok ? 200 : 401).end();
       });
     });
+    this.startJobs();
     return server.listen(port, host);
   }
 }
 
-module.exports = { Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin, version: '0.1.0' };
+module.exports = {
+  Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin,
+  Router: R.Router, F: R.F, Filter: R.Filter, and: R.and, or: R.or, not: R.not, states: R.states,
+  MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.2.0',
+};

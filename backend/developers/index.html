@@ -194,8 +194,8 @@ def done(code: str, state: str):
   <p><a href="/developers/sdk/hushavia.py" download>Download Python 3.10+ · hushavia.py</a> &nbsp; · &nbsp; <a href="/developers/sdk/hushavia.cjs" download>Download Node.js 20+ · hushavia.cjs</a></p>
   <h3>Official libraries</h3>
   <p>The <code>hushavia</code> library for Python 3.9+ and Node.js 18+ gives you handlers, buttons, polling and webhooks without any other packages. Both libraries work the same way.</p>
-  <div class="code"><div class="bar"><span>Install</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="bash">pip install https://hushavia.com/developers/sdk/python/hushavia-0.1.0-py3-none-any.whl
-npm install https://hushavia.com/developers/sdk/js/hushavia-0.1.0.tgz</code></pre></div>
+  <div class="code"><div class="bar"><span>Install</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="bash">pip install https://hushavia.com/developers/sdk/python/hushavia-0.2.0-py3-none-any.whl
+npm install https://hushavia.com/developers/sdk/js/hushavia-0.2.0.tgz</code></pre></div>
   <div class="code"><div class="bar"><span>Python · commands and buttons</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">from hushavia import Bot
 
 bot = Bot()  # reads HUSHAVIA_KEY
@@ -219,6 +219,44 @@ bot.button({ prefix: 'pick:' }, press =&gt; press.edit('You picked ' + press.dat
 
 bot.run();</code></pre></div>
   <p>A button press is always answered, so its spinner stops even if your handler does not answer it. If one handler fails, the bot keeps running. Your error handler (<code>@bot.error</code> in Python, <code>bot.catch(fn)</code> in Node.js) gets the error. The library retries <code>429</code> and short network failures on its own. Coins invoices, refunds and Login with Hushavia (<code>login_url</code>, <code>login_exchange</code>) are included. See the README inside each package for every method.</p>
+  <h3>Filters, routers, conversations and scheduled jobs</h3>
+  <p><b>Filters</b> pick which messages a handler gets: <code>F.text.startswith("buy")</code>, <code>F.attachment.kind == "photo"</code>, <code>F.author.id.in_({ADMIN})</code>. Join them with <code>&amp;</code>, <code>|</code> and <code>~</code> in Python, or <code>.and()</code>, <code>.or()</code> and <code>not()</code> in Node.js. <b>Routers</b> split a big bot into files (<code>bot.include(shop)</code>). <b>Middleware</b> runs before handlers, for checks like bans or language (<code>@bot.middleware</code> / <code>bot.use()</code>).</p>
+  <div class="code"><div class="bar"><span>Python · a conversation in steps, and a daily post</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">from hushavia import Bot, F, State, States
+
+bot = Bot()
+
+class Signup(States):
+    name = State()
+    phone = State()
+
+@bot.command("signup")
+async def signup(msg):
+    await msg.state.set(Signup.name)
+    await msg.answer("Your name?")
+
+@bot.message(state=Signup.name)
+async def name(msg):
+    await msg.state.update(name=msg.text)
+    await msg.state.set(Signup.phone)
+    await msg.answer("Your phone number?")
+
+@bot.message(F.text.regexp(r"^\+?\d{10,13}$"), state=Signup.phone)
+async def phone(msg):
+    data = await msg.state.update(phone=msg.text)
+    await msg.state.clear()
+    await msg.answer(f"Thanks {data['name']}!")
+
+@bot.command("cancel", state="*")  # works in the middle of any steps
+async def cancel(msg):
+    await msg.state.clear()
+    await msg.answer("Cancelled")
+
+@bot.daily("08:30", tz="Asia/Karachi", days="mon-fri")
+async def morning():
+    await bot.send(CHANNEL_ID, "Good morning! Today's levels: …")
+
+bot.run()</code></pre></div>
+  <p>Steps belong to one person in one chat. They are kept in memory by default. <code>Bot(storage=FileStorage("states.json"))</code> (Node.js: <code>{ storage: new FileStorage('states.json') }</code>) keeps them across restarts. Jobs: <code>every(minutes=5)</code>, <code>daily("HH:MM", tz=…, days=…)</code> and <code>later(seconds, fn)</code>. They run while the bot runs. If a job fails, it goes to your error handler and runs again next time.</p>
   <h3>Single-file clients</h3>
   <p>If you can't install a package, the single files below do the same basic calls.</p>
   <h3>Choose access</h3>
