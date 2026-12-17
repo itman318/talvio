@@ -885,6 +885,9 @@ test('bot review, opt-in discovery, coin checkout concurrency and transfer', asy
 
 test('a bot can put at most 30 messages a minute into one private chat (copies count each one)', async () => {
   rateLimit.reset();
+  const made = await bots.createBot(OWNER.id, { name: 'Pace', username: 'phase_pace_bot' });
+  const TOKEN = made.classic_token; // this test's own bot (earlier tests change the shared one)
+  await chats.getOrCreatePrivate(U.id, made.bot.id);
   const one = await classic.call(TOKEN, 'sendMessage', { chat_id: U.id, text: 'pace 1' });
   for (let i = 2; i <= 28; i += 1) await classic.call(TOKEN, 'sendMessage', { chat_id: U.id, text: `pace ${i}` });
   // 28 sent: a copy of 3 doesn't fit, nothing of it is sent; a copy of 2 does
