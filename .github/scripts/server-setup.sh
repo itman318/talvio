@@ -370,6 +370,29 @@ server {
     }
 }
 EOF
+# developers.hushavia.com → hushavia.com/developers (same site, so the console keeps the web sign-in)
+DEV_HOST=developers.hushavia.com
+write_dev_block() { # $1 = with https (the certificate covers it)
+  {
+    echo 'server {'
+    echo '    listen 80;'
+    echo '    listen [::]:80;'
+    if [ "$1" = tls ]; then
+      echo '    listen 443 ssl http2;'
+      echo '    listen [::]:443 ssl http2;'
+      echo '    ssl_certificate /etc/letsencrypt/live/hushavia.com/fullchain.pem;'
+      echo '    ssl_certificate_key /etc/letsencrypt/live/hushavia.com/privkey.pem;'
+      echo '    ssl_protocols TLSv1.2 TLSv1.3;'
+    fi
+    echo "    server_name $DEV_HOST;"
+    echo '    server_tokens off;'
+    echo '    location ^~ /.well-known/acme-challenge/ { root /var/www/hushavia-acme; try_files $uri =404; }'
+    echo '    location / { return 301 https://hushavia.com/developers$request_uri; }'
+    echo '}'
+  } > /etc/nginx/sites-available/hushavia-developers
+  ln -sf /etc/nginx/sites-available/hushavia-developers /etc/nginx/sites-enabled/hushavia-developers
+}
+cert_has_dev() { [ -s "$TLS_CERT" ] && openssl x509 -in "$TLS_CERT" -noout -text 2>/dev/null | grep -q "DNS:$DEV_HOST"; }
 install -d -m 755 /var/www/hushavia-acme/.well-known/acme-challenge
 TLS_CERT=/etc/letsencrypt/live/hushavia.com/fullchain.pem
 TLS_KEY=/etc/letsencrypt/live/hushavia.com/privkey.pem
@@ -382,6 +405,7 @@ if [ -s "$TLS_CERT" ] && [ -s "$TLS_KEY" ]; then
   enable_domain_tls
 fi
 ln -sf /etc/nginx/sites-available/hushavia /etc/nginx/sites-enabled/hushavia
+if cert_has_dev; then write_dev_block tls; else write_dev_block; fi
 rm -f /etc/nginx/sites-enabled/default
 if nginx -t >/dev/null 2>&1; then
   systemctl reload nginx
@@ -419,6 +443,22 @@ if [ "$domain_ready" = true ] && [ ! -s "$TLS_CERT" ]; then
     else
       echo "domain: certificate issuance failed; keeping existing connection"
     fi
+  fi
+fi
+# the developers subdomain joins the certificate once its DNS points here
+if [ -s "$TLS_CERT" ] && ! cert_has_dev && command -v certbot >/dev/null; then
+  if [ "$(getent ahostsv4 "$DEV_HOST" | awk '{print $1}' | sort -u)" = "$PUBLIC_IP" ]; then
+    contact=(--register-unsafely-without-email)
+    if [ -n "${ADMIN_EMAIL:-}" ]; then contact=(--email "$ADMIN_EMAIL"); fi
+    if certbot certonly --webroot -w /var/www/hushavia-acme --non-interactive --agree-tos "${contact[@]}" --cert-name hushavia.com --expand \
+        -d hushavia.com -d www.hushavia.com -d api.hushavia.com -d "$DEV_HOST" >/tmp/certbot-dev.log 2>&1; then
+      write_dev_block tls
+      if nginx -t >/dev/null 2>&1 && systemctl reload nginx; then echo "domain: $DEV_HOST on https"; else write_dev_block; nginx -t && systemctl reload nginx; echo "domain: $DEV_HOST https config failed"; fi
+    else
+      echo "domain: $DEV_HOST certificate failed: $(grep -m1 -iE 'error|detail' /tmp/certbot-dev.log | head -c 200)"
+    fi
+  else
+    echo "domain: $DEV_HOST DNS not pointing here yet"
   fi
 fi
 if [ -s "$TLS_CERT" ] && [ -s "$TLS_KEY" ]; then
