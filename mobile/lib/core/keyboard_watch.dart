@@ -109,7 +109,7 @@ class KeyboardWatch {
     if (_sub != null || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     SharedPreferences.getInstance().then((p) {
       gap ??= p.getDouble(_gapKey);
-      fix = p.getDouble(_fixKey) ?? fix;
+      p.remove(_fixKey); // corrections from 1.1.563–566 aren't used any more
     });
     try {
       _sub = _ch.receiveBroadcastStream().listen(_on, onError: (_) {});

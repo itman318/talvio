@@ -517,7 +517,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
         _placementSent++;
         CrashReporter.note('Keyboard placement (diagnostic, not a crash)', _placement!);
       }
-      KeyboardWatch.addFix(err);
+      // (reported only: the slot now places the box by Android's number itself)
     }
   }
 
@@ -621,15 +621,20 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     final v = View.of(context);
     // Flutter's own keyboard height (the app is already moved up by this much) and Android's
     // (KeyboardWatch: on some phones Flutter's comes only once the keyboard has stopped)
-    final flutterIns = _insets(v);
-    final insets = _kbTop(v);
+    // The chat screen isn't resized by the keyboard (resizeToAvoidBottomInset off): this slot alone
+    // makes the room under the box. Its height is the keyboard's top above the screen's edge — from
+    // Android itself whenever it reports (every frame of the slide, and the final place), else
+    // Flutter's number made right for this phone.
+    const flutterIns = 0.0;
+    final nativeOn = KeyboardWatch.height.value != null;
+    final insets = nativeOn ? math.max(0.0, KeyboardWatch.ime - KeyboardWatch.viewBottom) : _kbTop(v);
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
-    // the keyboard is up and still (Android says so): the box sits right on it, whatever was kept
-    // or held before — no band of leftover space between them
-    if (!widget.open && flutterIns > 150 && KeyboardWatch.height.value != null && !KeyboardWatch.moving) {
+    // nothing kept or held once Android says the keyboard has stopped: exactly its height (or the
+    // buttons bar when it's closed) — no leftover band, no box behind the keyboard
+    if (!widget.open && nativeOn && !KeyboardWatch.moving) {
       _waiting = false;
       _holding = false;
-      return const SizedBox(height: 0);
+      return SizedBox(height: math.max(safe, insets));
     }
     final known = KeyboardWatch.height.value != null && _keyboardH > 150 ? _keyboardH : math.max(_keyboardH, _peak);
     // how far above the screen's bottom edge the message box should sit

@@ -2252,6 +2252,9 @@ class _ChatScreenState extends State<ChatScreen> {
       appearance: look,
       child: Scaffold(
       backgroundColor: ChatColors.of(context).background,
+      // with the message box, the slot under it makes all the room for the keyboard (one number,
+      // Android's own) — the screen isn't also resized by Flutter's, which on some phones differs
+      resizeToAvoidBottomInset: !_slotUnder,
       extendBodyBehindAppBar: true,
       appBar: _selected.isNotEmpty ? _selectionBar(chat) : _glassHeader(
         title: InkWell(
@@ -3408,6 +3411,25 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
         ),
+        // a bot's button menu: shown/hidden from inside the box (it doesn't take a round button of its own)
+        if (_editing == null && _botKeyboard(chat) != null)
+          SizedBox(
+            width: 42,
+            height: 50,
+            child: IconButton(
+              tooltip: _kbHidden ? 'Show bot menu' : 'Hide bot menu',
+              padding: EdgeInsets.zero,
+              icon: Icon(_kbHidden ? Icons.grid_view_rounded : Icons.keyboard_arrow_down_rounded, color: _kbHidden ? Brand.primary : iconColor, size: _kbHidden ? 21 : 26),
+              onPressed: () => setState(() {
+                _kbHidden = !_kbHidden;
+                _kbHiddenByTyping = false;
+                if (!_kbHidden) {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  _emojiOpen = false;
+                }
+              }),
+            ),
+          ),
         if (_editing == null)
           SizedBox(
             width: 48,
@@ -3993,21 +4015,6 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   if (_editing != null) const SizedBox(width: 4),
                   Expanded(child: _inputPill(chat)),
-                  if (_editing == null && _botKeyboard(chat) != null) ...[
-                    const SizedBox(width: 4),
-                    _roundAction(
-                      icon: _kbHidden ? Icons.keyboard_alt_outlined : Icons.keyboard_hide_rounded,
-                      tooltip: _kbHidden ? 'Show bot keyboard' : 'Hide bot keyboard',
-                      onTap: () => setState(() {
-                        _kbHidden = !_kbHidden;
-                        _kbHiddenByTyping = false;
-                        if (!_kbHidden) {
-                          FocusManager.instance.primaryFocus?.unfocus();
-                          _emojiOpen = false;
-                        }
-                      }),
-                    ),
-                  ],
                 ],
               ),
             if (!_emojiOpen && !_kbHidden && !_recording && _reviewPath == null && _editing == null && _botKeyboard(chat) != null)
