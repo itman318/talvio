@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:chatapp/main.dart' as app;
+import 'package:chatapp/widgets/emoji_tab.dart' show KeyboardPanelSlot;
 
 const email = 'muhammad@hushavia.test';
 
@@ -44,6 +45,16 @@ void main() {
   }
 
   testWidgets('login → chats → send message → tabs', (t) async {
+    // A shorter keyboard replaces the emoji panel. Recompute from the final
+    // surface even when Android reports an unchanged IME with a new view bottom.
+    double slot(double ime, double bottom, {double below = 0, double scale = 1}) =>
+        KeyboardPanelSlot.settledHeight(keyboardTop: ime, surfaceBottom: bottom, scale: scale, spaceBelow: below);
+    expect(slot(368, 0), 368);
+    expect(slot(328, 0), 328);
+    expect(slot(328, 40), 288);
+    expect(slot(328, 0, below: 40), 288);
+    expect(slot(328, 40, scale: 0.9), closeTo(320, 0.01));
+    expect(slot(0, 40), 0);
     app.main();
     await pumpUntil(t, find.text('Email address'), seconds: 60, what: 'email-first login screen');
 

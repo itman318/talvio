@@ -331,7 +331,10 @@ $anchor''');
     // the keyboard's top above the screen's bottom edge, and the system buttons bar under it
     // vb: how far above the screen's bottom edge the app's own view ends (some phones shrink the app
     // by the buttons bar while the keyboard is up; the keyboard's height inside the app is then h - vb)
+    private var lastKbLayout: List<Int>? = null
+
     private fun kbSend(kind: String, px: Int, navPx: Int) {
+        if (kbSink == null) return
         val d = resources.displayMetrics.density
         var vb = 0; var vt = 0; var vh = 0; var sh = 0
         try {
@@ -346,13 +349,25 @@ $anchor''');
                 vb = maxOf(0, sh - (b[1] + fv.height))
             }
         } catch (e: Exception) {}
+        // A late layout can change the view bottom without changing the IME height.
+        if (kind == "end") {
+            val geometry = listOf(px, navPx, vb, vt, vh, sh)
+            if (geometry == lastKbLayout) return
+            lastKbLayout = geometry
+        } else {
+            lastKbLayout = null
+        }
         try { kbSink?.success(mapOf("e" to kind, "h" to (px / d).toDouble(), "nav" to (navPx / d).toDouble(), "vb" to (vb / d).toDouble(), "vt" to (vt / d).toDouble(), "vh" to (vh / d).toDouble(), "sh" to (sh / d).toDouble())) } catch (e: Exception) {}
     }
 
     private fun watchKeyboard(engine: FlutterEngine) {
         io.flutter.plugin.common.EventChannel(engine.dartExecutor.binaryMessenger, "hushavia/keyboard").setStreamHandler(
             object : io.flutter.plugin.common.EventChannel.StreamHandler {
-                override fun onListen(arguments: Any?, events: io.flutter.plugin.common.EventChannel.EventSink?) { kbSink = events }
+                override fun onListen(arguments: Any?, events: io.flutter.plugin.common.EventChannel.EventSink?) {
+                    kbSink = events
+                    lastKbLayout = null
+                    window.decorView.requestLayout()
+                }
                 override fun onCancel(arguments: Any?) { kbSink = null }
             })
         if (Build.VERSION.SDK_INT >= 30) watchKeyboard30()
@@ -363,12 +378,34 @@ $anchor''');
         val decor = window.decorView
         val ime = android.view.WindowInsets.Type.ime()
         val nav = android.view.WindowInsets.Type.navigationBars()
+        var anim: android.view.WindowInsetsAnimation? = null
+        fun readFinal() {
+            if (anim != null || kbSink == null || !decor.isAttachedToWindow) return
+            val w = decor.rootWindowInsets ?: return
+            val bottom = if (w.isVisible(ime)) w.getInsets(ime).bottom else 0
+            kbSend("end", bottom, w.getInsets(nav).bottom)
+        }
+        val settle = Runnable { readFinal() }
+        val recover = Runnable {
+            anim = null
+            readFinal()
+        }
+        // A keyboard can change its toolbar or emoji row with no IME animation.
+        // Read after layout, including the frame where the system bar moves.
+        decor.viewTreeObserver.addOnGlobalLayoutListener {
+            if (anim == null && kbSink != null) {
+                decor.removeCallbacks(settle)
+                decor.postOnAnimation(settle)
+            }
+        }
         // on the window's top view, passing every step on to Flutter's own view below it
         decor.setWindowInsetsAnimationCallback(object : android.view.WindowInsetsAnimation.Callback(android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
-            var anim: android.view.WindowInsetsAnimation? = null
             override fun onStart(animation: android.view.WindowInsetsAnimation, bounds: android.view.WindowInsetsAnimation.Bounds): android.view.WindowInsetsAnimation.Bounds {
                 if (animation.typeMask and ime != 0) {
                     anim = animation
+                    decor.removeCallbacks(settle)
+                    decor.removeCallbacks(recover)
+                    decor.postDelayed(recover, 1000L)
                     // the window is already laid out for the end: this is where the keyboard will stop
                     val w = decor.rootWindowInsets
                     kbSend("start", w?.getInsets(ime)?.bottom ?: 0, w?.getInsets(nav)?.bottom ?: 0)
@@ -383,8 +420,11 @@ $anchor''');
             override fun onEnd(animation: android.view.WindowInsetsAnimation) {
                 if (animation == anim) {
                     anim = null
-                    val w = decor.rootWindowInsets
-                    kbSend("end", w?.getInsets(ime)?.bottom ?: 0, w?.getInsets(nav)?.bottom ?: 0)
+                    decor.removeCallbacks(recover)
+                    readFinal()
+                    decor.removeCallbacks(settle)
+                    decor.postOnAnimation(settle)
+                    decor.postDelayed({ readFinal() }, 240L)
                 }
             }
         })

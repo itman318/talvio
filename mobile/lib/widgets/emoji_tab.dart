@@ -371,6 +371,15 @@ class KeyboardPanelSlot extends StatefulWidget {
   /// Builds the panel: its full height, and the part of it at the bottom behind the phone's bar.
   final Widget Function(double height, double bottomSafe) builder;
 
+  // Compute in Flutter coordinates and account for space already taken by
+  // the navigation bar or by a parent below this slot. Never retain a peak.
+  static double settledHeight({
+    required double keyboardTop,
+    required double surfaceBottom,
+    required double scale,
+    required double spaceBelow,
+  }) => math.max(0.0, (keyboardTop - surfaceBottom) / scale - spaceBelow);
+
   static final _wanted = ValueNotifier<int>(0);
 
   /// The keyboard is about to open (the box was tapped). Some phones don't move the app along with
@@ -483,14 +492,20 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   // so its top is where the box ends. It should end exactly where Android says the keyboard starts.
   String? _placement;
   static int _placementSent = 0;
-  bool _fixedThisTime = false; // one correction per keyboard opening (never a runaway loop)
+  double? _aligned;
+  bool _checkPending = false;
 
   void _checkPlacementSoon() {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlacement());
+    if (_checkPending) return;
+    _checkPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkPending = false;
+      _checkPlacement();
+    });
   }
 
   void _checkPlacement() {
-    if (!mounted || widget.open || _holding || _waiting) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false || widget.open || _holding || _waiting) return;
     if (KeyboardWatch.height.value == null || KeyboardWatch.moving) return;
     final kb = KeyboardWatch.ime - KeyboardWatch.viewBottom; // keyboard top above the view's edge
     if (kb < 150) return;
@@ -510,24 +525,25 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     _placement = 'box ends ${boxEnds.toStringAsFixed(1)} above the screen edge, keyboard top ${kbTop.toStringAsFixed(1)}, '
         'slot ${slot.toStringAsFixed(1)}, fix ${KeyboardWatch.fix.toStringAsFixed(1)} · app surface top ${vt.toStringAsFixed(1)} '
         'height ${vh.toStringAsFixed(1)} (app thinks ${flutterH.toStringAsFixed(1)}), screen ${sh.toStringAsFixed(1)}';
-    if (err.abs() > 1.5 && err.abs() < 120 && slot < 1 && !_fixedThisTime) {
-      _fixedThisTime = true;
+    if (err.abs() > 1.5 && err.abs() < 120 && slot > 0 && onScreen && flutterH > 0) {
+      final target = KeyboardPanelSlot.settledHeight(
+        keyboardTop: kbTop, surfaceBottom: sh - vt - vh,
+        scale: vh / flutterH, spaceBelow: flutterH - top - slot,
+      );
+      if (target < 100 || (target - slot).abs() > 120 || (_aligned != null && (_aligned! - target).abs() < 1)) return;
+      setState(() => _aligned = target);
       _placement = '$_placement → off by ${err.toStringAsFixed(1)}, corrected';
       if (_placementSent < 2) {
         _placementSent++;
         CrashReporter.note('Keyboard placement (diagnostic, not a crash)', _placement!);
       }
-      // (reported only: the slot now places the box by Android's number itself)
     }
   }
 
   void _onNative() {
     if (!mounted) return;
-    if (KeyboardWatch.moving) {
-      _fixedThisTime = false;
-    } else {
-      _checkPlacementSoon();
-    }
+    _aligned = null;
+    if (!KeyboardWatch.moving) _checkPlacementSoon();
     _track(_kbTop(View.of(context)));
     setState(() {});
   }
@@ -588,6 +604,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   void didChangeMetrics() {
     if (!mounted) return;
     final insets = _raw(View.of(context));
+    _aligned = null;
     _traceMetric(insets);
     _track(_kbTop(View.of(context)));
     // the keyboard is coming in: once it stops moving, the kept space isn't needed any more
@@ -598,6 +615,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   @override
   void didUpdateWidget(covariant KeyboardPanelSlot old) {
     super.didUpdateWidget(old);
+    if (old.open != widget.open) _aligned = null;
     if (old.open && !widget.open && widget.toKeyboard) {
       _holding = true;
       _holdUntil = DateTime.now().add(const Duration(milliseconds: 650));
@@ -634,7 +652,8 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     if (!widget.open && nativeOn && !KeyboardWatch.moving) {
       _waiting = false;
       _holding = false;
-      return SizedBox(height: math.max(safe, insets));
+      if (insets > 150) _checkPlacementSoon();
+      return SizedBox(height: math.max(safe, insets > 150 ? (_aligned ?? insets) : insets));
     }
     final known = KeyboardWatch.height.value != null && _keyboardH > 150 ? _keyboardH : math.max(_keyboardH, _peak);
     // how far above the screen's bottom edge the message box should sit
