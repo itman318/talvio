@@ -92,7 +92,7 @@ class ChatStore extends ChangeNotifier {
 
   final Map<int, List<Message>> _messages = {}; // newest first
   final Map<int, bool> _hasMore = {};
-  final Set<(int, int)> _loadingMore = {};
+  final _loadingMore = <(int, int, int?), Set<int>>{};
   final Map<(int, int, int?), Future<void>> _historyRequests = {};
   final Map<int, Map<int, DateTime>> _typing = {}; // chatId -> userId -> expiry
   final Map<int, Map<int, String>> _typingAction = {}; // chatId -> userId -> typing | recording_voice | uploading_photo…
@@ -786,8 +786,8 @@ class ChatStore extends ChangeNotifier {
   }
 
   Future<void> loadMore(int chatId) async {
-    final key = (_session, chatId);
-    if (_loadingMore.contains(key) || !hasMore(chatId)) return;
+    final key = (_session, chatId, _epochs[chatId]);
+    if (_loadingMore.containsKey(key) || !hasMore(chatId)) return;
     final list = _messages[chatId];
     if (list == null) return;
     final oldest = list.lastWhere((m) => !m.isLocal, orElse: () => list.isEmpty ? Message(id: 0, chatId: chatId, type: 'text', createdAt: DateTime.now()) : list.last);
@@ -795,7 +795,7 @@ class ChatStore extends ChangeNotifier {
       _hasMore[chatId] = false;
       return;
     }
-    _loadingMore.add(key);
+    final deleted = _loadingMore[key] = <int>{};
     try {
       final data = Map<String, dynamic>.from(
           await _fetchHistory(chatId, {'before': '${oldest.id}', 'limit': '50'}) as Map);
@@ -803,11 +803,11 @@ class ChatStore extends ChangeNotifier {
       final older = (data['messages'] as List).map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
       _cacheSenders(older);
       final known = list.map((m) => m.id).toSet();
-      list.addAll(older.where((m) => known.add(m.id)));
+      list.addAll(older.where((m) => !deleted.contains(m.id) && known.add(m.id)));
       _hasMore[chatId] = data['has_more'] == true;
     } finally {
       _loadingMore.remove(key);
-      if (_session == key.$1) _touch([chatId]);
+      if (_session == key.$1 && key.$3 == _epochs[chatId]) _touch([chatId]);
     }
   }
 
@@ -1441,16 +1441,13 @@ class ChatStore extends ChangeNotifier {
     unawaited(_forgetLocal(local));
     final list = _messages[local.chatId];
     if (list != null) {
-      final already = list.any((m) => m.id == real.id);
-      final i = list.indexOf(local);
-      if (i >= 0) {
-        if (already) {
-          list.removeAt(i);
-        } else {
-          list[i] = real;
-        }
+      for (var i = 0; i < list.length && list[i].isLocal; i++) {
+        if (!identical(list[i], local)) continue;
+        list.removeAt(i);
+        final slot = _serverSlot(list, real.id);
+        if (slot == list.length || list[slot].id != real.id) list.insert(slot, real);
+        break;
       }
-      list.sort(_byNewest);
     }
     final chat = chatById(local.chatId);
     if (chat != null && (chat.lastMessage == local || (chat.lastMessage?.id ?? 0) < real.id)) {
@@ -1459,7 +1456,7 @@ class ChatStore extends ChangeNotifier {
     } else if (chat == null) {
       refreshChat(local.chatId);
     }
-    notifyListeners();
+    _touch([local.chatId]);
   }
 
   static int _byNewest(Message a, Message b) {
@@ -1548,6 +1545,7 @@ class ChatStore extends ChangeNotifier {
   }
 
   void _removeMessages(int chatId, List<int> ids) {
+    _loadingMore[(_session, chatId, _epochs[chatId])]?.addAll(ids);
     final removed = ids.toSet();
     _messages[chatId]?.removeWhere((m) => removed.contains(m.id));
     _dropRaw(chatId, ids); // also from the phone's copy, so "delete for me" stays deleted after a restart

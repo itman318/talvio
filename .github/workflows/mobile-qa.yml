@@ -19,4 +19,4 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - if: always()
-        run: flutter test --reporter expanded test/audio_reply_test.dart test/markup_test.dart test/keyboard_handoff_test.dart test/auth_startup_test.dart test/chat_store_session_test.dart test/channel_admin_workflows_test.dart test/chat_cache_reconnect_test.dart
+        run: flutter test --reporter expanded test/update_download_test.dart test/call_audio_output_test.dart test/e2e_ratchet_test.dart test/security_notification_preview_test.dart test/ui_polish_test.dart test/wallet_crypto_test.dart test/audio_reply_test.dart test/markup_test.dart test/keyboard_handoff_test.dart test/auth_startup_test.dart test/chat_store_session_test.dart test/channel_admin_workflows_test.dart test/chat_cache_reconnect_test.dart

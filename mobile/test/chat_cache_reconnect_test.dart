@@ -123,6 +123,25 @@ void main() {
     store.stop();
   });
 
+  test('older pages respect live deletions and remain loaded across an overlapping reconnect', () async {
+    final services = _Services();
+    final store = ChatStore(services)..myId = 1..appInForeground = false;
+    final opening = store.openChat(7);
+    services.api.history.single.complete({'messages': [msg(5), msg(4)], 'has_more': true});
+    await opening;
+    final more = store.loadMore(7);
+    store.eventForTest(SocketEvent('message:deleted', {'chat_id': 7, 'message_ids': [3]}));
+    services.api.history.last.complete({'messages': [msg(3), msg(2)], 'has_more': false});
+    await more;
+    expect(store.messagesOf(7).map((m) => m.id), [5, 4, 2]);
+    final refresh = store.resyncForTest();
+    services.api.history.last.complete({'messages': [msg(6), msg(5)], 'has_more': true});
+    await refresh;
+    expect(store.messagesOf(7).map((m) => m.id), [6, 5, 4, 2]);
+    expect(store.hasMore(7), isFalse);
+    store.stop();
+  });
+
   test('old bookmark responses cannot populate the next session', () async {
     final services = _Services();
     final store = ChatStore(services)..myId = 1;
