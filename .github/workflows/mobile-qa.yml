@@ -1,0 +1,22 @@
+name: Hushavia QA
+on:
+  push:
+    branches: [qa/chat-sync-dec17]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - if: always()
+        run: flutter test --reporter expanded test/audio_reply_test.dart test/markup_test.dart test/keyboard_handoff_test.dart test/auth_startup_test.dart test/chat_store_session_test.dart test/channel_admin_workflows_test.dart test/chat_cache_reconnect_test.dart
