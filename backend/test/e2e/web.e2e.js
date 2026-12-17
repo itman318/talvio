@@ -125,6 +125,8 @@ async function login(phone, first) {
   const limited = await consoleTab.inputValue('#limitedKey');
   await consoleTab.click('#cancel');
   await consoleTab.click('[data-tab=api]');
+  const launch = await call('POST', '/bots/' + nativeKey.split('_')[1] + '/web-app', {}, me.token);
+  await require('./sdk_drive.cjs')({ base: BASE, key: nativeKey, limited, raw: launch.init_data, user: me.id });
   await consoleTab.fill('#key', limited);
   await consoleTab.click('#play button');
   await consoleTab.locator('#response').filter({ hasText: 'web_console_check_bot' }).waitFor();

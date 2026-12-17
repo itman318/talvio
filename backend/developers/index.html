@@ -24,7 +24,7 @@
 </header>
 
 <div class="layout">
-<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
+<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="#sdk">SDKs &amp; migration</a><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
 <main>
 <section class="hero" id="overview">
   <span class="eyebrow"><i></i> Bot API v2</span>
@@ -111,6 +111,36 @@ const genuine = (rawBody, header, secret) =&gt; {
   return !!header &amp;&amp; good.length === header.length &amp;&amp; crypto.timingSafeEqual(Buffer.from(good), Buffer.from(header));
 };</code></pre></div></div><div role="tabpanel" id="verify-2" aria-labelledby="verify-t2" hidden><div class="code"><pre><code data-lang="php">$good = 'sha256=' . hash_hmac('sha256', $raw, $secret);
 $genuine = hash_equals($good, $_SERVER['HTTP_X_HUSHAVIA_SIGNATURE'] ?? '');</code></pre></div></div></div>
+</section>
+
+<section>
+  <h2 id="sdk">Hushavia SDKs<a class="anchor" href="#sdk" aria-label="Link to this section">#</a></h2>
+  <p>Download a server-side client next to your bot script. Native JSON calls use the standard library only. Set <code>HUSHAVIA_KEY</code> in the server environment. Keep this key out of browser code, source control and logs.</p>
+  <p><a href="/developers/sdk/hushavia.py" download>Download Python 3.10+ · hushavia.py</a> &nbsp; · &nbsp; <a href="/developers/sdk/hushavia.cjs" download>Download Node.js 20+ · hushavia.cjs</a></p>
+  <h3>Choose access</h3>
+  <p>In <a href="/developers/console/">Console</a> open Settings → Create limited key. Inspect allows <code>profile.get</code> and <code>commands.get</code>. Send also allows <code>message.send</code> in any chat the bot can reach. Keys expire in 15 minutes, one hour or one day. Rotate the main key to revoke all of them early. Polling and Mini App validation need the original native key.</p>
+  <div class="code"><div class="bar"><span>Python · reply to /ping</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">from hushavia import Bot
+
+bot = Bot()
+for event in bot.events():
+    if event["kind"] == "message" and event["message"].get("text") == "/ping":
+        bot.send(event["message"]["conversation"]["id"], "Pong!")</code></pre></div>
+  <div class="code"><div class="bar"><span>Node.js · reply to /ping</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="js">const { Bot } = require('./hushavia.cjs');
+const bot = new Bot();
+async function main() {
+  for await (const event of bot.events()) {
+    if (event.kind === 'message' &amp;&amp; event.message.text === '/ping') {
+      await bot.send(event.message.conversation.id, 'Pong!');
+    }
+  }
+}
+main().catch(err =&gt; { console.error(err.code || 'Bot stopped'); process.exitCode = 1; });</code></pre></div>
+  <p>Use one poller per bot with webhooks disabled. Persist each event ID after handling it, then resume with <code>bot.events(lastId)</code>. Deduplicate deliveries. On API errors check <code>code</code> and <code>retry_after</code> (Node.js <code>retryAfter</code>). For multipart uploads use the HTTP examples below.</p>
+  <h3>Moving an existing bot</h3>
+  <p>Use a new Hushavia Classic token from BotForge as <code>HUSHAVIA_CLASSIC_TOKEN</code>. With aiogram 3 use <code>from hushavia import classic_bot</code> and <code>bot = classic_bot()</code>. With grammY use <code>const bot = require('./hushavia.cjs').classicBot()</code>. Keep your handlers. Check supported methods, update filters, chat IDs and media IDs before switching traffic. Never supply a Telegram credential.</p>
+  <h3>Mini Apps and hosted checkout</h3>
+  <p>Use <code>bot.link(chat, "Open your order", "View", url, mini_app=True)</code> in Python or <code>await bot.link(chat, "Open your order", "View", url, {miniApp:true})</code> in Node.js. Pass the original init data string to your server. Verify with <code>mini_login(init_data, key, consume)</code> or <code>await miniLogin(initData, key, consume)</code>. The callback must atomically reserve the supplied ID in shared storage until the supplied Unix expiry and return true only on first use. Reject null results. Use the verified user to start a session.</p>
+  <p>For an external checkout omit the final Mini App option and pass a provider-created HTTPS checkout URL. This only sends a link. Confirm the order ID, currency, amount and payment status on your server via the provider before fulfilling an order. A link click or return page does not verify payment.</p>
 </section>
 
 <section>
