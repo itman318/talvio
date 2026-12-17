@@ -1,0 +1,187 @@
+# Full app test: real backend + PostgreSQL on the runner, the Flutter app on an Android
+# emulator logs in with the dev OTP, opens chats and sends a message. Screenshots → ci-app branch.
+name: Hushavia full-chat keyboard geometry
+
+on:
+  push:
+    branches: ['diag/keyboard-gap-real-ime']
+    paths: ['.github/workflows/keyboard-full-chat-e2e.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04  # pinned: the Android emulator needs the 24.04 image
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: chat
+          POSTGRES_PASSWORD: chat
+          POSTGRES_DB: chatapp
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U chat" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/node_modules /opt/ghc /usr/local/.ghcup \
+            /usr/local/share/boost /usr/local/share/powershell /usr/share/swift /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
+
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.9'
+          cache: true
+
+      - name: Maven mirrors
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirrors.gradle <<'GRADLE'
+          def mirrors = [
+            'https://maven-central.storage-download.googleapis.com/maven2/',
+          ]
+          def putFirst = { repos, plugins ->
+            // an empty plugin list means "Gradle's defaults": keep them when we add ours
+            if (plugins && repos.isEmpty()) {
+              repos.gradlePluginPortal()
+              repos.google()
+              repos.mavenCentral()
+            }
+            mirrors.reverse().eachWithIndex { u, i ->
+              def r = repos.maven { url = u; name = "centralMirror${i}" }
+              repos.remove(r)
+              repos.addFirst(r)
+            }
+          }
+          settingsEvaluated { s ->
+            putFirst(s.pluginManagement.repositories, true)
+            if (!s.dependencyResolutionManagement.repositories.isEmpty()) putFirst(s.dependencyResolutionManagement.repositories, false)
+          }
+          GRADLE
+          sed -i 's/^          //' ~/.gradle/init.d/mirrors.gradle
+          cat ~/.gradle/init.d/mirrors.gradle
+      - name: Start backend
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://chat:chat@localhost:5432/chatapp
+          OTP_DEV_MODE: 'true'
+          NEW_ACCOUNT_LIMITS: 'off'
+          JWT_SECRET: e2e-user-secret-0123456789abcdef
+          ADMIN_JWT_SECRET: e2e-admin-secret-0123456789abcdef
+          OTP_SECRET: e2e-otp-secret-0123456789abcdef
+          PUBLIC_URL: http://10.0.2.2:4000
+          PORT: '4000'
+        run: |
+          mkdir -p ../ci-app
+          npm install --no-audit --no-fund --omit=optional 2>&1 | tail -3
+          node scripts/migrate.js
+          nohup node src/server.js > ../ci-app/server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:4000/health && break; sleep 1; done
+          node test/e2e/seed-app.js seed
+
+      - name: Instrument actual chat screen in the test harness
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('mobile/integration_test/app_test.dart')
+          s = p.read_text()
+          s = s.replace("import 'package:flutter/material.dart';", """import 'package:flutter/material.dart';
+          import 'package:flutter/services.dart';
+          import 'package:chatapp/core/keyboard_watch.dart';""")
+          s = s.replace("    await snap(t, 'chats');", "")
+          i = s.index("    await snap(t, 'chat');")
+          s = s[:i] + """    final field = find.widgetWithText(TextField, 'Message');
+              await pumpUntil(t, field, what: 'message box');
+              t.testTextInput.unregister();
+              await t.tap(field);
+              await t.pump(const Duration(milliseconds: 250));
+              await SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+              debugPrint('FULL_IME_BEGIN');
+              var shown = false;
+              final stop = DateTime.now().add(const Duration(seconds: 16));
+              while (DateTime.now().isBefore(stop)) {
+                await Future<void>.delayed(const Duration(milliseconds: 180));
+                await t.pump();
+                final v = View.of(t.element(field));
+                final raw = v.viewInsets.bottom / v.devicePixelRatio;
+                final keyboardTop = v.physicalSize.height / v.devicePixelRatio - raw;
+                final rect = t.getRect(field);
+                final native = KeyboardWatch.chatIme;
+                if (raw > 100 || (native ?? 0) > 100) shown = true;
+                final message = find.textContaining('Hello! How is the app working for you?');
+                final anchor = message.evaluate().isNotEmpty ? t.getTopLeft(message.first).dy : -1;
+                debugPrint('FULL_IME_SAMPLE field=${rect.bottom} rawTop=$keyboardTop raw=$raw anchor=$anchor '
+                  'ime=$native nativeView=${KeyboardWatch.viewTop},${KeyboardWatch.viewH},${KeyboardWatch.screenH}');
+              }
+              debugPrint('FULL_IME_CAPTURE_DONE shown=$shown');
+              await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+              expect(shown, isTrue, reason: 'Android keyboard really opened');
+            });
+          }
+          """
+          p.write_text(s)
+          PY
+
+      - name: Prepare Android project
+        working-directory: mobile
+        run: |
+          flutter create . --org com.hushavia --project-name chatapp --platforms=android
+          dart run tool/patch_platforms.dart
+          rm -f test/widget_test.dart
+          # test build only: the older Skia renderer. Impeller's OpenGL path on the emulator's software
+          # graphics took the whole emulator offline at the first screenshot (real phones are not affected)
+          sed -i 's#</application>#    <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -c EnableImpeller android/app/src/main/AndroidManifest.xml
+          sed -i '/org.gradle.jvmargs/d' android/gradle.properties
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g' 'org.gradle.workers.max=2' 'kotlin.daemon.jvmargs=-Xmx1g' >> android/gradle.properties
+          flutter pub get
+          # build the test app now (before the emulator starts), then free the memory Gradle holds
+          flutter build apk --debug --target=integration_test/app_test.dart --dart-define=API_BASE=http://10.0.2.2:4000 2>&1 | tail -5
+          cp build/app/outputs/flutter-apk/app-debug.apk ../app-test.apk
+          (cd android && ./gradlew --stop >/dev/null 2>&1 || true)
+          pkill -f KotlinCompileDaemon || true
+          free -m
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run app on emulator
+        timeout-minutes: 40
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 3072M
+          heap-size: 512M
+          cores: 3
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: |
+            adb shell settings put secure show_ime_with_hard_keyboard 1
+            adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
+            adb shell cmd overlay list | grep navbar
+            bash -c 'mkdir -p ci-app; (for i in $(seq 1 360); do if grep -q FULL_IME_BEGIN ci-app/logcat-live-drive.txt 2>/dev/null; then sleep 2; adb shell dumpsys window > ci-app/ime-window.txt; adb exec-out screencap -p > ci-app/ime-open.png; adb shell input text geometry; sleep 2; adb exec-out screencap -p > ci-app/ime-typing.png; break; fi; sleep 1; done) & bash .github/scripts/app-e2e.sh; grep -E "FULL_IME_(BEGIN|CAPTURE_DONE)" ci-app/drive.txt; grep -E "FULL_IME_SAMPLE" ci-app/drive.txt | tail -20; grep -q "FULL_IME_CAPTURE_DONE shown=true" ci-app/drive.txt; grep -q "drive_rc=0" ci-app/drive_rc.txt'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Hushavia-full-chat-IME-diagnostics
+          path: ci-app/
+          if-no-files-found: ignore
+          retention-days: 7
