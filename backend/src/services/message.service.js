@@ -1041,7 +1041,7 @@ async function copyToDiscussion(chat, message) {
   });
 }
 
-async function forwardMessages(userId, body = {}) {
+async function forwardMessages(userId, body = {}, { copy = false, collectIds = false, topicId = null } = {}) {
   const from = await chatService.requireMember(body.from_chat_id, userId);
   if (from.protected_content && !chatService.ADMIN_ROLES.includes(from.my_role)) {
     throw forbidden('protected_content', 'Forwarding is turned off in this chat');
@@ -1104,29 +1104,30 @@ async function forwardMessages(userId, body = {}) {
     const peer = await db.one('SELECT u.* FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = $1 AND u.id <> $2 LIMIT 1', [from.id, userId]);
     if (peer) privateSourceTitle = userService.displayName(peer);
   }
-  let count = 0;
+  const delivered = [];
   for (const chat of targetChats) {
     for (const r of rows) {
       // Forwarded channel posts show the channel's name, not the admin who posted.
       const fromName = from.type === 'channel' ? from.title : userService.displayName(senderMap.get(r.sender_id));
-      await insertMessage({
+      const sent = await insertMessage({
+        topicId,
         chatId: chat.id,
         senderId: userId,
         type: r.type,
         text: r.text,
         mediaId: r.media_id,
-        fwdUserId: from.type === 'channel' ? null : fwdLink.get(r.forwarded_from_user_id || r.sender_id) ? r.forwarded_from_user_id || r.sender_id : null,
-        fwdName: r.forwarded_from_name || fromName,
+        fwdUserId: copy || from.type === 'channel' ? null : fwdLink.get(r.forwarded_from_user_id || r.sender_id) ? r.forwarded_from_user_id || r.sender_id : null,
+        fwdName: copy ? null : r.forwarded_from_name || fromName,
         meta: forwardMeta(r), // voice keeps its waveform, stickers their pack / Tavi pose, GIFs their link…
         savedSourceChat: chat.private_key === userId + ':' + userId ? from.id : null,
         savedSourceTitle: chat.private_key === userId + ':' + userId ? (from.title || privateSourceTitle) : null,
-        forwardSourceId: r.forward_source_id || r.id,
+        forwardSourceId: copy ? null : r.forward_source_id || r.id,
         replyMarkup: linkButtonsOnly(r.reply_markup), // link buttons keep working anywhere (bot buttons don't)
       });
-      count += 1;
+      delivered.push(sent.id);
     }
   }
-  return { forwarded: count };
+  return collectIds ? delivered : { forwarded: delivered.length };
 }
 
 /**
@@ -2210,6 +2211,7 @@ module.exports = {
   react,
   recordViews,
   vote,
+  loadPolls,
   closePoll,
   pollVoters,
   listScheduled,

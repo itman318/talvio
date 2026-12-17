@@ -582,6 +582,76 @@ test('negative offsets retain the requested tail and invalid offsets cannot ackn
   await bots.deleteBot(U.id, r.bot.id);
 });
 
+test('Classic profiles and native v2 agree on the bot identity', async () => {
+  const native = require('../src/services/botv2.service');
+  const profile = await native.call(classic.toHushaviaToken(TOKEN), 'profile.get');
+  assert.equal(profile.id, BOT_ID);
+  assert.equal((await classic.call(TOKEN, 'getMyName')).name, profile.name);
+  assert.equal((await classic.call(TOKEN, 'getChatMenuButton')).type, 'default');
+  assert.equal(typeof (await classic.call(TOKEN, 'getMyDescription')).description, 'string');
+});
+
+test('Classic forum lifecycle, scoped promotion, admin flags and poll ownership', async () => {
+  const g = (await chats.createGroup(OWNER.id, { title: 'Forum', member_ids: [U.id, BOT_ID] })).chat;
+  await chats.updateGroup(OWNER.id, g.id, { is_forum: true });
+  const chat_id = classic.toGroupId(g.id);
+  const run = (name, args = {}) => classic.call(TOKEN, name, { chat_id, ...args });
+  await assert.rejects(run('createForumTopic', { name: 'Help' }), { status: 403 });
+  await chats.setMemberRole(OWNER.id, g.id, BOT_ID, 'admin', { rights: { add_admins: true, ban_users: false } });
+  await assert.rejects(run('promoteChatMember', { user_id: U.id, can_restrict_members: true }), { status: 403 });
+  await assert.rejects(run('promoteChatMember', { user_id: U.id }), { status: 400 });
+  await run('promoteChatMember', { user_id: U.id, can_invite_users: 'true', can_delete_messages: 'false' });
+  const member = await run('getChatMember', { user_id: U.id });
+  assert.equal(member.status, 'administrator');
+  assert.equal(member.can_invite_users, true);
+  assert.equal(member.can_delete_messages, false);
+  assert.equal(member.can_restrict_members, false);
+  assert.deepEqual((await run('getChatAdministrators')).find(x => x.user.id === U.id), member);
+  await run('promoteChatMember', { user_id: U.id, can_invite_users: false });
+  assert.equal((await run('getChatMember', { user_id: U.id })).status, 'member');
+  await run('setChatTitle', { title: 'New forum' });
+  await run('setChatDescription', { description: 'Questions' });
+  assert.equal((await run('getChat')).is_forum, true);
+  const topic = await run('createForumTopic', { name: 'Help', icon_color: '7322096' });
+  assert.equal(topic.icon_color, 0x6FB9F0);
+  const thread = { message_thread_id: topic.message_thread_id };
+  await run('editForumTopic', { ...thread, name: 'Support' });
+  const post = await run('sendMessage', { ...thread, text: 'Welcome' });
+  assert.equal(post.message_thread_id, topic.message_thread_id);
+  assert.equal(post.is_topic_message, true);
+  const poll = await run('sendPoll', { ...thread, question: 'Ready?', options: '[{"text":"Yes"},{"text":"No"}]' });
+  assert.equal(poll.message_thread_id, topic.message_thread_id);
+  assert.equal(poll.poll.is_closed, false);
+  assert.equal(poll.poll.options[0].voter_count, 0);
+  await assert.rejects(classic.call(TOKEN, 'stopPoll', { chat_id: U.id, message_id: poll.message_id }), { status: 400 });
+  assert.equal((await run('stopPoll', { message_id: poll.message_id })).is_closed, true);
+  await run('closeForumTopic', thread);
+  assert.equal((await db.one('SELECT is_closed FROM chat_topics WHERE id=$1', [topic.message_thread_id])).is_closed, true);
+  await run('reopenForumTopic', thread);
+  await run('deleteForumTopic', thread);
+  await assert.rejects(run('reopenForumTopic', thread), /not found/i);
+});
+
+test('batch copy omits attribution and returns the exact inserted IDs, forward retains attribution', async () => {
+  const ids = [];
+  for (const text of ['alpha', 'beta']) ids.push((await classic.call(TOKEN, 'sendMessage', { chat_id: U.id, text })).message_id);
+  const p = { chat_id: U.id, from_chat_id: U.id, message_ids: JSON.stringify(ids) };
+  const copied = await classic.call(TOKEN, 'copyMessages', p);
+  const forwarded = await classic.call(TOKEN, 'forwardMessages', p);
+  assert.equal(copied.length, 2);
+  assert.equal(forwarded.length, 2);
+  for (const [i, x] of copied.entries()) {
+    const row = await db.one('SELECT * FROM messages WHERE id=$1', [x.message_id]);
+    assert.equal(row.text, ['alpha', 'beta'][i]);
+    assert.equal(row.forwarded_from_name, null);
+    assert.equal(row.forward_source_id, null);
+    assert.equal((await db.one('SELECT forward_source_id FROM messages WHERE id=$1', [forwarded[i].message_id])).forward_source_id, ids[i]);
+  }
+  await classic.call(TOKEN, 'pinChatMessage', { chat_id: U.id, message_id: ids[0] });
+  assert.equal(await classic.call(TOKEN, 'unpinAllChatMessages', { chat_id: U.id }), true);
+  assert.equal((await messages.listPins(U.id, CHAT.id)).length, 0);
+});
+
 test('BotForge: stats, share links, about text, transfer to another person', async () => {
   const forge = require('../src/services/botforge.service');
   const fid = await forge.ensure();

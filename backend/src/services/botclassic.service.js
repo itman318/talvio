@@ -345,7 +345,77 @@ async function publish(token, p, files, field, native = false) {
   return message(replace ? result : result[0]);
 }
 
+const topicColors = [0x6FB9F0, 0xFFD67E, 0xCB86DB, 0x8EEE98, 0xFF93B2, 0xFB6F5F];
+const adminFields = {
+  change_info: 'can_change_info', delete_messages: 'can_delete_messages',
+  ban_users: 'can_restrict_members', invite_users: 'can_invite_users',
+  pin_messages: 'can_pin_messages', post_messages: 'can_post_messages',
+  manage_voice_chats: 'can_manage_video_chats', add_admins: 'can_promote_members',
+};
+
+function member(r, id) {
+  const user = r.user || { id: Number(id), is_bot: false, first_name: '' };
+  const base = { user, status: r.status };
+  if (r.status === 'creator') return { ...base, is_anonymous: false };
+  if (r.status !== 'administrator') return base;
+  const rights = Object.fromEntries(Object.entries(adminFields).map(([k, field]) => [field, !!r.rights?.[k]]));
+  return { ...base, ...rights, is_anonymous: false, can_be_edited: !!r.can_be_edited,
+    can_manage_chat: true, can_manage_topics: rights.can_change_info, can_post_stories: false,
+    can_edit_stories: false, can_delete_stories: false, can_send_welcome_messages: false,
+    ...(r.custom_title ? { custom_title: r.custom_title } : {}) };
+}
+
+function promote(t, p) {
+  const fields = [...Object.values(adminFields), 'can_manage_chat'];
+  const provided = fields.filter(k => p[k] != null);
+  if (!provided.length || provided.some(k => ![true, false, 'true', 'false'].includes(p[k]))) {
+    throw badRequest('invalid_rights', 'Specify administrator permissions as booleans');
+  }
+  const enabled = k => p[k] === true || p[k] === 'true';
+  for (const k of Object.keys(p)) {
+    if ((k.startsWith('can_') || k === 'is_anonymous') && !fields.includes(k) && enabled(k)) {
+      throw badRequest('invalid_rights', 'Unsupported permission: ' + k);
+    }
+  }
+  const rights = Object.fromEntries(Object.entries(adminFields).map(([k, field]) => [k, enabled(field)]));
+  return bot.callMethod(t, 'chats.promote', { chat_id: p.chat_id, user_id: p.user_id,
+    role: fields.some(enabled) ? 'admin' : 'member', rights });
+}
+
+function checkTopic(p) {
+  if (p.icon_custom_emoji_id) throw badRequest('invalid_icon', 'Custom emoji icons are unavailable');
+}
+
 const MAP = {
+  getMyName: async t => ({ name: (await bot.callMethod(t, 'profile.get')).name }),
+  getMyDescription: async t => ({ description: (await bot.callMethod(t, 'profile.get')).description }),
+  getMyShortDescription: async t => ({ short_description: (await bot.callMethod(t, 'profile.get')).description.slice(0, 120) }),
+  getChatMenuButton: async t => {
+    const { menu_url: url } = await bot.callMethod(t, 'profile.get');
+    return url ? { type: 'web_app', text: 'Open', web_app: { url } } : { type: 'default' };
+  },
+  setChatTitle: (t, p) => bot.callMethod(t, 'chats.title', p),
+  setChatDescription: (t, p) => bot.callMethod(t, 'chats.description', p),
+  promoteChatMember: promote,
+  createForumTopic: async (t, p) => {
+    checkTopic(p);
+    const color = topicColors.indexOf(Number(p.icon_color ?? topicColors[0]));
+    if (color < 0) throw badRequest('invalid_color', 'Invalid topic color');
+    const topic = await bot.callMethod(t, 'topics.create', { ...p, icon_color: color });
+    return { message_thread_id: Number(topic.id), name: topic.title, icon_color: topicColors[topic.icon_color], is_name_implicit: false };
+  },
+  editForumTopic: (t, p) => {
+    checkTopic(p);
+    return bot.callMethod(t, 'topics.edit', p);
+  },
+  closeForumTopic: (t, p) => bot.callMethod(t, 'topics.close', p),
+  reopenForumTopic: (t, p) => bot.callMethod(t, 'topics.reopen', p),
+  deleteForumTopic: (t, p) => bot.callMethod(t, 'topics.delete', p),
+  getForumTopicIconStickers: async () => [],
+  stopPoll: (t, p) => bot.callMethod(t, 'polls.stop', p),
+  unpinAllChatMessages: (t, p) => bot.callMethod(t, 'messages.unpin', { chat_id: p.chat_id, message_id: 'all' }),
+  copyMessages: (t, p) => bot.callMethod(t, 'messages.copyMany', { ...p, message_ids: json(p.message_ids) }),
+  forwardMessages: (t, p) => bot.callMethod(t, 'messages.forwardMany', { ...p, message_ids: json(p.message_ids) }),
   // newer classic libraries (aiogram 3.2x+) treat every "can_/has_/supports_" flag of the bot as required
   getMe: async (t) => ({ ...ME_FLAGS, ...(await bot.callMethod(t, 'me', {})) }),
   logOut: async () => true,
@@ -384,13 +454,14 @@ const MAP = {
     return bot.callMethod(t, 'me.set', { menu_url: mb && mb.web_app ? mb.web_app.url : null });
   },
   sendChatAction: (t, p) => bot.callMethod(t, 'chat.action', { ...p, action: String(p.action || 'typing').replace('upload_photo', 'uploading_photo').replace('upload_document', 'uploading_file').replace('upload_video', 'uploading_video').replace('record_voice', 'recording_voice') }),
-  sendPoll: async (t, p) => message(await bot.callMethod(t, 'polls.send', { ...p, options: (json(p.options) || []).map((o) => (typeof o === 'string' ? o : o.text)) })),
+  sendPoll: async (t, p) => {
+    const options = json(p.options);
+    if (!Array.isArray(options)) throw badRequest('invalid_poll', 'Expected an array of poll options');
+    return message(await bot.callMethod(t, 'polls.send', { ...p, options: options.map(o => typeof o === 'string' ? o : o?.text || '') }));
+  },
   sendLocation: async (t, p) => message(await bot.callMethod(t, 'locations.send', p)),
   forwardMessage: async (t, p) => message(await bot.callMethod(t, 'messages.forward', p)),
-  copyMessage: async (t, p) => {
-    const m = await bot.callMethod(t, 'messages.forward', p);
-    return { message_id: m.message_id };
-  },
+  copyMessage: (t, p) => bot.callMethod(t, 'messages.copy', p),
   pinChatMessage: (t, p) => bot.callMethod(t, 'messages.pin', p),
   unpinChatMessage: (t, p) => bot.callMethod(t, 'messages.unpin', p),
   getChat: async (t, p) => ({
@@ -399,20 +470,7 @@ const MAP = {
     max_reaction_count: 11,
     accepted_gift_types: { unlimited_gifts: false, limited_gifts: false, unique_gifts: false, premium_subscription: false, gifts_from_channels: false },
   }),
-  getChatMember: async (t, p) => {
-    const r = await bot.callMethod(t, 'chats.member', p);
-    const user = r.user || { id: Number(p.user_id), is_bot: false, first_name: '' };
-    if (r.status === 'creator') return { status: 'creator', user, is_anonymous: false };
-    if (r.status === 'administrator') {
-      const yes = true;
-      return {
-        status: 'administrator', user, can_be_edited: false, is_anonymous: false, can_manage_chat: yes, can_delete_messages: yes,
-        can_manage_video_chats: yes, can_restrict_members: yes, can_promote_members: false, can_change_info: yes, can_invite_users: yes,
-        can_post_stories: false, can_edit_stories: false, can_delete_stories: false, can_send_welcome_messages: false,
-      };
-    }
-    return { status: r.status === 'left' ? 'left' : 'member', user };
-  },
+  getChatMember: async (t, p) => member(await bot.callMethod(t, 'chats.member', p), p.user_id),
   getChatMemberCount: (t, p) => bot.callMethod(t, 'chats.member-count', p),
   banChatMember: (t, p) => bot.callMethod(t, 'chats.ban', p),
   kickChatMember: (t, p) => bot.callMethod(t, 'chats.ban', p),
@@ -426,7 +484,7 @@ const MAP = {
     return bot.callMethod(t, 'chats.restrict', { chat_id: p.chat_id, user_id: p.user_id, minutes });
   },
   leaveChat: (t, p) => bot.callMethod(t, 'chats.leave', p),
-  getChatAdministrators: (t, p) => bot.callMethod(t, 'chats.admins', p),
+  getChatAdministrators: async (t, p) => (await bot.callMethod(t, 'chats.admins', p)).map(r => member(r)),
   approveChatJoinRequest: (t, p) => bot.callMethod(t, 'chats.join-request', { ...p, approve: true }),
   declineChatJoinRequest: (t, p) => bot.callMethod(t, 'chats.join-request', { ...p, approve: false }),
   setMessageReaction: (t, p) => {
