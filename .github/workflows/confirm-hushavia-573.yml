@@ -1,0 +1,66 @@
+name: Confirm Hushavia Android 573
+on:
+  push:
+    branches: [release/approve-hushavia-573]
+permissions:
+  contents: read
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - name: Approve only verified build 573 with the update service
+        env:
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          HOST: ${{ secrets.SERVER_HOST || vars.SERVER_HOST }}
+          API_BASE: ${{ vars.API_BASE }}
+        run: |
+          set -e
+          HOST=$(echo "$HOST" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g')
+          if ! echo "$HOST" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then HOST=$(echo "$API_BASE" | sed -E 's#^https?://##; s#[/:].*$##; s/[[:space:]]//g'); fi
+          sudo apt-get install -y -qq sshpass >/dev/null
+          bash .github/scripts/ssh-key.sh # the server takes this key (passwords may be off)
+          O="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o LogLevel=ERROR"
+          sshpass -e ssh $O root@"$HOST" 'cd /opt/hushavia/app && systemd-run --quiet --pipe --wait --collect --uid=hushavia --working-directory=/opt/hushavia/app --property=EnvironmentFile=/etc/hushavia/hushavia.env /usr/bin/env node -' <<'NODE'
+          const fs = require('fs'), crypto = require('crypto'), assert = require('assert/strict');
+          const service = require('./src/services/appupdate.service');
+          async function apply() {
+            const dir = '/var/lib/hushavia/downloads/';
+            const manifest = JSON.parse(fs.readFileSync(dir + 'latest.json','utf8'));
+            assert.equal(manifest.build,573);
+            for (const [key,file,hash] of [
+              ['hushavia.apk','hushavia-573.apk','a9026425e8f91e39a077a2b7d7b71b1d39de1f3cc021da21d9e72f4d1cfb0dc2'],
+              ['hushavia-arm32.apk','hushavia-arm32-573.apk','ca681aa6f0d4c066cdc5b0ec056681f2679551a63b37bb6b2b4dd2153efaf215']
+            ]) {
+              assert.equal(manifest.files[key].file,file);
+              assert.equal(manifest.files[key].sha256,hash);
+              assert.equal(crypto.createHash('sha256').update(fs.readFileSync(dir+file)).digest('hex'),hash);
+            }
+            const status = await service.approvalStatus();
+            assert.equal(status.available.build,573);
+            if (status.waiting) await service.approve(573, null);
+            console.log('Verified release and approved build',573);
+          }
+          apply().then(()=>process.exit(0)).catch(e=>{console.error('Approval failed:',e.code || e.name);process.exit(1)});
+          NODE
+      - name: Check public update responses
+        run: |
+          sleep 22
+          python3 - <<'PY'
+          import urllib.request as u, json
+          for abi,digest in [('arm64-v8a','a9026425e8f91e39a077a2b7d7b71b1d39de1f3cc021da21d9e72f4d1cfb0dc2'),('armeabi-v7a','ca681aa6f0d4c066cdc5b0ec056681f2679551a63b37bb6b2b4dd2153efaf215')]:
+              for n in [570,571,572,573]:
+                  url=f'https://hushavia.com/api/app/update?build={n}&abi={abi}&fresh=1'
+                  info=json.load(u.urlopen(url,timeout=15))
+                  print(abi,n,info.get('update'),info.get('latest_build'),info.get('url'))
+                  assert info['latest_build']==573 and info['update']==(n<573)
+                  if n<573:
+                      assert info['sha256']==digest
+                      assert info['url'].startswith('https://hushavia.com/download/')
+                      if n==572:
+                          with u.urlopen(u.Request(info['url'],headers={'Range':'bytes=0-3'}),timeout=15) as f:
+                              assert f.status==206 and f.read(4)==bytes([80,75,3,4])
+          PY
