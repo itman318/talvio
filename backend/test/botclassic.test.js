@@ -123,7 +123,7 @@ test('updates: a user message arrives in the classic shape', async () => {
   await classic.call(TOKEN, 'getUpdates', { offset: String(ups[ups.length - 1].update_id + 1) });
 });
 
-test('updates: a "share my phone number" card carries the account's own number', async () => {
+test('updates: a "share my phone number" card carries the number on the account', async () => {
   // the app claims a different number: the bot must still get the one on the account
   await messages.sendMessage(U.id, CHAT.id, { type: 'contact', contact: { name: 'Usman', phone: '+923000000099', user_id: U.id } });
   await flush();
