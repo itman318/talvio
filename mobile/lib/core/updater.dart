@@ -41,6 +41,9 @@ class AppUpdater extends ChangeNotifier {
   bool _installInProgress = false;
   DateTime? _lastCheck;
   http.Client? _client;
+  bool _cancelled = false;
+  Future<UpdateInfo?>? _checking;
+  bool _checkingFresh = false;
 
   /// This app's build number (1.1.<N>); 0 for a developer build.
   static int get currentBuild {
@@ -62,16 +65,39 @@ class AppUpdater extends ChangeNotifier {
   /// Asks the server (at most every 3 hours unless [force]). Never throws.
   Future<UpdateInfo?> check(ApiClient api, {bool force = false}) async {
     if (!Platform.isAndroid || currentBuild == 0) return null;
+    if (_installInProgress) return info;
+    final pending = _checking;
+    if (pending != null && (!force || _checkingFresh)) return pending;
     if (!force && _lastCheck != null && DateTime.now().difference(_lastCheck!) < const Duration(hours: 3)) return info;
+    _checkingFresh = force;
+    final request = _checking = _requestUpdate(api, force);
     try {
-      final r = await api.get('/app/update', query: {'build': '$currentBuild', 'abi': await _abi(), if (force) 'fresh': '1'});
-      info = UpdateInfo(Map<String, dynamic>.from(r as Map));
+      final next = await request;
+      // A manual refresh supersedes a slow cached check.
+      if (!identical(_checking, request)) return _checking ?? Future.value(info);
+      if (next == null || _installInProgress) return next == null ? null : info;
+      if (next.build != info?.build || next.sha256 != info?.sha256 || !next.available) {
+        _apk = null;
+        error = null;
+        progress = 0;
+        stage = UpdateStage.idle;
+      }
+      info = next;
       _lastCheck = DateTime.now();
       notifyListeners();
+      return next;
+    } finally {
+      if (identical(_checking, request)) _checking = null;
+    }
+  }
+
+  Future<UpdateInfo?> _requestUpdate(ApiClient api, bool force) async {
+    try {
+      final r = await api.get('/app/update', query: {'build': '$currentBuild', 'abi': await _abi(), if (force) 'fresh': '1'});
+      return UpdateInfo(Map<String, dynamic>.from(r as Map));
     } catch (_) {
       return null;
     }
-    return info;
   }
 
   Future<File> _target(UpdateInfo i) async {
@@ -89,6 +115,7 @@ class AppUpdater extends ChangeNotifier {
     final i = info;
     if (i == null || !i.available || _installInProgress) return;
     _installInProgress = true;
+    _cancelled = false;
     error = null;
     try {
       final file = await _target(i);
@@ -105,6 +132,7 @@ class AppUpdater extends ChangeNotifier {
       }
       if (!verified) {
         await _download(i, file);
+        if (_cancelled) throw const _Cancelled();
         stage = UpdateStage.verifying;
         notifyListeners();
         await _verify(i, file);
@@ -114,6 +142,12 @@ class AppUpdater extends ChangeNotifier {
       notifyListeners();
       await install();
     } catch (e) {
+      if (_cancelled) {
+        stage = UpdateStage.idle;
+        progress = 0;
+        notifyListeners();
+        return;
+      }
       stage = UpdateStage.failed;
       error = e is _UpdateError ? e.message : 'Download failed — check your internet and try again';
       notifyListeners();
@@ -129,6 +163,7 @@ class AppUpdater extends ChangeNotifier {
     final part = File('${file.path}.part');
     final client = _client = http.Client();
     try {
+      if (_cancelled) throw const _Cancelled();
       final res = await client.send(http.Request('GET', Uri.parse(i.url))).timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) throw _UpdateError('The update isn’t available right now (${res.statusCode})');
       final total = res.contentLength ?? i.size;
@@ -137,6 +172,7 @@ class AppUpdater extends ChangeNotifier {
       final sink = part.openWrite();
       try {
         await for (final chunk in res.stream.timeout(const Duration(seconds: 45))) {
+          if (_cancelled) throw const _Cancelled();
           sink.add(chunk);
           got += chunk.length;
           if (total > 0) {
@@ -150,11 +186,17 @@ class AppUpdater extends ChangeNotifier {
       } finally {
         await sink.close();
       }
+      if (_cancelled) throw const _Cancelled();
       if (await file.exists()) await file.delete();
       await part.rename(file.path);
     } finally {
       client.close();
       _client = null;
+      try {
+        if (await part.exists()) await part.delete();
+      } on FileSystemException {
+        // A later update will retry cleanup.
+      }
     }
   }
 
@@ -190,8 +232,14 @@ class AppUpdater extends ChangeNotifier {
   }
 
   void cancel() {
+    if (stage != UpdateStage.downloading) return;
+    _cancelled = true;
     _client?.close();
   }
+}
+
+class _Cancelled implements Exception {
+  const _Cancelled();
 }
 
 class _UpdateError implements Exception {

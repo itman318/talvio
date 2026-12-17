@@ -92,8 +92,8 @@ class ChatStore extends ChangeNotifier {
 
   final Map<int, List<Message>> _messages = {}; // newest first
   final Map<int, bool> _hasMore = {};
-  final Set<(int, int)> _loadingMore = {};
-  final Map<(int, int), Future<void>> _historyRequests = {};
+  final _loadingMore = <(int, int, int?), Set<int>>{};
+  final Map<(int, int, int?), Future<void>> _historyRequests = {};
   final Map<int, Map<int, DateTime>> _typing = {}; // chatId -> userId -> expiry
   final Map<int, Map<int, String>> _typingAction = {}; // chatId -> userId -> typing | recording_voice | uploading_photo…
   final Map<int, DateTime> _typingSent = {};
@@ -233,6 +233,9 @@ class ChatStore extends ChangeNotifier {
     _typing.clear();
     _typingAction.clear();
     _lastReadSent.clear();
+    _seenEvents.clear();
+    _changes.clear();
+    _epochs.clear();
     userCache.clear();
     members.clear();
     folders = [];
@@ -325,6 +328,11 @@ class ChatStore extends ChangeNotifier {
   /// [replace]: a fresh page from the server. Live additions only go to chats whose copy is known
   /// (loaded from the server or the phone) — a lone new message must not overwrite a saved copy of 50.
   void _keepRaw(int chatId, Iterable<dynamic> list, {bool replace = false}) {
+    if (!replace && _changes.containsKey(chatId)) {
+      for (final j in list.whereType<Map>()) {
+        if (j['id'] is int) _changes[chatId]![j['id'] as int] = j;
+      }
+    }
     if (!replace && !_raw.containsKey(chatId)) return;
     final into = replace ? (_raw[chatId] = {}) : _raw[chatId]!;
     for (final j in list) {
@@ -336,6 +344,9 @@ class ChatStore extends ChangeNotifier {
   }
 
   void _dropRaw(int chatId, Iterable<int> ids) {
+    for (final id in ids) {
+      _changes[chatId]?[id] = null;
+    }
     final r = _raw[chatId];
     if (r == null) return;
     for (final id in ids) {
@@ -379,22 +390,23 @@ class ChatStore extends ChangeNotifier {
 
   /// Shows the messages saved on the phone while the server answers; returns their ids.
   Future<Set<int>> _showCachedMessages(int chatId) {
-    final key = (_session, chatId);
+    final key = (_session, chatId, _epochs[chatId]);
     return _cacheReads.putIfAbsent(key, () =>
         _readCachedMessages(chatId).whenComplete(() { _cacheReads.remove(key); }));
   }
 
-  final Map<(int, int), Future<Set<int>>> _cacheReads = {};
+  final Map<(int, int, int?), Future<Set<int>>> _cacheReads = {};
 
   Future<Set<int>> _readCachedMessages(int chatId) async {
     final me = myId;
     if (me == null || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return const {};
     final gen = _session;
+    final epoch = _epochs[chatId];
     try {
       final f = await _msgCacheFile(me, chatId);
       if (f == null || !await f.exists()) return const {};
       final data = await _decodeFast(await f.readAsString());
-      if (gen != _session || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return const {}; // the server answered first
+      if (gen != _session || epoch != _epochs[chatId] || (_messages[chatId]?.any((m) => !m.isLocal) ?? false)) return const {}; // the server answered first
       final list = data.map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
       _cacheSenders(list);
       final into = _raw[chatId] ??= {};
@@ -507,7 +519,15 @@ class ChatStore extends ChangeNotifier {
   /// Groups and channels I was taken out of during this session (an open chat shows it instead of failing on send).
   final Set<int> removedChats = {};
 
+  void _invalidateHistory(int id) {
+    _epochs[id] = (_epochs[id] ?? 0) + 1;
+    _changes.remove(id);
+    _lastReadSent.remove(id);
+    _hasMore.remove(id);
+  }
+
   void _removeChat(int id) {
+    _invalidateHistory(id);
     chats.removeWhere((c) => c.id == id);
     _messages.remove(id);
     members.remove(id);
@@ -665,10 +685,19 @@ class ChatStore extends ChangeNotifier {
     }
   }
 
-  Future<void> loadMessages(int chatId) {
-    final key = (_session, chatId);
+  // Only record changes during an outstanding request. A late snapshot must
+  // never undo a concurrent deletion, edit, or newly delivered message.
+  final _changes = <int, Map<int, Map?>>{};
+  final _epochs = <int, int>{};
+  final _seenEvents = <int>{};
+
+  Future<void> loadMessages(int chatId, {bool reconnect = false}) {
+    final key = (_session, chatId, _epochs[chatId]);
     return _historyRequests.putIfAbsent(key, () =>
-        _loadMessages(chatId, key.$1).whenComplete(() { _historyRequests.remove(key); }));
+        _loadMessages(chatId, key.$1, reconnect).whenComplete(() {
+          _historyRequests.remove(key);
+          if (key.$1 == _session && key.$3 == _epochs[chatId]) _changes.remove(chatId);
+        }));
   }
 
   /// A page of a chat's history: over the open live connection when there is one (one round trip,
@@ -703,37 +732,62 @@ class ChatStore extends ChangeNotifier {
     return api.get('/chats/$chatId/messages', query: query);
   }
 
-  Future<void> _loadMessages(int chatId, int gen) async {
-    final before = (_messages[chatId] ?? <Message>[]).where((m) => !m.isLocal).map((m) => m.id).toSet();
-    final fresh = _fetchHistory(chatId, {'limit': '50'});
-    fresh.ignore(); // offline: the error is handled at the await below, not reported as "unhandled"
-    // saved copies count as "already known": the server's answer replaces them, so messages that were
-    // cleared or deleted meanwhile don't come back (they used to stay when the server sent fewer)
-    before.addAll(await _showCachedMessages(chatId)); // while the server answers
+  Future<void> _loadMessages(int chatId, int gen, bool reconnect) async {
+    final changes = _changes[chatId] = <int, Map?>{};
+    final fresh = _fetchHistory(chatId, {'limit': reconnect ? '60' : '50'});
+    fresh.ignore();
+    await _showCachedMessages(chatId);
     final data = Map<String, dynamic>.from(await fresh as Map);
-    if (gen != _session) return;
-    _keepRaw(chatId, data['messages'] as List, replace: true);
-    final list = (data['messages'] as List).map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
-    _cacheSenders(list);
-    // still-sending messages stay on top — unless the server already has them (no doubles)
-    final arrived = {for (final m in list) if (m.clientId != null) m.clientId};
-    for (final m in _messages[chatId] ?? <Message>[]) {
-      if (m.isLocal && arrived.contains(m.clientId)) unawaited(_forgetLocal(m));
+    if (gen != _session || !identical(changes, _changes[chatId])) return;
+    final page = (data['messages'] as List).cast<Map>();
+    final raw = {for (final j in page) _int(j['id']): j};
+    final oldest = raw.isEmpty ? 0 : raw.keys.reduce(min);
+    final previous = _messages[chatId] ?? <Message>[];
+    final overlap = reconnect && data['has_more'] == true &&
+        previous.any((m) => !m.isLocal && raw.containsKey(m.id));
+    for (final e in changes.entries) {
+      if (e.value == null) {
+        raw.remove(e.key);
+      } else {
+        raw[e.key] = e.value!;
+      }
     }
-    final locals = (_messages[chatId] ?? []).where((m) => m.isLocal && !arrived.contains(m.clientId)).toList();
-    // Preserve live arrivals that occurred while the history request was in flight.
-    final known = list.map((m) => m.id).toSet();
-    final newest = list.fold<int>(0, (n, m) => m.id > n ? m.id : n);
-    final live = (_messages[chatId] ?? <Message>[]).where((m) => !m.isLocal && !before.contains(m.id) && m.id > newest && known.add(m.id));
+    final recent = [for (final j in raw.values) Message.fromJson(Map<String, dynamic>.from(j))]
+      ..sort(_byNewest);
+    final byId = {for (final m in recent) m.id: m};
+    final arrived = {for (final m in recent)
+      if (m.clientId != null && (m.senderId == myId || m.senderId == null)) m.clientId};
+    final locals = <Message>[];
+    final older = <Message>[];
+    for (final old in previous) {
+      if (old.isLocal) {
+        if (arrived.contains(old.clientId)) {
+          unawaited(_forgetLocal(old));
+        } else {
+          locals.add(old);
+        }
+        continue;
+      }
+      final now = byId[old.id];
+      if (now != null && now.type == old.type && now.media?.id == old.media?.id) {
+        now.localFilePath ??= old.localFilePath;
+      } else if (now == null && overlap && old.id < oldest && !changes.containsKey(old.id)) {
+        older.add(old);
+      }
+    }
+    _cacheSenders(recent);
+    _keepRaw(chatId, raw.values, replace: true);
     _cacheOnly.remove(chatId);
-    _messages[chatId] = [...locals, ...list, ...live]..sort(_byNewest);
-    _hasMore[chatId] = data['has_more'] == true;
-    notifyListeners();
+    final merged = [...recent, ...older];
+    if (older.isNotEmpty && recent.isNotEmpty && recent.last.id < older.first.id) merged.sort(_byNewest);
+    _messages[chatId] = [...locals, ...merged];
+    if (older.isEmpty) _hasMore[chatId] = data['has_more'] == true;
+    _touch([chatId]);
   }
 
   Future<void> loadMore(int chatId) async {
-    final key = (_session, chatId);
-    if (_loadingMore.contains(key) || !hasMore(chatId)) return;
+    final key = (_session, chatId, _epochs[chatId]);
+    if (_loadingMore.containsKey(key) || !hasMore(chatId)) return;
     final list = _messages[chatId];
     if (list == null) return;
     final oldest = list.lastWhere((m) => !m.isLocal, orElse: () => list.isEmpty ? Message(id: 0, chatId: chatId, type: 'text', createdAt: DateTime.now()) : list.last);
@@ -741,7 +795,7 @@ class ChatStore extends ChangeNotifier {
       _hasMore[chatId] = false;
       return;
     }
-    _loadingMore.add(key);
+    final deleted = _loadingMore[key] = <int>{};
     try {
       final data = Map<String, dynamic>.from(
           await _fetchHistory(chatId, {'before': '${oldest.id}', 'limit': '50'}) as Map);
@@ -749,11 +803,11 @@ class ChatStore extends ChangeNotifier {
       final older = (data['messages'] as List).map((j) => Message.fromJson(Map<String, dynamic>.from(j as Map))).toList();
       _cacheSenders(older);
       final known = list.map((m) => m.id).toSet();
-      list.addAll(older.where((m) => known.add(m.id)));
+      list.addAll(older.where((m) => !deleted.contains(m.id) && known.add(m.id)));
       _hasMore[chatId] = data['has_more'] == true;
     } finally {
       _loadingMore.remove(key);
-      if (_session == key.$1) notifyListeners();
+      if (_session == key.$1 && key.$3 == _epochs[chatId]) _touch([chatId]);
     }
   }
 
@@ -785,67 +839,17 @@ class ChatStore extends ChangeNotifier {
       if (e.value.any((m) => m.isLocal)) unawaited(loadMessages(e.key).catchError((_) {}));
     }
     if (active == null) return;
-    if (!_messages.containsKey(active) || _cacheOnly.contains(active)) {
-      try {
-        await loadMessages(active);
-        if (gen == _session && activeChatId == active) markChatRead(active);
-      } catch (_) {}
-      return;
-    }
-    final list = _messages[active]!;
-    final newest = list.firstWhere((m) => !m.isLocal, orElse: () => Message(id: 0, chatId: active, type: 'text', createdAt: DateTime.now()));
     try {
-      if (newest.id == 0) {
-        await loadMessages(active);
-      } else {
-        // the newest messages as they are now: new ones, and also what changed while the connection
-        // was down — edits, reactions, deletions (only new ones were fetched before, so an edited or
-        // deleted message stayed as it was until the chat was opened again)
-        final data = Map<String, dynamic>.from(await api.get('/chats/$active/messages', query: {'limit': '60'}) as Map);
-        if (gen != _session || !identical(list, _messages[active])) return;
-        final page = [for (final j in data['messages'] as List) Message.fromJson(Map<String, dynamic>.from(j as Map))];
-        if (page.isEmpty) return;
-        final oldest = page.map((m) => m.id).reduce(min);
-        if (newest.id < oldest) {
-          await loadMessages(active); // away long enough for more than a page to come in
-        } else {
-          final byId = {for (final m in page) m.id: m};
-          list.removeWhere((m) => !m.isLocal && m.id >= oldest && !byId.containsKey(m.id));
-          for (var i = 0; i < list.length; i++) {
-            final old = list[i];
-            final now = byId[old.id];
-            if (now == null || old.isLocal || !_changed(old, now)) continue;
-            now.localFilePath ??= old.localFilePath;
-            list[i] = now;
-          }
-          for (final m in page.reversed) {
-            _insertIncoming(m);
-          }
-          _keepRaw(active, data['messages'] as List);
-          notifyListeners();
-        }
-      }
+      await loadMessages(active, reconnect: !_cacheOnly.contains(active));
       if (gen == _session && activeChatId == active) markChatRead(active);
     } catch (_) {}
   }
 
-  /// The server's copy differs from ours in something shown (edited, reactions, views, a poll or a
-  /// signal card, comments, listened…).
-  static bool _changed(Message a, Message b) {
-    String r(Message m) => [for (final x in m.reactions) '${x.emoji}${x.count}'].join(',');
-    return a.text != b.text ||
-        a.editedAt != b.editedAt ||
-        r(a) != r(b) ||
-        a.myReaction != b.myReaction ||
-        a.views != b.views ||
-        a.tips != b.tips ||
-        a.commentsCount != b.commentsCount ||
-        a.played != b.played ||
-        a.openedBy.length != b.openedBy.length ||
-        a.poll?.totalVoters != b.poll?.totalVoters ||
-        jsonEncode(a.meta) != jsonEncode(b.meta) ||
-        jsonEncode(a.replyMarkup) != jsonEncode(b.replyMarkup);
-  }
+  @visibleForTesting
+  Future<void> resyncForTest() => _resync();
+
+  @visibleForTesting
+  void eventForTest(SocketEvent event) => _onEvent(event);
 
   void markChatRead(int chatId) {
     if (!appInForeground) return;
@@ -856,6 +860,7 @@ class ChatStore extends ChangeNotifier {
     if (newest.id <= 0) return;
     final dirty = chat != null && (chat.unreadCount != 0 || chat.markedUnread || chat.unreadMentions != 0);
     if ((_lastReadSent[chatId] ?? 0) >= newest.id && !dirty) return;
+    final markedUnread = chat?.markedUnread ?? false;
     _lastReadSent[chatId] = newest.id;
     if (chat != null && dirty) {
       chat.unreadCount = 0;
@@ -864,10 +869,14 @@ class ChatStore extends ChangeNotifier {
       notifyListeners();
     }
     final payload = {'chat_id': chatId, 'message_id': newest.id};
-    if (socket.isConnected && !(chat?.markedUnread ?? false)) {
+    if (socket.isConnected && !markedUnread) {
       socket.emit('message:read', payload);
     } else {
-      api.post('/chats/$chatId/read', {'message_id': newest.id}).catchError((_) => null);
+      final gen = _session;
+      api.post('/chats/$chatId/read', {'message_id': newest.id}).catchError((_) {
+        if (_session == gen && _lastReadSent[chatId] == newest.id) _lastReadSent.remove(chatId);
+        return null;
+      });
     }
   }
 
@@ -1432,16 +1441,13 @@ class ChatStore extends ChangeNotifier {
     unawaited(_forgetLocal(local));
     final list = _messages[local.chatId];
     if (list != null) {
-      final already = list.any((m) => m.id == real.id);
-      final i = list.indexOf(local);
-      if (i >= 0) {
-        if (already) {
-          list.removeAt(i);
-        } else {
-          list[i] = real;
-        }
+      for (var i = 0; i < list.length && list[i].isLocal; i++) {
+        if (!identical(list[i], local)) continue;
+        list.removeAt(i);
+        final slot = _serverSlot(list, real.id);
+        if (slot == list.length || list[slot].id != real.id) list.insert(slot, real);
+        break;
       }
-      list.sort(_byNewest);
     }
     final chat = chatById(local.chatId);
     if (chat != null && (chat.lastMessage == local || (chat.lastMessage?.id ?? 0) < real.id)) {
@@ -1450,7 +1456,7 @@ class ChatStore extends ChangeNotifier {
     } else if (chat == null) {
       refreshChat(local.chatId);
     }
-    notifyListeners();
+    _touch([local.chatId]);
   }
 
   static int _byNewest(Message a, Message b) {
@@ -1539,7 +1545,9 @@ class ChatStore extends ChangeNotifier {
   }
 
   void _removeMessages(int chatId, List<int> ids) {
-    _messages[chatId]?.removeWhere((m) => ids.contains(m.id));
+    _loadingMore[(_session, chatId, _epochs[chatId])]?.addAll(ids);
+    final removed = ids.toSet();
+    _messages[chatId]?.removeWhere((m) => removed.contains(m.id));
     _dropRaw(chatId, ids); // also from the phone's copy, so "delete for me" stays deleted after a restart
     final chat = chatById(chatId);
     if (chat != null && ids.contains(chat.lastMessage?.id)) refreshChat(chatId);
@@ -1608,6 +1616,7 @@ class ChatStore extends ChangeNotifier {
   int? clearedBy(int chatId) => _clearedBy[chatId];
 
   void _clearedLocally(int chatId, {int? by}) {
+    _invalidateHistory(chatId);
     _clearedBy[chatId] = by ?? myId;
     _messages[chatId] = [];
     _diskTimers.remove(chatId)?.cancel();
@@ -2286,13 +2295,16 @@ class ChatStore extends ChangeNotifier {
     switch (e.name) {
       case 'message:new':
         final m = Message.fromJson(Map<String, dynamic>.from(d['message'] as Map));
+        if (!_seenEvents.add(m.id)) return;
+        if (_seenEvents.length > 1024) _seenEvents.remove(_seenEvents.first);
+        if (m.threadId == null && _containsServerMessage(m)) return;
         _onNewMessage(m);
         if (m.threadId == null) _keepRaw(m.chatId, [d['message']]);
         break;
       case 'message:edited':
         final em = Message.fromJson(Map<String, dynamic>.from(d['message'] as Map));
         _replaceMessage(em);
-        if (_raw[em.chatId]?.containsKey(em.id) ?? false) _keepRaw(em.chatId, [d['message']]);
+        if ((_changes.containsKey(em.chatId) && _containsServerMessage(em)) || (_raw[em.chatId]?.containsKey(em.id) ?? false)) _keepRaw(em.chatId, [d['message']]);
         break;
       case 'security:alert':
         onSecurityAlert?.call(Map<String, dynamic>.from(d));
@@ -2436,20 +2448,27 @@ class ChatStore extends ChangeNotifier {
     _notifySoon(affected);
   }
 
-  /// Inserts a message from the server into the loaded list (dedupes own optimistic copies).
-  bool _insertIncoming(Message m) {
-    final list = _messages[m.chatId];
-    if (list == null) return false;
-    if (list.any((x) => x.id == m.id)) return false;
-    final localIdx = m.clientId == null ? -1 : list.indexWhere((x) => x.isLocal && x.clientId == m.clientId);
-    if (localIdx >= 0) {
-      unawaited(_forgetLocal(list[localIdx]));
-      list[localIdx] = m;
-    } else {
-      list.add(m);
+  // Pending sends precede server messages, which are ordered by descending id.
+  static int _serverSlot(List<Message> list, int id) {
+    var lo = 0;
+    var hi = list.length;
+    if (hi == 0 || (!list.first.isLocal && list.first.id <= id)) return 0;
+    while (lo < hi) {
+      final mid = (lo + hi) ~/ 2;
+      if (list[mid].isLocal || list[mid].id > id) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
-    list.sort(_byNewest);
-    return true;
+    return lo;
+  }
+
+  bool _containsServerMessage(Message m) {
+    final list = _messages[m.chatId];
+    if (list == null) return chatById(m.chatId)?.lastMessage?.id == m.id;
+    final i = _serverSlot(list, m.id);
+    return i < list.length && list[i].id == m.id;
   }
 
   void _onNewMessage(Message m) {
@@ -2463,8 +2482,20 @@ class ChatStore extends ChangeNotifier {
     }
     _cacheSenders([m]);
     // Channel posts carry no sender id, so a matching optimistic copy is how we know it's ours.
-    final hadLocal = m.clientId != null && (_messages[m.chatId]?.any((x) => x.isLocal && x.clientId == m.clientId) ?? false);
-    if (_insertIncoming(m) && !hadLocal) _markFresh(m);
+    var hadLocal = false;
+    final list = _messages[m.chatId];
+    if (list != null) {
+      if (m.clientId != null && (m.senderId == myId || m.senderId == null)) {
+        for (var i = 0; i < list.length && list[i].isLocal; i++) {
+          if (list[i].clientId != m.clientId) continue;
+          unawaited(_forgetLocal(list.removeAt(i)));
+          hadLocal = true;
+          break;
+        }
+      }
+      list.insert(_serverSlot(list, m.id), m);
+      if (!hadLocal) _markFresh(m);
+    }
     final mine = (m.senderId == myId && !m.isSystem) || hadLocal;
     final chat = chatById(m.chatId);
     if (chat == null) {

@@ -8,7 +8,7 @@ rewriting them**: you only point the library at Hushavia's address and use your 
 
 | | Value |
 |---|---|
-| Server address | `http://<your-hushavia-server>/api/classic` |
+| Server address | `https://<your-hushavia-server>/api/classic` |
 | Token | the **Classic token** shown when you create a bot (Settings → My bots), written `<id>:<secret>` |
 
 Create the bot in the app first (Settings → My bots → New bot) and copy both values.
@@ -22,7 +22,7 @@ from aiogram import Bot
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 
-session = AiohttpSession(api=TelegramAPIServer.from_base("http://<server>/api/classic"))
+session = AiohttpSession(api=TelegramAPIServer.from_base("https://<server>/api/classic"))
 bot = Bot(token="<classic token>", session=session)
 ```
 
@@ -30,15 +30,15 @@ bot = Bot(token="<classic token>", session=session)
 
 ```python
 app = (Application.builder().token("<classic token>")
-       .base_url("http://<server>/api/classic/bot")
-       .base_file_url("http://<server>/api/classic/file/bot")
+       .base_url("https://<server>/api/classic/bot")
+       .base_file_url("https://<server>/api/classic/file/bot")
        .build())
 ```
 
 **Node.js · grammY**
 
 ```js
-const bot = new Bot('<classic token>', { client: { apiRoot: 'http://<server>/api/classic' } });
+const bot = new Bot('<classic token>', { client: { apiRoot: 'https://<server>/api/classic' } });
 ```
 
 Everything else in your bot stays the same.
@@ -61,7 +61,7 @@ Everything else in your bot stays the same.
 
 getMe · getUpdates · setWebhook · deleteWebhook · getWebhookInfo · sendMessage · sendPhoto ·
 sendDocument · sendVideo · sendAudio · sendVoice · sendAnimation · sendSticker · sendPoll ·
-sendLocation · sendChatAction · editMessageText · editMessageReplyMarkup · deleteMessage ·
+sendMediaGroup · editMessageMedia · sendLocation · sendChatAction · editMessageText · editMessageReplyMarkup · deleteMessage ·
 deleteMessages · forwardMessage · copyMessage · pinChatMessage · unpinChatMessage ·
 answerCallbackQuery · answerInlineQuery · setMyCommands · getMyCommands · deleteMyCommands ·
 setMyName · setMyDescription · setMyShortDescription · setChatMenuButton · getChat ·
@@ -69,13 +69,14 @@ getChatMember · getChatMemberCount · getChatAdministrators · banChatMember ·
 restrictChatMember (mute) · leaveChat · approveChatJoinRequest · declineChatJoinRequest ·
 setMessageReaction · editMessageCaption · sendContact · getFile · logOut · close
 
-Group tools work when the bot is an admin of the group with that right, like a person.
+Group moderation requires the corresponding administrator permission. For `restrictChatMember`,
+set `permissions.can_send_messages` to false to mute or true to lift a mute. The server rounds
+the duration up to an hour, a day, a week or a year. The maximum and default mute is one year.
 
-Updates: `message` (text, photos, files, locations, mini-app data), `callback_query`, `inline_query`.
+Updates: `message` (text, photos, files, locations, mini-app data and membership changes), `callback_query`, `inline_query` and `chat_join_request`.
 
-Formatting: `parse_mode` HTML, MarkdownV2 and Markdown are converted to Hushavia's formatting
-(bold, italic, strikethrough, code, spoiler). Links become "text (url)". Underline isn't
-available in Hushavia and is shown as plain text.
+Use `parse_mode` to convert HTML, MarkdownV2 or Markdown to Hushavia formatting.
+For example, `<u>now</u>` becomes `++now++`. Links include the URL in parentheses.
 
 Files: send them as uploads, by `file_id` from an earlier message, or by a public http(s) URL
 (up to 20 MB).
@@ -85,8 +86,8 @@ header your library already checks.
 
 ## Not available (yet)
 
-Payments, games, stories, business connections, forum-topic management, chat administration
-methods (ban/restrict/promote), inline_message_id editing. Calling them returns 404 "not available".
+The Classic API does not yet support payments, games, stories, business connections,
+forum-topic management, `promoteChatMember` or editing by `inline_message_id`.
 
 Users and chats are Hushavia's own: people have to open your bot on Hushavia (or add it to a Hushavia
 group) before it can message them.

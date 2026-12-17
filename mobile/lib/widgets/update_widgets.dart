@@ -66,7 +66,7 @@ class _UpdateBannerState extends State<UpdateBanner> with WidgetsBindingObserver
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    busy ? 'Downloading Hushavia ${up.info!.version}… ${(up.progress * 100).round()}%' : 'Hushavia ${up.info!.version} is ready — tap to update',
+                    up.stage == UpdateStage.verifying ? 'Checking the download…' : busy ? 'Downloading Hushavia ${up.info!.version}… ${(up.progress * 100).round()}%' : 'Hushavia ${up.info!.version} is ready — tap to update',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -144,7 +144,7 @@ Future<void> showUpdateSheet(BuildContext context) {
                         : 'Downloading… ${(up.progress * 100).round()}%${i.size > 0 ? ' of ${fileSize(i.size)}' : ''}',
                     textAlign: TextAlign.center,
                   ),
-                  TextButton(onPressed: up.cancel, child: const Text('Cancel')),
+                  if (up.stage == UpdateStage.downloading) TextButton(onPressed: up.cancel, child: const Text('Cancel')),
                 ] else ...[
                   if (up.error != null)
                     Padding(
