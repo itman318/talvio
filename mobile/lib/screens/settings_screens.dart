@@ -64,6 +64,27 @@ class _Item {
   Widget tile() => SettingsTile(icon: icon, color: color, title: title, subtitle: subtitle, trailing: trailing, onTap: onTap, maxSubtitleLines: 1);
 }
 
+Future<void> _checkForUpdates(BuildContext context) async {
+  final up = AppUpdater.instance;
+  if (up.stage == UpdateStage.downloading || up.stage == UpdateStage.verifying) {
+    await showUpdateSheet(context);
+    return;
+  }
+  if (AppUpdater.currentBuild == 0) {
+    showInfo(context, 'Updates work in the release app');
+    return;
+  }
+  final result = await up.check(context.read<AppServices>().api, force: true);
+  if (!context.mounted) return;
+  if (result?.available == true) {
+    await showUpdateSheet(context);
+  } else {
+    showInfo(context, result == null
+        ? 'Could not check for updates. Check your connection and try again.'
+        : 'No newer version is available for this device.');
+  }
+}
+
 List<_Item> _settingsItems(BuildContext context, AuthState auth, AppUser me, String support) {
     void go(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
     const acc = 'Account', money = 'Coins & wallet', notif = 'Notifications', priv = 'Privacy & security', chats = 'Chats', data = 'Data & connection', extra = 'Extras', help = 'Help';
@@ -118,6 +139,9 @@ List<_Item> _settingsItems(BuildContext context, AuthState auth, AppUser me, Str
       if (auth.feature('bots')) _Item(extra, Icons.smart_toy_rounded, const Color(0xFF5B49D6), 'My bots', subtitle: 'Create bots and get their keys', keywords: 'bot api botforge', onTap: () => go(const MyBotsScreen())),
       _Item(help, Icons.support_agent_rounded, Brand.sky, 'Help & support', subtitle: support.isNotEmpty ? 'Or message @$support' : null, keywords: 'contact', onTap: () => go(const SupportListScreen())),
       _Item(help, Icons.quiz_rounded, Brand.amber, 'FAQ', keywords: 'questions', onTap: () => go(const ContentPageScreen(slug: 'faq', fallbackTitle: 'FAQ'))),
+      _Item(help, Icons.system_update_rounded, Brand.primary, 'Check for updates',
+          subtitle: 'Hushavia v${AppConfig.appVersion}', keywords: 'apk version download upgrade update',
+          onTap: () => _checkForUpdates(context)),
       _Item(help, Icons.info_rounded, Brand.primary, 'About Hushavia', keywords: 'version app info', onTap: () => go(const ContentPageScreen(slug: 'about', fallbackTitle: 'About'))),
       _Item(help, Icons.description_rounded, const Color(0xFF8A93B4), 'Terms of service', onTap: () => go(const ContentPageScreen(slug: 'terms', fallbackTitle: 'Terms'))),
       _Item(help, Icons.privacy_tip_rounded, Brand.green, 'Privacy policy', onTap: () => go(const ContentPageScreen(slug: 'privacy', fallbackTitle: 'Privacy'))),
@@ -346,6 +370,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ]),
             ),
           ),
+          ListenableBuilder(
+            listenable: AppUpdater.instance,
+            builder: (context, _) {
+              final up = AppUpdater.instance;
+              return SettingsGroup(children: [
+                SettingsTile(
+                  icon: Icons.system_update_rounded,
+                  color: Brand.primary,
+                  title: up.hasUpdate ? 'Update Hushavia' : 'Check for updates',
+                  subtitle: up.hasUpdate
+                      ? 'Version ${up.info!.version} available'
+                      : 'Installed version ${AppConfig.appVersion}',
+                  onTap: () => up.hasUpdate ? showUpdateSheet(context) : _checkForUpdates(context),
+                ),
+              ]);
+            },
+          ),
           // other accounts on this phone: switch in one tap
           if (auth.otherAccounts.isNotEmpty)
             SettingsGroup(title: 'Accounts', children: [
@@ -441,29 +482,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SettingsTile(icon: Icons.delete_forever_rounded, color: const Color(0xFFE5484D), title: 'Delete my account', danger: true, onTap: () => _deleteAccount(context)),
           ]),
           const SizedBox(height: 8),
-          Center(
-            child: Column(children: [
-              const BrandMark(size: 28),
-              const SizedBox(height: 6),
-              Text('${AppConfig.appName} v${AppConfig.appVersion}', style: TextStyle(color: Brand.muted, fontSize: 12)),
-              TextButton.icon(
-                icon: const Icon(Icons.system_update_rounded, size: 18),
-                label: const Text('Check for updates'),
-                onPressed: () async {
-                  final up = AppUpdater.instance;
-                  final result = await up.check(context.read<AppServices>().api, force: true);
-                  if (!context.mounted) return;
-                  if (result?.available == true) {
-                    await showUpdateSheet(context);
-                  } else {
-                    // the server answered without an update: this build is the newest one offered (it can even be newer
-                    // than the published one, e.g. a test build); no answer at all = no connection
-                    showInfo(context, AppUpdater.currentBuild == 0 ? 'Updates work in the release app' : result != null ? '✅ You have the newest Hushavia' : 'Could not check for updates. Check your connection and try again.');
-                  }
-                },
-              ),
-            ]),
-          ),
+          const Center(child: BrandMark(size: 28)),
           const SizedBox(height: 16),
         ],
       ),
