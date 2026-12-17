@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Developer Console · Hushavia</title>
+<link rel="icon" href="/web/icon.svg">
+<link rel="stylesheet" href="console.css">
+<script defer src="console.js"></script>
+</head>
+<body>
+<header><div class="wrap top"><a class="brand" href="/developers/"><img src="/web/icon.svg" alt="" width="34" height="34">Hushavia</a><span class="sep">/</span><span>Developer Console</span><a class="docs" href="/developers/">API docs ↗</a></div></header>
+<main class="wrap">
+  <section id="welcome" class="welcome">
+    <div><span class="tag">HUSHAVIA &nbsp; / &nbsp; BOT API V2</span>
+    <h1>Your bots,<br>in one place.</h1>
+    <p>Manage keys, track activity and recover failed deliveries from your Hushavia account.</p>
+    <p id="session" role="status">Checking your session…</p>
+    <div class="actions"><a class="primary button" href="/web/" target="_blank" rel="noopener">Open Hushavia Web ↗</a><button id="check">Continue</button></div></div>
+    <svg viewBox="0 0 420 370" class="art" aria-hidden="true">
+      <defs><linearGradient id="g" x2=".8" y2="1"><stop stop-color="#a285ff"/><stop offset="1" stop-color="#502adc"/></linearGradient>
+      <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#ded7fa"/></pattern></defs>
+      <rect width="420" height="370" fill="url(#grid)"/>
+      <g fill="none" stroke="#c4b5fc"><circle cx="210" cy="185" r="151"/><circle cx="210" cy="185" r="118" stroke-dasharray="4 6"/>
+      <ellipse cx="210" cy="185" rx="211" ry="72" transform="rotate(-28 210 185)"/></g>
+      <g transform="rotate(-9 210 185)">
+      <rect x="121" y="96" width="178" height="178" rx="56" fill="#4f2eb2"/>
+      <rect x="121" y="87" width="178" height="178" rx="56" fill="url(#g)"/>
+      <g fill="white"><rect x="151" y="142" width="118" height="79" rx="30"/><circle cx="210" cy="122" r="8"/></g>
+      <path d="M210 122V150M143 175V188M277 175V188" stroke="white" stroke-width="8" stroke-linecap="round"/>
+      <path d="M187 172v12M233 172v12M202 198q8 7 16 0" fill="none" stroke="#6742e7" stroke-width="8" stroke-linecap="round"/></g>
+      <circle cx="80" cy="260" r="10" fill="#0dba98"/><circle cx="335" cy="100" r="8" fill="#815af8"/>
+      <g transform="translate(42 61) rotate(-9)"><rect width="70" height="54" rx="16" fill="white" stroke="#e2dcfa"/><path d="M22 18l-9 9 9 9m25-18 9 9-9 9M38 14l-7 26" stroke="#7346ee" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+      <g transform="translate(316 251) rotate(10)"><rect width="70" height="58" rx="16" fill="white" stroke="#e2dcfa"/><path d="M19 41v-9m15 9V21m15 20V13" stroke="#6742df" stroke-width="8" stroke-linecap="round"/></g>
+    </svg>
+  </section>
+  <section id="desk" hidden>
+    <div class="heading"><h1>My bots</h1><button class="primary" id="create">＋ New bot</button></div>
+    <div id="empty" class="panel" hidden><h2>Create your first bot</h2><p>Choose a name and username. You’ll get a native key and a Classic token for the same bot.</p></div>
+    <div id="workspace" hidden>
+      <div class="chooser"><select id="bots" aria-label="Select a bot"></select><span id="status" class="badge"></span><button id="refresh">↻ Refresh</button></div>
+      <nav aria-label="Bot tools"><button data-tab="overview">Overview</button><button data-tab="events">Delivery</button><button data-tab="api">Playground</button><button data-tab="settings">Settings</button></nav>
+      <p id="notice" role="status"></p>
+      <div id="content"></div>
+    </div>
+  </section>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle"><div id="dialogBody"></div></dialog>
+<noscript>Enable JavaScript to manage bots.</noscript>
+</body>
+</html>

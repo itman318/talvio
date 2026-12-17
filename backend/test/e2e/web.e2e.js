@@ -96,6 +96,41 @@ async function login(phone, first) {
   const list = Array.isArray(r) ? r : r.messages || [];
   if (!list.some((m) => m.text === 'Haan, web se likh raha hoon')) throw new Error('message sent from web did not reach the other user');
 
+  // Use the web session in a second tab. Never put credentials in the test
+  // output, screenshots or URLs.
+  const consoleTab = await page.context().newPage();
+  consoleTab.on('pageerror', e => errors.push(e.message));
+  consoleTab.setDefaultTimeout(12000);
+  await consoleTab.setViewportSize({ width: 380, height: 820 });
+  await consoleTab.goto(BASE + '/developers/console/');
+  await consoleTab.click('#create');
+  await consoleTab.fill('#newName', 'Example Assistant');
+  await consoleTab.fill('#username', 'web_console_check_bot');
+  await consoleTab.click('#commit');
+  const nativeKey = await consoleTab.inputValue('#v2');
+  await consoleTab.click('#cancel');
+  await consoleTab.waitForSelector('.chart .day');
+  if (await consoleTab.locator('.day').count() !== 7) throw Error('Incomplete console history');
+  if (await consoleTab.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Console overflow');
+  await consoleTab.screenshot({ path: `${OUT}/web-console-mobile.png`, fullPage: true });
+  await consoleTab.click('[data-tab=api]');
+  await consoleTab.fill('#key', nativeKey);
+  await consoleTab.click('#play button');
+  await consoleTab.waitForFunction(() => document.querySelector('#response').textContent.includes('web_console_check_bot'));
+  if (await consoleTab.inputValue('#key')) throw Error('Playground retained the API key');
+  await consoleTab.click('[data-tab=settings]');
+  await consoleTab.fill('#about', 'Console integration check');
+  await consoleTab.click('#profile button');
+  await consoleTab.waitForSelector('#notice:has-text("Profile saved")');
+  await consoleTab.setViewportSize({ width: 1280, height: 820 });
+  await consoleTab.click('[data-tab=overview]');
+  await consoleTab.waitForSelector('.chart');
+  await consoleTab.screenshot({ path: `${OUT}/web-console-desktop.png` });
+  await consoleTab.click('#inspect');
+  await consoleTab.waitForSelector('text=No failed events on record.');
+  await consoleTab.close();
+  console.log('PASS developer console: web session, create, analytics, v2 profile, settings and delivery');
+
   // second browser: log in with an email code
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const p2 = await ctx2.newPage();

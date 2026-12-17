@@ -361,6 +361,12 @@ router.post('/chats/:id/ads', h(async (req, res) => res.json(await adsService.se
 router.post('/ads/:id/click', h(async (req, res) => res.json(await adsService.recordClick(req.userId, req.params.id))));
 
 // ---- bots (my bots) & mini apps
+router.use('/bots', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+router.get('/bots/:id/console', h(async (req, res) => res.json(await botService.consoleStats(req.userId, req.params.id))));
+router.post('/bots/:id/failed/:event/retry', h(async (req, res) => res.json(await botService.consoleRetry(req.userId, req.params.id, req.params.event))));
 router.get('/bots', h(async (req, res) => res.json(await botService.listMyBots(req.userId))));
 router.post('/bots', h(async (req, res) => res.json(await botService.createBot(req.userId, req.body))));
 router.patch('/bots/:id', h(async (req, res) => res.json(await botService.updateBot(req.userId, req.params.id, req.body))));
