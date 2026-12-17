@@ -353,6 +353,16 @@ async function toBotMessage(m, chatRow, extra = {}) {
     }
   }
   if (m.type === 'location' && m.meta && m.meta.location) out.location = { latitude: m.meta.location.lat, longitude: m.meta.location.lng };
+  if (m.type === 'contact' && m.meta && m.meta.contact) {
+    const c = m.meta.contact;
+    // the sender's own card (a "share my phone number" button): the number comes from their account,
+    // never from what the app sent — so a bot can trust contact.user_id === from.id
+    const own = from && c.user_id && Number(c.user_id) === Number(from.id);
+    out.contact = own
+      ? { phone_number: from.phone || '', first_name: from.first_name || c.name, last_name: from.last_name || undefined, user_id: Number(from.id) }
+      : { phone_number: c.phone || '', first_name: c.name || 'Contact', ...(c.user_id ? { user_id: Number(c.user_id) } : {}) };
+    delete out.text;
+  }
   return out;
 }
 

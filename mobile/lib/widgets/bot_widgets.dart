@@ -402,6 +402,7 @@ class BotReplyKeyboard extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(horizontal: 6),
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                                     if (b['request_location'] == true) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.location_on_rounded, size: 16, color: Brand.primary)),
+                                    if (b['request_contact'] == true) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.phone_rounded, size: 16, color: Brand.primary)),
                                     Flexible(
                                       child: Text(
                                         '${b['text']}',

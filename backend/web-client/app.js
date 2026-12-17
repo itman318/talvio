@@ -287,6 +287,7 @@
     chatsLoaded: false,
     open: null, // chat id
     messages: new Map(), // chatId -> [] oldest → newest
+    menuHidden: new Set(), // chats whose bot button menu was hidden
     hasMore: new Map(),
     typing: new Map(), // chatId -> {userId: until}
     typingAction: new Map(), // "chatId:userId" -> typing | recording_voice | uploading_photo…
@@ -788,6 +789,7 @@
     const cur = S.messages.get(id) || [];
     S.messages.set(id, before ? [...list, ...cur] : mergeNew(cur, list));
     S.hasMore.set(id, r.has_more);
+    if (!before && S.open === id && botMenu(chatById(id) || {})) keepTyped(renderComposer); // the bot's menu, once known
   }
   function mergeNew(cur, list) {
     const ids = new Set(list.map((m) => m.id));
@@ -1571,12 +1573,56 @@
         el('span', { class: 'muted', style: 'overflow:hidden;white-space:nowrap;text-overflow:ellipsis' }, preview(S.editing || S.reply)),
         el('button', { class: 'icon-btn x', title: 'Cancel', onclick: () => { S.reply = null; if (S.editing) textarea.value = ''; S.editing = null; renderComposer(); } }, '✕'))
       : null;
+    // a bot's button menu (reply keyboard): under the box, until the bot removes it
+    const menuMsg = S.editing ? null : botMenu(c);
+    const markup = menuMsg && menuMsg.reply_markup;
+    const hidden = S.menuHidden.has(c.id);
+    if (markup && markup.input_field_placeholder && !S.reply) textarea.placeholder = markup.input_field_placeholder;
+    const menu = markup && !hidden
+      ? el('div', { class: 'rkb' }, markup.keyboard.map((row) => el('div', { class: 'rkbrow' }, row.map((b) => el('button', { onclick: () => pressMenu(c, markup, b) },
+        `${b.request_contact ? '📞 ' : b.request_location ? '📍 ' : ''}${b.text}`)))))
+      : null;
     composerBox.replaceChildren(el('div', { class: 'composer' },
       el('button', { class: 'send attach', title: 'Attach file', onclick: () => fileInput.click() }, svgIcon(ICONS.attach)),
       el('div', { class: 'box' }, bar, textarea),
+      markup ? el('button', { class: 'send attach', title: hidden ? 'Show bot menu' : 'Hide bot menu', onclick: () => {
+        if (hidden) S.menuHidden.delete(c.id); else S.menuHidden.add(c.id);
+        keepTyped(renderComposer);
+      } }, hidden ? '▦' : '▾') : null,
       el('button', { class: 'send', title: 'Send', onclick: sendText }, svgIcon(ICONS.send)),
-      fileInput));
+      fileInput), menu || '');
     if (S.editing) textarea.value = S.editing.text;
+  }
+
+  /** The newest button menu a bot left in this chat (null once it removed it). */
+  function botMenu(c) {
+    if (!(c.type === 'group' || (c.peer && c.peer.is_bot) || c.is_bot)) return null;
+    const list = S.messages.get(c.id) || [];
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const rm = list[i].reply_markup;
+      if (rm && rm.remove_keyboard) return null;
+      if (rm && Array.isArray(rm.keyboard) && rm.keyboard.length) return list[i];
+    }
+    return null;
+  }
+  function keepTyped(fn) {
+    const v = textarea ? textarea.value : '';
+    fn();
+    if (textarea && v) textarea.value = v;
+  }
+  async function pressMenu(c, markup, b) {
+    if (b.request_location) { toast('Share your location from the phone app'); return; }
+    if (b.request_contact) {
+      if (!window.confirm(`Share your phone number with ${c.title || 'this bot'}?`)) return;
+      // the server puts the account's own number on the card
+      try { await sendRaw(c.id, { type: 'contact', contact: { name: userName(auth.me), user_id: auth.me.id } }); } catch (e) { toast(e.message); }
+    } else {
+      const was = textarea.value;
+      textarea.value = b.text;
+      await sendText();
+      if (was) textarea.value = was;
+    }
+    if (markup.one_time_keyboard) { S.menuHidden.add(c.id); keepTyped(renderComposer); }
   }
 
   let typingSentAt = 0;
@@ -1790,6 +1836,10 @@
       c.last_message = m;
       c.last_message_at = m.created_at;
       const mine = auth.me && m.sender_id === auth.me.id;
+      if (S.open === chatId && m.reply_markup && (m.reply_markup.keyboard || m.reply_markup.remove_keyboard)) {
+        S.menuHidden.delete(chatId); // a new menu shows
+        setTimeout(() => keepTyped(renderComposer), 0); // after the message is in the list
+      }
       if (mine && c.is_request) { c.is_request = false; if (S.open === chatId) renderComposer(); } // replied from another device
       if (!mine && m.type !== 'system') {
         if (S.open !== chatId || document.hidden) c.unread_count = (c.unread_count || 0) + 1;

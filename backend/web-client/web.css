@@ -133,6 +133,10 @@ img.sticker { width: 160px; height: 160px; object-fit: contain; display: block; 
 .pending { opacity: .6; }
 
 .composer { display: flex; align-items: flex-end; gap: 6px; padding: 8px 8% 12px; }
+.rkb { display: grid; gap: 5px; margin: -4px 8% 12px; max-height: 30vh; overflow-y: auto; padding: 5px; border-radius: 14px; background: var(--tint); }
+.rkbrow { display: flex; gap: 5px; }
+.rkbrow button { flex: 1; min-height: 38px; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 10px; padding: 6px 8px; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rkbrow button:hover { border-color: var(--accent-dark); }
 .composer .box { flex: 1; background: var(--panel); border-radius: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
 .composer textarea { border: 0; outline: none; resize: none; background: transparent; padding: 12px 14px; max-height: 180px; min-height: 44px; }
 .composer .reply-bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px 0; font-size: 13px; }
@@ -160,6 +164,7 @@ img.sticker { width: 160px; height: 160px; object-fit: contain; display: block; 
   .layout.chat-open .side { display: none; }
   .layout:not(.chat-open) .main { display: none; }
   .messages, .composer { padding-left: 8px; padding-right: 8px; }
+  .rkb { margin-left: 8px; margin-right: 8px; }
 }
 .send.attach svg { fill: var(--muted); }
 

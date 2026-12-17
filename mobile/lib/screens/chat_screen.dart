@@ -926,12 +926,30 @@ class _ChatScreenState extends State<ChatScreen> {
   Message? _botKeyboard(Chat chat) {
     if (!chat.isBot && !chat.isGroup) return null;
     final msgs = _store.messagesOf(chatId);
-    for (var i = 0; i < msgs.length && i < 60; i++) {
-      final m = msgs[i]; // newest first
+    for (var i = 0; i < msgs.length; i++) {
+      final m = msgs[i]; // newest first (a menu stays until the bot removes it, however much is said after)
       if (m.removesKeyboard) return null;
       if (m.replyKeyboard != null) return m;
     }
     return null;
+  }
+
+  /// A bot's "share my phone number" button: after a yes, sends the person's own card. The server
+  /// puts the account's number on it, so the bot can trust it.
+  Future<void> _shareMyNumber(Chat chat) async {
+    final me = context.read<AuthState>().me;
+    if (me == null) return;
+    final ok = await confirm(context, 'Share your phone number?', '${chat.title} will see your phone number${me.phone != null ? ' (${me.phone})' : ''}.', ok: 'Share');
+    if (!ok || !mounted) return;
+    try {
+      await _store.sendSpecial(chatId, 'contact', {
+        'contact': {'name': me.name, 'phone': me.phone, 'user_id': me.id},
+      }, meta: {
+        'contact': {'name': me.name, 'phone': me.phone, 'user_id': me.id},
+      }, text: me.name);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
   }
 
   Future<void> _shareLocation() async {
@@ -3393,7 +3411,14 @@ class _ChatScreenState extends State<ChatScreen> {
               },
               onTap: _openKeyboard,
               decoration: InputDecoration(
-                hintText: _editing != null ? 'Edit message' : _replyTo != null ? 'Write a reply' : chat.slowModeSec > 0 && !chat.isAdmin ? 'Message (slow mode: ${chat.slowModeSec}s)' : 'Message',
+                hintText: _editing != null
+                    ? 'Edit message'
+                    : _replyTo != null
+                        ? 'Write a reply'
+                        : chat.slowModeSec > 0 && !chat.isAdmin
+                            ? 'Message (slow mode: ${chat.slowModeSec}s)'
+                            // a bot's own hint for the box (e.g. "Enter the amount")
+                            : (_botKeyboard(chat)?.replyKeyboard?['input_field_placeholder'] as String?) ?? 'Message',
                 hintStyle: TextStyle(color: iconColor, fontSize: 16),
                 filled: false,
                 isDense: true,
@@ -4024,6 +4049,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   final one = _botKeyboard(chat)!.replyKeyboard!['one_time_keyboard'] == true;
                   if (b['request_location'] == true) {
                     await _shareLocation();
+                  } else if (b['request_contact'] == true) {
+                    await _shareMyNumber(chat);
                   } else {
                     _store.sendText(chatId, '${b['text']}');
                   }

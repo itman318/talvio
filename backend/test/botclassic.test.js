@@ -123,6 +123,20 @@ test('updates: a user message arrives in the classic shape', async () => {
   await classic.call(TOKEN, 'getUpdates', { offset: String(ups[ups.length - 1].update_id + 1) });
 });
 
+test('updates: a "share my phone number" card carries the account's own number', async () => {
+  // the app claims a different number: the bot must still get the one on the account
+  await messages.sendMessage(U.id, CHAT.id, { type: 'contact', contact: { name: 'Usman', phone: '+923000000099', user_id: U.id } });
+  await flush();
+  const ups = await classic.call(TOKEN, 'getUpdates', { offset: '0', timeout: '0' });
+  const m = ups[ups.length - 1].message;
+  checkMessage(m);
+  assert.equal(m.contact.user_id, U.id);
+  assert.equal(m.contact.phone_number, '+923290000002');
+  assert.equal(m.contact.first_name, 'Usman');
+  assert.equal(m.text, undefined);
+  await classic.call(TOKEN, 'getUpdates', { offset: String(ups[ups.length - 1].update_id + 1) });
+});
+
 test('sendMessage: form-style params, HTML, inline keyboard, reply_parameters', async () => {
   const first = await db.one('SELECT id FROM messages WHERE chat_id = $1 ORDER BY id DESC LIMIT 1', [CHAT.id]);
   const res = await classic.call(TOKEN, 'sendMessage', {
