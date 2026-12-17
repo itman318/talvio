@@ -1,0 +1,24 @@
+name: Dependency checks
+on:
+  push:
+    branches: [qa/deps-dec17]
+permissions:
+  contents: read
+jobs:
+  deps:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: |
+          for pkg in geoip-lite sharp glob rimraf ip-address; do npm view $pkg version engines dependencies; done
+          git grep -n 'geoip-lite' -- src
+          npm install --omit=dev --no-audit --no-fund
+          npm ls geoip-lite glob rimraf sharp ip-address
+          node -e "const geo = require('geoip-lite'); console.log(geo.lookup('8.8.8.8')?.country, geo.lookup('2001:4860:4860::8888')?.country); const sharp=require('sharp'); sharp({create:{width:32,height:32,channels:3,background:'blue'}}).resize(8).webp().toBuffer().then(b=>sharp(b).metadata()).then(i=>console.log(i.width,i.height))"
+          npm audit --omit=dev

@@ -24,13 +24,17 @@
   },
   "optionalDependencies": {
     "firebase-admin": "14.5.1",
-    "geoip-lite": "^1.4.10",
-    "sharp": "^0.34.0"
+    "geoip-lite": "2.0.1",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "socket.io-client": "^4.8.1"
   },
   "overrides": {
-    "@firebase/util": "1.15.3"
+    "@firebase/util": "1.15.3",
+    "geoip-lite": {
+      "ip-address": ">10.7.3",
+      "rimraf": ">6.1.3"
+    }
   }
 }
