@@ -121,6 +121,60 @@ async function listMyBots(ownerId) {
   return rows.map((r) => serializeBot(r, r, { pending: r.pending }));
 }
 
+// Owner console returns aggregate counts and delivery metadata only.
+async function consoleStats(ownerId, rawId) {
+  const bot = await ownedBot(ownerId, rawId);
+  const id = bot.user_id;
+  rateLimit.enforce(`bot:stats:${ownerId}`, 60, 60000, 'Please wait before refreshing');
+  const [audience, daily, delivery, failures] = await Promise.all([
+    db.one(`SELECT count(*) FILTER (WHERE c.type='private')::int AS direct,
+      count(*) FILTER (WHERE c.type='group')::int AS groups,
+      count(*) FILTER (WHERE c.type='channel')::int AS channels
+      FROM chat_members cm JOIN chats c ON c.id=cm.chat_id WHERE cm.user_id=$1`, [id]),
+    db.many(`WITH days AS (
+        SELECT (now() AT TIME ZONE 'UTC')::date - i AS day FROM generate_series(0,6) i
+      ), sent AS (
+        SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*)::int AS n
+        FROM messages WHERE sender_id=$1 AND type <> 'system'
+          AND created_at >= (((now() AT TIME ZONE 'UTC')::date - 6) AT TIME ZONE 'UTC')
+        GROUP BY 1
+      ) SELECT to_char(days.day,'YYYY-MM-DD') AS day, coalesce(sent.n,0) AS sent
+        FROM days LEFT JOIN sent USING(day) ORDER BY days.day`, [id]),
+    db.one(`SELECT (SELECT count(*)::int FROM bot_updates WHERE bot_id=$1) AS pending,
+      (SELECT count(*)::int FROM bot_failed_updates WHERE bot_id=$1) AS failed,
+      (SELECT min(next_attempt_at) FROM bot_updates WHERE bot_id=$1 AND attempts>0) AS retry_at`, [id]),
+    db.many(`SELECT id, attempts, reason, failed_at FROM bot_failed_updates
+      WHERE bot_id=$1 ORDER BY id DESC LIMIT 100`, [id]),
+  ]);
+  return { audience, daily, delivery, failures, status: bot.status, webhook: !!bot.webhook_url,
+    last_used_at: bot.last_used_at, error: bot.webhook_error, error_at: bot.webhook_error_at };
+}
+
+async function consoleRetry(ownerId, rawId, rawEvent) {
+  const id = v.id(rawId, 'bot_id');
+  const event = v.id(rawEvent, 'event_id');
+  rateLimit.enforce(`bot:retry:${ownerId}`, 20, 60000, 'Please wait before retrying');
+  const result = await db.tx(async c => {
+    const bot = (await c.query(`SELECT b.webhook_url FROM bots b JOIN users u ON u.id=b.user_id
+      WHERE b.user_id=$1 AND b.owner_id=$2 AND b.status='active' AND u.status='active'
+      FOR UPDATE OF b`, [id, ownerId])).rows[0];
+    if (!bot) throw notFound('bot_not_found', 'Active bot not found');
+    const moved = await restoreEvent(c, id, event);
+    return { update_id: moved.id, webhook: !!bot.webhook_url };
+  });
+  waiters.emit(`bot:${id}`);
+  if (result.webhook) deliverWebhook(id).catch(() => {});
+  return { update_id: result.update_id };
+}
+
+async function restoreEvent(client, botId, eventId) {
+  const restored = (await client.query(`WITH moved AS (
+      DELETE FROM bot_failed_updates WHERE bot_id=$1 AND id=$2 RETURNING payload,bot_id)
+    INSERT INTO bot_updates(bot_id,payload) SELECT bot_id,payload FROM moved RETURNING id`, [botId, eventId])).rows[0];
+  if (!restored) throw notFound('event_not_found', 'Failed event not found');
+  return restored;
+}
+
 function parseCommands(raw) {
   if (!Array.isArray(raw) || raw.length > 100) throw badRequest('invalid_commands', 'commands must be a list of up to 100 items');
   return raw.map((c) => {
@@ -1014,9 +1068,8 @@ async function callMethod(token, method, params = {}, file = null) {
       return db.many('SELECT id, attempts, reason, failed_at FROM bot_failed_updates WHERE bot_id=$1 ORDER BY id DESC LIMIT 100', [bot.user_id]);
     case 'webhook.retry': {
       const id = v.id(params.id, 'id');
-      const restored = await db.one(`WITH moved AS (DELETE FROM bot_failed_updates WHERE bot_id=$1 AND id=$2 RETURNING payload,bot_id)
-        INSERT INTO bot_updates(bot_id,payload) SELECT bot_id,payload FROM moved RETURNING id`, [bot.user_id,id]);
-      if (!restored) throw notFound('event_not_found', 'Failed event not found');
+      const restored = await db.tx(c => restoreEvent(c, bot.user_id, id));
+      waiters.emit(`bot:${bot.user_id}`);
       if (bot.webhook_url) deliverWebhook(bot.user_id).catch(() => {});
       return { update_id: restored.id };
     }
@@ -1427,6 +1480,8 @@ module.exports = {
   sendInlineResult,
   createBot,
   listMyBots,
+  consoleStats,
+  consoleRetry,
   updateBot,
   regenerateToken,
   transferBot,

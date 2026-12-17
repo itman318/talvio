@@ -723,6 +723,32 @@ test('private bot polls preserve anonymity and expose votes only on public polls
   }
 });
 
+test('owner console limits access, omits payloads and requeues a failed event once', async () => {
+  const created = await bots.createBot(U.id, { name: 'Console', username: 'console_check_bot' });
+  const id = created.bot.id;
+  const c = await chats.getOrCreatePrivate(OWNER.id, id);
+  await bots.callMethod(created.token, 'messages.send', { chat_id: c.id, text: 'Dashboard check' });
+  const event = await bots.enqueue(id, { message: { text: 'private content' } });
+  await db.query(`WITH archived AS (DELETE FROM bot_updates WHERE id=$1 RETURNING *)
+    INSERT INTO bot_failed_updates(id,bot_id,payload,attempts,created_at,reason)
+    SELECT id,bot_id,payload,20,created_at,'delivery_failed' FROM archived`, [event]);
+  await assert.rejects(bots.consoleStats(OWNER.id, id), { status: 404 });
+  await assert.rejects(bots.consoleRetry(OWNER.id, id, event), { status: 404 });
+  await assert.rejects(bots.consoleRetry(OWNER.id, BOT_ID, event), { status: 404 });
+  const report = await bots.consoleStats(U.id, id);
+  assert.equal(report.audience.direct, 1);
+  assert.equal(report.daily.length, 7);
+  assert.equal(report.daily.reduce((n,d) => n + d.sent, 0), 1);
+  assert.equal(report.delivery.failed, 1);
+  assert.equal(report.failures[0].attempts, 20);
+  assert.ok(!JSON.stringify(report).includes('private content'));
+  const results = await Promise.allSettled([bots.consoleRetry(U.id, id, event), bots.consoleRetry(U.id, id, event)]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal((await bots.consoleStats(U.id, id)).delivery.failed, 0);
+  assert.equal((await bots.callMethod(created.token, 'updates')).filter(e => e.message?.text === 'private content').length, 1);
+  await bots.deleteBot(U.id, id);
+});
+
 test('BotForge: stats, share links, about text, transfer to another person', async () => {
   const forge = require('../src/services/botforge.service');
   const fid = await forge.ensure();
