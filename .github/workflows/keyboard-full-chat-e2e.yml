@@ -110,7 +110,19 @@ jobs:
           s = s.replace("import 'package:flutter/material.dart';", """import 'package:flutter/material.dart';
           import 'package:flutter/services.dart';
           import 'package:chatapp/core/keyboard_watch.dart';""")
-          s = s.replace("    await snap(t, 'chats');", "")
+          s = s.replace("    await snap(t, 'chats');", """    await settle(t, 1800);
+              final batteryPrompt = find.text('Not now');
+              if (batteryPrompt.evaluate().isNotEmpty) {
+                await t.tap(batteryPrompt.last);
+                await settle(t, 800);
+              }
+              if (find.text('Sana Ahmed').evaluate().isEmpty) {
+                await t.tap(find.text('Chats').last);
+                await settle(t, 800);
+              }
+              await pumpUntil(t, find.text('Sana Ahmed').hitTestable(), what: 'visible seeded chat');
+            """)
+          s = s.replace("await t.tap(find.text('Sana Ahmed'));", "await t.tap(find.text('Sana Ahmed').hitTestable().first);")
           i = s.index("    await snap(t, 'chat');")
           s = s[:i] + """    final field = find.widgetWithText(TextField, 'Message');
               await pumpUntil(t, field, what: 'message box');
@@ -193,7 +205,7 @@ jobs:
             adb shell settings put secure show_ime_with_hard_keyboard 1
             adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
             adb shell cmd overlay list | grep navbar
-            bash -c 'mkdir -p ci-app; (for i in $(seq 1 360); do if grep -q FULL_IME_BEGIN ci-app/logcat-live-drive.txt 2>/dev/null; then sleep 2; adb shell dumpsys window > ci-app/ime-window.txt; adb exec-out screencap -p > ci-app/ime-open.png; adb shell input text geometry; sleep 2; adb exec-out screencap -p > ci-app/ime-typing.png; break; fi; sleep 1; done) & bash .github/scripts/app-e2e.sh; grep -E "FULL_IME_(BEGIN|CAPTURE_DONE)" ci-app/drive.txt; grep -E "FULL_IME_SAMPLE" ci-app/drive.txt | tail -20; grep -q "FULL_IME_CAPTURE_DONE shown=true" ci-app/drive.txt; grep -q "drive_rc=0" ci-app/drive_rc.txt'
+            bash -c 'mkdir -p ci-app; (for i in $(seq 1 360); do if grep -q FULL_IME_BEGIN ci-app/logcat-live-drive.txt 2>/dev/null; then sleep 2; adb shell dumpsys window > ci-app/ime-window.txt; adb exec-out screencap -p > ci-app/ime-open.png; adb shell input text geometry; sleep 2; adb exec-out screencap -p > ci-app/ime-typing.png; break; fi; sleep 1; done) & bash .github/scripts/app-e2e.sh; grep -E "FULL_IME_(BEGIN|CAPTURE_DONE)" ci-app/drive.txt; grep -E "FULL_IME_SAMPLE" ci-app/drive.txt | tail -20; grep -q "FULL_IME_CAPTURE_DONE shown=true" ci-app/drive.txt; grep -q "drive_rc=0" ci-app/drive_rc.txt; result=$?; pkill -P $ sleep 2>/dev/null || true; exit "$result"'
 
       - uses: actions/upload-artifact@v4
         if: always()
