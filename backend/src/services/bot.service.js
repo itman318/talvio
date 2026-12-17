@@ -214,10 +214,13 @@ async function transferBot(ownerId, botId, targetId) {
   waiters.emit(`bot:${botId}`);
 }
 
-async function requireCurrentKey(bot) {
-  if (!(await db.one('SELECT 1 FROM bots WHERE user_id = $1 AND token_hash = $2', [bot.user_id, bot.token_hash]))) {
-    throw unauthorized('invalid_token', 'Invalid bot token');
-  }
+async function checkPolling(bot, client) {
+  const sql = 'SELECT webhook_url, status FROM bots WHERE user_id = $1 AND token_hash = $2';
+  const args = [bot.user_id, bot.token_hash];
+  const row = client ? (await client.query(sql + ' FOR UPDATE', args)).rows[0] : await db.one(sql, args);
+  if (!row) throw unauthorized('invalid_token', 'Invalid bot token');
+  if (row.status !== 'active') throw forbidden('bot_disabled', 'This bot is disabled');
+  if (row.webhook_url) throw new AppError(409, 'webhook_active', 'Webhook active, call deleteWebhook first');
 }
 
 async function deleteBot(ownerId, botIdRaw) {
@@ -476,25 +479,43 @@ bus.on('chat:join_request', (e) => {
 
 async function getUpdates(bot, q = {}) {
   if (bot.webhook_url) throw new AppError(409, 'webhook_active', 'can’t use getUpdates while a webhook is set; call deleteWebhook first');
-  const offset = q.offset !== undefined ? parseInt(q.offset, 10) : 0;
+  const raw = q.offset ?? 0;
+  const offset = Number(raw);
+  if (!/^-?\d+$/.test(String(raw)) || !Number.isSafeInteger(offset)) throw badRequest('invalid_offset', 'offset must be an integer');
   const limit = Math.min(100, Math.max(1, parseInt(q.limit, 10) || 100));
   const timeout = Math.min(50, Math.max(0, parseInt(q.timeout, 10) || 0));
-  if (offset > 0) await db.query('DELETE FROM bot_updates WHERE bot_id = $1 AND id < $2', [bot.user_id, offset]);
-  const read = () => db.many('SELECT id, payload FROM bot_updates WHERE bot_id = $1 AND id >= $2 ORDER BY id LIMIT $3', [bot.user_id, Math.max(0, offset), limit]);
-  let rows = await read();
-  if (!rows.length && timeout > 0) {
-    await new Promise((resolve) => {
-      const done = () => {
-        clearTimeout(t);
-        waiters.removeListener(`bot:${bot.user_id}`, done);
-        resolve();
-      };
-      const t = setTimeout(done, timeout * 1000);
-      waiters.once(`bot:${bot.user_id}`, done);
+  if (offset !== 0) {
+    // Serialize acknowledgements with key rotation and changes of delivery mode.
+    await db.tx(async (c) => {
+      await checkPolling(bot, c);
+      if (offset > 0) {
+        await c.query('DELETE FROM bot_updates WHERE bot_id = $1 AND id < $2', [bot.user_id, offset]);
+      } else {
+        await c.query(`DELETE FROM bot_updates WHERE bot_id = $1 AND id < (
+          SELECT id FROM bot_updates WHERE bot_id = $1 ORDER BY id DESC OFFSET $2 LIMIT 1
+        )`, [bot.user_id, -offset - 1]);
+      }
     });
-    rows = await read();
   }
-  await requireCurrentKey(bot);
+  const read = () => db.many('SELECT id, payload FROM bot_updates WHERE bot_id = $1 AND id >= $2 ORDER BY id LIMIT $3', [bot.user_id, Math.max(0, offset), limit]);
+  // Subscribe before reading so an enqueue during the SELECT cannot be missed.
+  const event = `bot:${bot.user_id}`;
+  let wake, timer, rows;
+  const signal = new Promise((resolve) => { wake = resolve; });
+  if (timeout) waiters.once(event, wake);
+  try {
+    rows = await read();
+    if (!rows.length && timeout) {
+      await checkPolling(bot);
+      timer = setTimeout(wake, timeout * 1000);
+      await signal;
+      rows = await read();
+    }
+  } finally {
+    clearTimeout(timer);
+    if (timeout) waiters.removeListener(event, wake);
+  }
+  await checkPolling(bot);
   return rows.map((r) => ({ update_id: Number(r.id), ...r.payload }));
 }
 
@@ -763,10 +784,15 @@ async function setWebhook(bot, p) {
   const secret = p.secret_token ? String(p.secret_token) : null;
   if (secret && !/^[A-Za-z0-9_-]{1,256}$/.test(secret)) throw badRequest('invalid_secret', 'secret_token: 1–256 characters A-Z a-z 0-9 _ -');
   // which event format the hook gets: v1 updates, or (set through API v2) signed Hushavia events
-  const changed = await db.one(`UPDATE bots SET webhook_url = $2, webhook_secret = $3, webhook_error = NULL, api_version = $4 WHERE user_id = $1 AND token_hash = $5 RETURNING user_id`, [
-    bot.user_id, url, secret, ['v2', 'cls'].includes(p.api_version) ? p.api_version : 'v1', bot.token_hash,
-  ]);
-  if (!changed) throw unauthorized('invalid_token', 'Invalid bot token');
+  await db.tx(async (c) => {
+    const changed = await c.query(`UPDATE bots SET webhook_url = $2, webhook_secret = $3, webhook_error = NULL,
+      webhook_error_at = NULL, api_version = $4 WHERE user_id = $1 AND token_hash = $5 RETURNING user_id`, [
+      bot.user_id, url, url ? secret : null, ['v2', 'cls'].includes(p.api_version) ? p.api_version : 'v1', bot.token_hash,
+    ]);
+    if (!changed.rowCount) throw unauthorized('invalid_token', 'Invalid bot token');
+    if (bool(p.drop_pending_updates)) await c.query('DELETE FROM bot_updates WHERE bot_id = $1', [bot.user_id]);
+  });
+  waiters.emit(`bot:${bot.user_id}`);
   if (url) deliverWebhook(bot.user_id).catch(() => {});
   return true;
 }
@@ -796,14 +822,8 @@ async function callMethod(token, method, params = {}, file = null) {
       return getUpdates(bot, params);
     case 'webhook.set':
       return setWebhook(bot, params);
-    case 'webhook.delete': {
-      const changed = await db.one('UPDATE bots SET webhook_url = NULL, webhook_secret = NULL WHERE user_id = $1 AND token_hash = $2 RETURNING user_id', [bot.user_id, bot.token_hash]);
-      if (!changed) throw unauthorized('invalid_token', 'Invalid bot token');
-      if (params.drop_pending_updates === true || params.drop_pending_updates === 'true') {
-        await db.query('DELETE FROM bot_updates WHERE bot_id = $1', [bot.user_id]);
-      }
-      return true;
-    }
+    case 'webhook.delete':
+      return setWebhook(bot, { url: '', drop_pending_updates: params.drop_pending_updates });
     case 'webhook.info':
       return getWebhookInfo(bot);
     case 'webhook.failed':

@@ -300,7 +300,7 @@ const MAP = {
   getUpdates: async (t, p) => Promise.all((await bot.callMethod(t, 'updates', p)).map((u) => updateShape(u))),
   setWebhook: (t, p) => bot.callMethod(t, 'webhook.set', { ...p, api_version: 'cls' }),
   deleteWebhook: (t, p) => bot.callMethod(t, 'webhook.delete', p),
-  getWebhookInfo: async (t) => ({ has_custom_certificate: false, max_connections: 40, ...(await bot.callMethod(t, 'webhook.info', {})) }),
+  getWebhookInfo: async (t) => ({ has_custom_certificate: false, max_connections: 1, ...(await bot.callMethod(t, 'webhook.info', {})) }),
   sendMessage: async (t, p) => message(await bot.callMethod(t, 'messages.send', { ...p, text: formatText(p.text, p.parse_mode) })),
   sendPhoto: async (t, p, f) => message(await sendWithFile(t, p, f, 'photo', 'image')),
   sendDocument: async (t, p, f) => message(await sendWithFile(t, p, f, 'document', 'file')),
@@ -389,6 +389,8 @@ const MAP = {
   },
 };
 
+const methodNames = new Map(Object.keys(MAP).map((name) => [name.toLowerCase(), name]));
+
 const botIdOf = (token) => Number((/^(?:hsv|tlv)_(\d+)_/.exec(token) || [])[1] || 0);
 
 /** Checks a token before anything else is read from the request (used before file uploads). */
@@ -398,7 +400,8 @@ async function checkToken(rawToken) {
 
 async function call(rawToken, method, params = {}, files = {}) {
   const token = toHushaviaToken(rawToken);
-  const fn = MAP[method];
+  const canonical = methodNames.get(String(method).toLowerCase());
+  const fn = canonical && MAP[canonical];
   if (!fn) throw new AppError(404, 'method_not_found', `Not Found: method ${method} is not available on Hushavia yet`);
   const botId = botIdOf(token);
   await bot.authenticate(token); // a bad token is "Unauthorized" before anything else
@@ -406,7 +409,7 @@ async function call(rawToken, method, params = {}, files = {}) {
   if (p.chat_id !== undefined) p.chat_id = await resolveChatId(p.chat_id, botId);
   if (p.from_chat_id !== undefined) p.from_chat_id = await resolveChatId(p.from_chat_id, botId);
   const result = await fn(token, p, files || {});
-  return method === 'getChat' ? result : mapIds(result, botId);
+  return canonical === 'getChat' ? result : mapIds(result, botId);
 }
 
 /** For GET {base}/file/bot<token>/media/<id>/<name>: the media row the bot may download. */

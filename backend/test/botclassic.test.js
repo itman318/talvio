@@ -443,6 +443,31 @@ test('Button Maker: copy and @name buttons, change buttons on a published post, 
   assert.match((await bot()).text, /Scheduled for/);
 });
 
+test('Classic method names ignore case and only dispatch declared methods', async () => {
+  assert.equal((await classic.call(TOKEN, 'GETME')).id, BOT_ID);
+  assert.deepEqual(await classic.call(TOKEN, 'gEtChAt', { chat_id: U.id }), await classic.call(TOKEN, 'getChat', { chat_id: U.id }));
+  await assert.rejects(classic.call(TOKEN, 'constructor'), { status: 404 });
+});
+
+test('negative offsets retain the requested tail and invalid offsets cannot acknowledge it', async () => {
+  const r = await bots.createBot(U.id, { name: 'Queue', username: 'tail_queue_bot' });
+  const token = r.classic_token;
+  const seed = async () => (await db.one("INSERT INTO bot_updates(bot_id,payload) VALUES ($1,'{}') RETURNING id", [r.bot.id])).id;
+  await seed();
+  const second = await seed();
+  const third = await seed();
+  await assert.rejects(classic.call(token, 'getUpdates', { offset: '999x' }), { status: 400 });
+  assert.equal((await classic.call(token, 'getUpdates', { offset: -100 })).length, 3);
+  assert.deepEqual((await classic.call(token, 'getUpdates', { offset: '-2', limit: 1 })).map(u => u.update_id), [second]);
+  assert.deepEqual((await classic.call(token, 'getUpdates')).map(u => u.update_id), [second, third]);
+  await classic.call(token, 'setWebhook', { url: 'https://example.invalid/hook', drop_pending_updates: 'true' });
+  assert.equal((await classic.call(token, 'getWebhookInfo')).pending_update_count, 0);
+  await assert.rejects(classic.call(token, 'getUpdates'), { status: 409 });
+  await classic.call(token, 'deleteWebhook');
+  assert.deepEqual(await classic.call(token, 'getUpdates'), []);
+  await bots.deleteBot(U.id, r.bot.id);
+});
+
 test('BotForge: stats, share links, about text, transfer to another person', async () => {
   const forge = require('../src/services/botforge.service');
   const fid = await forge.ensure();

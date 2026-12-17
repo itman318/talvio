@@ -174,6 +174,9 @@ function translate(method, p) {
     case 'profile.update':
       return ['me.set', { name: p.name, description: p.description, menu_url: p.app_url }, () => true];
     case 'events.poll':
+      if (p.after !== undefined && (!/^\d+$/.test(String(p.after)) || !Number.isSafeInteger(Number(p.after) + 1))) {
+        throw badRequest('invalid_cursor', 'after must be a non-negative integer');
+      }
       return ['updates', { offset: p.after !== undefined ? Number(p.after) + 1 : undefined, timeout: p.wait, limit: p.max }, null];
     case 'hook.remove':
       return ['webhook.delete', { drop_pending_updates: yes(p.drop_pending) }, () => true];
@@ -278,7 +281,7 @@ async function call(key, method, params = {}, file = null) {
     // own handling: v2 hooks are signed, so a secret always exists
     await botService.authenticate(key);
     const secret = params.secret ? String(params.secret) : crypto.randomBytes(24).toString('hex');
-    await botService.callMethod(key, 'webhook.set', { url: params.url, secret_token: secret, api_version: 'v2' });
+    await botService.callMethod(key, 'webhook.set', { url: params.url, secret_token: secret, drop_pending_updates: yes(params.drop_pending), api_version: 'v2' });
     return { url: params.url || null, secret };
   }
   const t = translate(method, params);
