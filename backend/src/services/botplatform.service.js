@@ -48,7 +48,7 @@ async function publish(owner, rawId, p) {
   }
   const r = await db.one(`UPDATE bots b SET store_category=$3,accept_coins=$4 FROM users u
     WHERE u.id=b.user_id AND b.owner_id=$1 AND b.user_id=$2 AND
-    ((u.is_verified AND b.status='active') OR ($3 IS NULL AND NOT $4)) RETURNING b.user_id`,
+    ((u.is_verified AND b.status='active') OR ($3::varchar IS NULL AND NOT $4::boolean)) RETURNING b.user_id`,
   [owner,id,p.category,p.payments]);
   if (!r) throw forbidden('verification_required','An active verified bot is required');
   return { ok:true };
@@ -147,7 +147,7 @@ async function checkout(user, id, confirmation) {
     const users = await c.query("SELECT id FROM users WHERE id IN ($1,$2) AND status='active' AND NOT is_bot ORDER BY id FOR UPDATE",[user,r.owner_id]);
     if (users.rowCount!==2) throw missing();
     const people = require('./user.service');
-    if (await people.isBlockedEither(user,r.owner_id) || await people.isBlockedEither(user,r.bot_id)) {
+    if (await people.isBlockedEither(user,r.owner_id,c) || await people.isBlockedEither(user,r.bot_id,c)) {
       throw forbidden('blocked','Payment unavailable');
     }
     const paid = (await c.query('UPDATE bot_invoices SET paid_at=clock_timestamp() WHERE id=$1 AND expires_at>clock_timestamp() AND paid_at IS NULL RETURNING paid_at',[id])).rows[0];
