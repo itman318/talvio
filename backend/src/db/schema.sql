@@ -1705,3 +1705,16 @@ CREATE INDEX IF NOT EXISTS bot_invoice_recent ON bot_invoices(bot_id,created_at 
 -- Hushavia's fee kept at payment (the developer got amount - fee), and refunds
 ALTER TABLE bot_invoices ADD COLUMN IF NOT EXISTS fee INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE bot_invoices ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
+
+-- Login with Hushavia: the websites a bot may sign people in to, and one-time codes (hashed)
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS login_origins TEXT[] NOT NULL DEFAULT '{}';
+CREATE TABLE IF NOT EXISTS login_codes (
+  code_hash VARCHAR(64) PRIMARY KEY,
+  bot_id BIGINT NOT NULL REFERENCES bots(user_id) ON DELETE CASCADE,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  redirect_uri TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '2 minutes',
+  used_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS login_codes_old ON login_codes(expires_at);

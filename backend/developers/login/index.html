@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Log in with Hushavia</title>
+<link rel="icon" href="/web/icon.svg">
+<link rel="stylesheet" href="../console/console.css">
+<link rel="stylesheet" href="login.css">
+<script defer src="login.js"></script>
+</head>
+<body>
+<main class="wrap">
+<section id="card" class="panel" aria-live="polite">
+<div class="brand"><img src="/web/icon.svg" width="40" height="40" alt=""><b>Hushavia</b></div>
+<p id="note" role="status">Loading…</p>
+<div id="ask" hidden>
+  <h1>Log in to <span id="site"></span></h1>
+  <p class="muted">with <b id="bot"></b> <span id="verified" class="badge" hidden>✓ Verified</span></p>
+  <div class="who"><span class="muted">You</span><b id="you"></b></div>
+  <p>The website will get your <b>name</b>, <b>username</b> and <b>Hushavia ID</b>. It won’t get your phone number, email, chats or contacts.</p>
+  <div class="actions"><button id="no">Cancel</button><button id="yes" class="primary">Allow</button></div>
+</div>
+<div id="login" hidden>
+  <h1>Sign in first</h1>
+  <p>Sign in to Hushavia Web in this browser, then come back to this page. On a phone with the Hushavia app, open this link in the app instead.</p>
+  <div class="actions"><a class="primary button" href="/web/" target="_blank" rel="noopener">Open Hushavia Web ↗</a><button id="again">I’ve signed in</button></div>
+</div>
+</section>
+<noscript>Enable JavaScript to log in.</noscript>
+</main></body></html>

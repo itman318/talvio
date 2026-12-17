@@ -894,3 +894,45 @@ test('a bot can put at most 30 messages a minute into one private chat (copies c
   await assert.rejects(classic.call(TOKEN, 'sendMessage', { chat_id: U.id, text: 'one too many' }), (e) => classic.errorBody(e).status === 429);
   rateLimit.reset();
 });
+
+test('Login with Hushavia: listed sites only, one-time code bound to the bot and the page', async () => {
+  const native = require('../src/services/botv2.service');
+  const login = require('../src/services/login.service');
+  rateLimit.reset();
+  const owner = (await signup('+923290007901', 'Site Owner')).id;
+  const person = (await signup('+923290007902', 'Visitor')).id;
+  const other = await bots.createBot(owner, { name: 'Other', username: 'phase_other_login_bot' });
+  const { bot, token } = await bots.createBot(owner, { name: 'Shop Login', username: 'phase_shop_login_bot' });
+  const page = 'https://shop.example.com/auth/done';
+  // only https addresses (or localhost while developing), at most 5
+  await assert.rejects(bots.updateBot(owner, bot.id, { login_origins: ['ftp://shop.example.com'] }), { status: 400 });
+  await assert.rejects(bots.updateBot(owner, bot.id, { login_origins: ['http://shop.example.com'] }), { status: 400 });
+  const saved = await bots.updateBot(owner, bot.id, { login_origins: ['https://shop.example.com/any/path', 'http://localhost:3000'] });
+  assert.deepEqual(saved.login_origins, ['https://shop.example.com', 'http://localhost:3000']);
+  // a site that isn't listed can't use the bot
+  await assert.rejects(login.check(person, { bot: bot.username, redirect_uri: 'https://evil.example.com/cb' }), { status: 403 });
+  const ask = await login.check(person, { bot: bot.username, redirect_uri: page });
+  assert.equal(ask.site, 'https://shop.example.com');
+  assert.equal(ask.bot.username, bot.username);
+  const { redirect } = await login.authorize(person, { bot: bot.username, redirect_uri: page, state: 'xyz' });
+  const back = new URL(redirect);
+  assert.equal(back.origin + back.pathname, page);
+  assert.equal(back.searchParams.get('state'), 'xyz');
+  const code = back.searchParams.get('code');
+  // another bot, another page, a limited key: no
+  await assert.rejects(native.call(other.token, 'login.exchange', { code, redirect_uri: page }), { status: 400 });
+  await assert.rejects(native.call(token, 'login.exchange', { code, redirect_uri: 'https://shop.example.com/other' }), { status: 400 });
+  const lim = await bots.issueLimitedKey(owner, bot.id, { scope: 'send', minutes: 15 });
+  await assert.rejects(native.call(lim.token, 'login.exchange', { code, redirect_uri: page }), { status: 403 });
+  const got = await native.call(token, 'login.exchange', { code, redirect_uri: page });
+  assert.equal(got.user.id, Number(person));
+  assert.equal(got.user.first_name, 'Visitor');
+  assert.equal(got.user.phone, undefined); // never the phone number
+  // once only
+  await assert.rejects(native.call(token, 'login.exchange', { code, redirect_uri: page }), { status: 400 });
+  // and not after 2 minutes
+  const late = new URL((await login.authorize(person, { bot: bot.username, redirect_uri: page })).redirect).searchParams.get('code');
+  await db.query("UPDATE login_codes SET expires_at = now() - interval '1 second'");
+  await assert.rejects(native.call(token, 'login.exchange', { code: late, redirect_uri: page }), { status: 400 });
+  rateLimit.reset();
+});

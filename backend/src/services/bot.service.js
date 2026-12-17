@@ -52,6 +52,7 @@ function serializeBot(u, b, { pending = 0 } = {}) {
     menu_url: b.menu_url,
     inline_placeholder: b.inline_placeholder || null,
     group_privacy: b.group_privacy,
+    login_origins: b.login_origins || [],
     status: b.status,
     disabled_reason: b.disabled_reason,
     webhook_url: b.webhook_url,
@@ -229,6 +230,10 @@ async function updateBot(ownerId, botIdRaw, body = {}) {
       await db.query('UPDATE media SET is_public = TRUE WHERE id = $1', [media.id]);
       await db.query('UPDATE users SET avatar_media_id = $2, updated_at = now() WHERE id = $1', [bot.user_id, media.id]);
     }
+  }
+  if (body.login_origins !== undefined) {
+    // websites that may use Login with Hushavia through this bot
+    await db.query('UPDATE bots SET login_origins = $2 WHERE user_id = $1', [bot.user_id, require('./login.service').parseOrigins(body.login_origins)]); // eslint-disable-line global-require
   }
   if (body.remove_webhook === true) {
     await db.query('UPDATE bots SET webhook_url = NULL, webhook_secret = NULL, webhook_error = NULL WHERE user_id = $1', [bot.user_id]);

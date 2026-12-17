@@ -85,6 +85,7 @@ void _android() {
                 <data android:pathPrefix="/@"/>
                 <data android:pathPrefix="/join/"/>
                 <data android:pathPrefix="/c/"/>
+                <data android:pathPrefix="/developers/login/"/>
             </intent-filter>''';
     xml = xml.replaceRange(activity.end, activity.end, filter);
   }

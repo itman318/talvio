@@ -366,6 +366,16 @@ router.use('/bots', (req, res, next) => {
   next();
 });
 const platform = require('../services/botplatform.service');
+// Login with Hushavia: what a site asks for, and the person's yes
+const login = require('../services/login.service');
+router.get('/login/check', h(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json(await login.check(req.userId, req.query));
+}));
+router.post('/login/authorize', h(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json(await login.authorize(req.userId, req.body || {}));
+}));
 router.get('/bots/store', h(async (req,res) => res.json(await platform.store(req.userId,req.query))));
 router.get('/bots/invoices/:id', h(async (req,res) => res.json(await platform.checkout(req.userId,req.params.id))));
 router.post('/bots/invoices/:id/pay', h(async (req,res) => res.json(await platform.checkout(req.userId,req.params.id,req.body || {}))));

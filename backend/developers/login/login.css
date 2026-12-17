@@ -1,0 +1,7 @@
+main.wrap{min-height:100vh;display:grid;place-items:center;padding:20px}
+#card{width:min(100%,440px);overflow-wrap:anywhere}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:6px}
+#card h1{font-size:24px;margin:18px 0 6px}
+.who{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:var(--soft,#f2f2f7);margin:16px 0}
+.actions{display:flex;gap:10px;margin-top:20px}.actions>*{flex:1}
+.badge{font-size:12px;color:#14804a}

@@ -1,4 +1,5 @@
 import 'bot_invoice_sheet.dart';
+import 'login_consent_sheet.dart';
 import '../screens/global_search_screen.dart';
 import 'dart:async';
 import '../theme/chat_theme.dart';
@@ -104,7 +105,7 @@ class _MessageTextState extends State<MessageText> {
             final call = callCodeFromLink(token);
             if (call != null) {
               openCallLink(context, call); // Hushavia call link: start the call right here
-            } else if (parseChatLink(token) != null || invoiceIdFromLink(token) != null) {
+            } else if (parseChatLink(token) != null || invoiceIdFromLink(token) != null || loginRequestFromLink(token) != null) {
               openChatLink(context, token); // Hushavia group / channel link (or a bot's invoice): open it in the app
             } else {
               launchUrl(Uri.parse(token), mode: LaunchMode.externalApplication);
@@ -228,7 +229,7 @@ class _MessageTextState extends State<MessageText> {
       openCallLink(context, call);
       return;
     }
-    if (parseChatLink(url) != null || invoiceIdFromLink(url) != null) {
+    if (parseChatLink(url) != null || invoiceIdFromLink(url) != null || loginRequestFromLink(url) != null) {
       openChatLink(context, url);
       return;
     }

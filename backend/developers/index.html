@@ -157,6 +157,23 @@ HushaviaApp.ready(function (app) {
     <li><code>sendData(text)</code> sends text to your bot as the button's answer and closes the app. <code>close()</code> just closes it.</li>
   </ul>
 
+  <h2 id="login">Login with Hushavia<a class="anchor" href="#login" aria-label="Link to this section">#</a></h2>
+  <p>Let people sign in to your website with their Hushavia account. Your bot is the "app": in the <a href="/developers/console/">Developer Console</a> → Settings, list your website addresses (up to 5, https; <code>http://localhost</code> while developing).</p>
+  <ol>
+    <li>Send the person to <code>https://hushavia.com/developers/login/?bot=&lt;bot username&gt;&amp;redirect_uri=&lt;a page on your site&gt;&amp;state=&lt;random&gt;</code>. Keep <code>state</code> in their session.</li>
+    <li>They see your site's address and your bot, and what you'll get: name, username and Hushavia ID — never phone, email or chats. After <b>Allow</b> their browser comes back to <code>redirect_uri?code=…&amp;state=…</code> (or <code>?error=access_denied</code>).</li>
+    <li>Check <code>state</code>, then from your server call <code>login.exchange</code> with your bot's full native key, the <code>code</code> and the same <code>redirect_uri</code>. You get <code>{user: {id, first_name, last_name, username, avatar_url}}</code>.</li>
+  </ol>
+  <div class="code"><div class="bar"><span>Python · finish the login</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">@app.get("/auth/done")
+def done(code: str, state: str):
+    if state != session.pop("login_state", None):
+        abort(400)
+    me = bot.call("login.exchange", code=code,
+                  redirect_uri="https://example.com/auth/done")["user"]
+    session["user"] = me["id"]          # Hushavia ID: the same every time
+    return redirect("/")</code></pre></div>
+  <p>A code works once, for 2 minutes, only with your bot's key and the same <code>redirect_uri</code>. Limited keys can't exchange codes.</p>
+
   <h2 id="invoices">Native coin invoices<a class="anchor" href="#invoices" aria-label="Link to this section">#</a></h2>
   <p>For verified bots with payments enabled in Apps &amp; sales. The buyer must already have a private chat with the bot. The bot owner receives Hushavia Coins, an in-app balance. This flow does not handle card payments, bank payouts or cash withdrawals.</p>
   <p>Call <code>invoice.create</code> with a full native key. Set <code>to</code> to a private conversation ID, <code>amount</code> to 1–100,000 whole coins, <code>title</code> to a short order description and <code>reference</code> to a unique order ID of up to 64 characters. Identical retries return the same invoice. Conflicting orders fail. Invoices expire after 30 minutes.</p>

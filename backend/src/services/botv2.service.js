@@ -286,6 +286,10 @@ async function call(key, method, params = {}, file = null) {
     const bot = await botService.authenticate(key);
     return require('./botplatform.service').invoice(bot, method, params);
   }
+  if (method === 'login.exchange') {
+    const bot = await botService.authenticate(key);
+    return require('./login.service').exchange(bot, params); // eslint-disable-line global-require
+  }
   if (method === 'file.get') {
     const b = await botService.authenticate(key);
     const m = await require('./media.service').getAccessible(b.user_id, params.file); // eslint-disable-line global-require

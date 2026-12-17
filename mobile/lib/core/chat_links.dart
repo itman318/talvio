@@ -1,4 +1,5 @@
 import '../widgets/bot_invoice_sheet.dart';
+import '../widgets/login_consent_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -78,6 +79,12 @@ Future<bool> openChatLink(BuildContext context, String link) async {
   final invoice = invoiceIdFromLink(link);
   if (invoice != null) {
     await showBotInvoice(context, invoice);
+    return true;
+  }
+  // a website's "Log in with Hushavia": asked right here
+  final login = loginRequestFromLink(link);
+  if (login != null) {
+    await showLoginConsent(context, login);
     return true;
   }
   final p = parseChatLink(link);

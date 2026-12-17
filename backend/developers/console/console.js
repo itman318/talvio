@@ -214,6 +214,8 @@ function settings() {
     <label class="field">About<textarea rows="3" id="about" maxlength="512">${esc(b.about)}</textarea></label>
     <label class="check"><input id="private" type="checkbox" ${b.group_privacy ? 'checked' : ''}>Group privacy</label>
     <p>Limit group access to commands, mentions and replies to your bot.</p>
+    <label class="field">Login with Hushavia — your websites<textarea rows="3" id="origins" placeholder="https://example.com">${esc((b.login_origins || []).join('\n'))}</textarea></label>
+    <p>One address per line (up to 5). Only these sites may sign people in through this bot. <a href="/developers/#login">How it works ↗</a></p>
     <button class="primary">Save changes</button></form>
     <section class="panel"><h2>API credentials</h2><p>Use your native key with the X-Bot-Key header. Use the Classic token with compatible libraries.</p>
     ${row('Created',date(b.created_at))}<button id="limited" class="primary">Create limited key</button> <button id="rotate" class="danger">Rotate keys</button></section></div>`;
@@ -237,7 +239,8 @@ function settings() {
     const button = e.target.querySelector('button');
     button.disabled = true;
     try {
-      const updated = await request('bots/' + b.id, { name:$('name').value.trim(), about:$('about').value, group_privacy:$('private').checked }, null, 'PATCH');
+      const origins = $('origins').value.split('\n').map(x => x.trim()).filter(Boolean);
+      const updated = await request('bots/' + b.id, { name:$('name').value.trim(), about:$('about').value, group_privacy:$('private').checked, login_origins:origins }, null, 'PATCH');
       if (stamp !== version) return;
       Object.assign(b, updated);
       $('bots').selectedOptions[0].textContent = b.name + '  ·  @' + b.username;
