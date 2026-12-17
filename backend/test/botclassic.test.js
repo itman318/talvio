@@ -183,12 +183,23 @@ test('files: upload a document, getFile, then resend a photo by file_id', async 
   assert.equal(String(m.id), doc.document.file_id);
 
   const png = path.join(dir, `p-${Date.now()}.png`);
-  fs.writeFileSync(png, Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ff1f0003030200ef9a4f1e0000000049454e44ae426082', 'hex'));
+  const pixel = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ff1f0003030200ef9a4f1e0000000049454e44ae426082', 'hex');
+  fs.writeFileSync(png, pixel);
   const ph = await classic.call(TOKEN, 'sendPhoto', { chat_id: U.id }, { photo: { path: png, size: 70, mimetype: 'image/png', originalname: 'p.png' } });
   checkMessage(ph);
   const again = await classic.call(TOKEN, 'sendPhoto', { chat_id: U.id, photo: ph.photo[0].file_id, caption: 'again' });
   checkMessage(again);
   assert.equal(again.photo[0].file_id, ph.photo[0].file_id);
+  const cleared = await classic.call(TOKEN, 'editMessageCaption', { chat_id: U.id, message_id: again.message_id });
+  assert.equal(cleared.caption, undefined);
+  assert.equal(cleared.photo[0].file_id, ph.photo[0].file_id);
+  await assert.rejects(classic.call(TOKEN, 'sendPhoto', { chat_id: U.id, photo: 'attach://missing' }), { status: 400 });
+  const named = path.join(dir, 'named-' + Date.now() + '.png');
+  fs.writeFileSync(named, pixel);
+  const attached = await classic.call(TOKEN, 'sendPhoto', { chat_id: U.id, photo: 'attach://chart' }, {
+    chart: { path: named, size: fs.statSync(named).size, mimetype: 'image/png', originalname: 'named.png' },
+  });
+  assert.ok(attached.photo[0].file_id);
 });
 
 test('commands, chat info, members, webhook info', async () => {

@@ -281,7 +281,9 @@ async function update(u, botId) {
 
 // ------------------------------------------------------------------ methods
 async function sendWithFile(token, p, files, field, kind) {
-  const r = await resolveFile(p[field], files[field] || files.file);
+  const ref = typeof p[field] === 'string' && p[field].startsWith('attach://') ? p[field].slice(9) : null;
+  const uploaded = ref === null ? files[field] || files.file : (Object.hasOwn(files, ref) ? files[ref] : undefined);
+  const r = await resolveFile(p[field], uploaded);
   const params = { ...p, caption: formatText(p.caption, p.parse_mode) };
   if (r.mediaId) {
     // resend a file the bot already has
@@ -379,7 +381,7 @@ const MAP = {
     const first = Array.isArray(r) && r[0] ? r[0].emoji : null;
     return bot.callMethod(t, 'messages.react', { chat_id: p.chat_id, message_id: p.message_id, emoji: first });
   },
-  editMessageCaption: async (t, p) => message(await bot.callMethod(t, 'messages.edit', { ...p, text: formatText(p.caption, p.parse_mode) })),
+  editMessageCaption: async (t, p) => message(await bot.callMethod(t, 'messages.edit-caption', { ...p, text: formatText(p.caption, p.parse_mode) })),
   sendContact: async (t, p) => message(await bot.callMethod(t, 'contacts.send', p)),
   getChatMembersCount: (t, p) => bot.callMethod(t, 'chats.member-count', p),
   getFile: async (t, p) => {

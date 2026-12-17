@@ -735,9 +735,12 @@ async function emitEdited(chat, messageId) {
   bus.emit('message:edited', { chatId: chat.id, message: map.get(messageId), memberIds: await chatService.memberIds(chat.id) });
 }
 
-async function editMessageText(bot, p) {
+async function editMessageText(bot, p, caption = false) {
   const { chat, m } = await botMessage(bot, p);
-  const text = v.str(p.text, { field: 'text', min: 1, max: 4096, required: true });
+  if (caption && !m.media_id) throw badRequest('no_media', 'Message has no media caption');
+  const text = caption
+    ? v.str(p.text ?? '', { field: 'caption', max: 4096 })
+    : v.str(p.text, { field: 'text', min: 1, max: 4096, required: true });
   const markup = p.reply_markup === undefined ? m.reply_markup : parseReplyMarkup(p.reply_markup);
   const r = await db.one('UPDATE messages SET text = $2, reply_markup = $3, edited_at = now() WHERE id = $1 RETURNING *', [
     m.id,
@@ -846,6 +849,8 @@ async function callMethod(token, method, params = {}, file = null) {
       return sendMessage(bot, params, 'file', file);
     case 'messages.edit':
       return editMessageText(bot, params);
+    case 'messages.edit-caption':
+      return editMessageText(bot, params, true);
     case 'messages.edit-buttons':
       return editMessageReplyMarkup(bot, params);
     case 'messages.delete':
