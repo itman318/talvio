@@ -94,6 +94,12 @@ test('getMe, bad token, unknown method', async () => {
   assert.equal(me.id, BOT_ID);
   assert.equal(me.is_bot, true);
   assert.equal(me.username, 'xau_signals_bot');
+  // aiogram 3.34 requires every flag (a missing one stopped a hosted bot at start)
+  for (const k of ['can_join_groups', 'can_read_all_group_messages', 'supports_inline_queries', 'can_connect_to_business',
+    'has_main_web_app', 'supports_guest_queries', 'needs_inline_query_location', 'has_topics_enabled',
+    'allows_users_to_create_topics', 'has_topic_sidebar', 'can_manage_bots', 'supports_join_request_queries']) {
+    assert.equal(typeof me[k], 'boolean', k);
+  }
   await assert.rejects(classic.call('123:abcdefghijklmnopqrstuvwxyz', 'getMe', {}), (e) => classic.errorBody(e).status === 401);
   await assert.rejects(classic.call(TOKEN, 'sendDice', {}), (e) => {
     const { status, body } = classic.errorBody(e);

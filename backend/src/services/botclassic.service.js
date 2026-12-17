@@ -85,6 +85,22 @@ function formatText(text, mode) {
   return String(text);
 }
 
+/** Every flag a classic getMe answer carries; what Hushavia's own answer says wins over these. */
+const ME_FLAGS = {
+  can_join_groups: true,
+  can_read_all_group_messages: false,
+  supports_inline_queries: false,
+  can_connect_to_business: false,
+  has_main_web_app: false,
+  supports_guest_queries: false,
+  needs_inline_query_location: false,
+  has_topics_enabled: false,
+  allows_users_to_create_topics: false,
+  has_topic_sidebar: false,
+  can_manage_bots: false,
+  supports_join_request_queries: false,
+};
+
 // ------------------------------------------------------------------ objects → classic shapes
 const uniq = (id) => crypto.createHash('sha1').update(`tlv-file-${id}`).digest('base64url').slice(0, 16);
 
@@ -277,7 +293,8 @@ async function sendWithFile(token, p, files, field, kind) {
 }
 
 const MAP = {
-  getMe: (t) => bot.callMethod(t, 'me', {}),
+  // newer classic libraries (aiogram 3.2x+) treat every "can_/has_/supports_" flag of the bot as required
+  getMe: async (t) => ({ ...ME_FLAGS, ...(await bot.callMethod(t, 'me', {})) }),
   logOut: async () => true,
   close: async () => true,
   getUpdates: async (t, p) => Promise.all((await bot.callMethod(t, 'updates', p)).map((u) => updateShape(u))),
