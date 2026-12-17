@@ -1,0 +1,125 @@
+12-17 19:50:04.620  1432  3718 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android
+12-17 19:50:04.621  1432  3718 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media
+12-17 19:50:04.695  1432  3259 W ModernMediaScanner: Failed to visit /system/media: java.nio.file.NoSuchFileException: /system/media
+12-17 19:50:04.704  1432  3259 W ModernMediaScanner: Failed to visit /oem/media: java.nio.file.NoSuchFileException: /oem/media
+12-17 19:50:04.753  4629  5223 W YouTube : abwi: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+12-17 19:50:04.753  4629  5223 W YouTube : Caused by: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+12-17 19:50:05.352  4629  4724 W ConnectionTracker: Exception thrown while unbinding
+12-17 19:50:05.352  4629  4724 W ConnectionTracker: java.lang.IllegalArgumentException: Service not registered: tel@fd9b06d
+12-17 19:50:06.210  5097  5312 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:06.210  5097  5312 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:06.231   428   570 V installd: DexInv: --- END '/data/app/~~_lR8WyQwOy1rYqE5dRMoqg==/com.hushavia.app-P73ST_HBGwCuAduanxTaag==/base.apk' (success) ---
+12-17 19:50:06.268  1554  5247 I IntentFilterIntentOp: Verifying IntentFilter. verificationId:0 scheme:"https" hosts:"hushavia.com" package:"com.hushavia.app".
+12-17 19:50:06.434   733  5335 E BackupHelper: java.io.FileNotFoundException: /data/user_de/0/com.google.android.permissioncontroller/files/delayed_restore_permissions.xml: open failed: ENOENT (No such file or directory)
+12-17 19:50:06.434   733  5335 E BackupHelper: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-17 19:50:06.570  1554  3218 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12-17 19:50:06.784   903   926 D ModelWriter: java.lang.Exception
+12-17 19:50:06.840  1773  1933 D StrictMode: 	at android.os.Parcel.readExceptionCode(Parcel.java:2318)
+12-17 19:50:06.840  1773  1933 D StrictMode: 	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:139)
+12-17 19:50:06.855  1432  1432 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.hushavia.app. Reason: package android.intent.action.PACKAGE_ADDED
+12-17 19:50:06.856  1445  1445 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 (has extras) }
+12-17 19:50:06.867   689   689 D AvrcpMediaPlayerList: Name of package changed: com.hushavia.app
+12-17 19:50:06.870  4880  4946 W ConnectionTracker: Exception thrown while unbinding
+12-17 19:50:06.870  4880  4946 W ConnectionTracker: java.lang.IllegalArgumentException: Service not registered: lm@feadf77
+12-17 19:50:06.934  1554  3218 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12-17 19:50:07.051  2678  2720 E BugleRcsEngine: [53] xdj.a: File not found.: java.io.FileNotFoundException: /data/user/0/com.google.android.apps.messaging/files/httpft_pending: open failed: ENOENT (No such file or directory)
+12-17 19:50:07.051  2678  2720 E BugleRcsEngine: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-17 19:50:07.212  4629  5223 W YouTube : abwi: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+12-17 19:50:07.212  4629  5223 W YouTube : Caused by: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+12-17 19:50:07.259  1162  1194 W Auth    : java.io.IOException: Couldn't create ClientAuthInfo
+12-17 19:50:07.379  1162  3183 W Auth    : java.io.IOException: Couldn't create ClientAuthInfo
+12-17 19:50:07.449   494  2946 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-17 19:50:07.450   494   533 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-17 19:50:07.450   494   533 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-17 19:50:07.450   494   533 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-17 19:50:07.450   494   533 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-17 19:50:07.450   494   533 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-17 19:50:07.736  5397  5397 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-17 19:50:07.746  5397  5397 I AndroidRuntime: Using default boot image
+12-17 19:50:07.746  5397  5397 I AndroidRuntime: Leaving lock profiling enabled
+12-17 19:50:07.844  1162  4463 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-17 19:50:07.844  1162  5238 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-17 19:50:07.888   903   926 D ModelWriter: java.lang.Exception
+12-17 19:50:07.893  1554  2783 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hushavia.app flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-17 19:50:07.905  1554  2783 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://uaaI9B0F3zYV3zUJRamNvlx_BW2mtbI8EcSqTGs_3dc7hEuljEnzk-8DecSaJsnoK_nXgmy9zLAWctCwE0gR2A==@com.hushavia.app/ was not found. Marking affiliation data as stale...
+12-17 19:50:08.006  5397  5397 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-17 19:50:08.006  5397  5397 W Monkey  : args: [-p, com.hushavia.app, -c, android.intent.category.LAUNCHER, 1]
+12-17 19:50:08.006  5397  5397 W Monkey  :  arg: "com.hushavia.app"
+12-17 19:50:08.006  5397  5397 W Monkey  : data="com.hushavia.app"
+12-17 19:50:08.046   494  1947 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.hushavia.app/com.hushavia.chatapp.MainActivity} from uid 2000
+12-17 19:50:08.132  5397  5397 I AndroidRuntime: VM exiting with result code 0.
+12-17 19:50:08.133   494   534 I ActivityManager: Start proc 5457:com.hushavia.app/u0a167 for pre-top-activity {com.hushavia.app/com.hushavia.chatapp.MainActivity}
+12-17 19:50:08.172  5457  5457 W om.hushavia.ap: Unexpected CPU variant for X86 using defaults: x86_64
+12-17 19:50:08.206  5457  5457 I om.hushavia.ap: The ClassLoaderContext is a special shared library.
+12-17 19:50:08.286  5097  5312 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:08.286  5097  5312 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:08.301  5457  5489 I TetheringManager: registerTetheringEventCallback:com.hushavia.app
+12-17 19:50:08.333  5457  5493 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+12-17 19:50:08.333  5457  5493 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+12-17 19:50:08.372  5457  5493 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-17 19:50:08.320  5457  5457 W om.hushavia.app: type=1400 audit(0.0:55): avc: denied { read } for name="max_map_count" dev="proc" ino=107273 scontext=u:r:untrusted_app:s0:c167,c256,c512,c768 tcontext=u:object_r:proc_max_map_count:s0 tclass=file permissive=0 app=com.hushavia.app
+12-17 19:50:08.476  5457  5457 D com.llfbandit.app_links: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.hushavia.app/com.hushavia.chatapp.MainActivity }
+12-17 19:50:08.496  5457  5457 W om.hushavia.ap: Accessing hidden method Landroid/view/SurfaceControl$Builder;->setHidden(Z)Landroid/view/SurfaceControl$Builder; (blacklist, linking, denied)
+12-17 19:50:08.894  5097  5183 W ConnectionTracker: Exception thrown while unbinding
+12-17 19:50:08.894  5097  5183 W ConnectionTracker: java.lang.IllegalArgumentException: Service not registered: lbw@fdcd05b
+12-17 19:50:08.961  5457  5457 D FlutterGeolocator: Creating service.
+12-17 19:50:08.961  5457  5457 D FlutterGeolocator: Binding to location service.
+12-17 19:50:08.963  5457  5457 W FlutterWebRTCPlugin: audioFocusChangeListener [Speakerphone(name=Speakerphone)] Speakerphone(name=Speakerphone)
+12-17 19:50:08.978  5457  5457 D FlutterGeolocator: Flutter engine connected. Connected engine count 1
+12-17 19:50:08.997   494  3040 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.hushavia.app:getSerial:-1
+12-17 19:50:09.010   903   926 D ModelWriter: java.lang.Exception
+12-17 19:50:09.258   437   437 I keystore: del USRPKEY_com.hushavia.app.FlutterSecureStoragePluginKey 10167
+12-17 19:50:09.258   437   437 I keystore: del USRSKEY_com.hushavia.app.FlutterSecureStoragePluginKey 10167
+12-17 19:50:09.258   437   437 I keystore: del USRCERT_com.hushavia.app.FlutterSecureStoragePluginKey 10167
+12-17 19:50:09.258   437   437 I keystore: del CACERT_com.hushavia.app.FlutterSecureStoragePluginKey 10167
+12-17 19:50:09.466  5457  5457 I FLTFireBGExecutor: Creating background FlutterEngine instance, with args: []
+12-17 19:50:09.569  5457  5457 D FlutterGeolocator: Flutter engine connected. Connected engine count 2
+12-17 19:50:09.570  5457  5457 I FLTFireMsgService: FlutterFirebaseMessagingBackgroundService started!
+12-17 19:50:09.570  5457  5457 W FlutterWebRTCPlugin: audioFocusChangeListener [Speakerphone(name=Speakerphone)] Speakerphone(name=Speakerphone)
+12-17 19:50:09.747  5457  5521 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+12-17 19:50:09.748  5457  5521 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+12-17 19:50:09.772  5457  5521 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-17 19:50:09.960   494   532 D ArtManagerInternalImpl: /data/misc/iorapd/com.hushavia.app/14581/com.hushavia.chatapp.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-17 19:50:09.962   494   532 I ActivityTaskManager: Displayed com.hushavia.app/com.hushavia.chatapp.MainActivity: +1s716ms
+12-17 19:50:11.109  1314  1314 I AndroidIME: AbstractIme.onActivate():84 LatinIme.onActivate() : EditorInfo = Package = com.hushavia.app : Type = Email : Learning = Enable : Suggestion = Show : AutoCorrection = Enable : Microphone = DisabledMic : NoPersonalizedLearning = Disable : AutoStartVoiceInput = Disable, IncognitoMode = false
+12-17 19:50:11.381  1432  3259 W ModernMediaScanner: Failed to visit /system/media: java.nio.file.NoSuchFileException: /system/media
+12-17 19:50:11.389  1432  3259 W ModernMediaScanner: Failed to visit /oem/media: java.nio.file.NoSuchFileException: /oem/media
+12-17 19:50:11.502  5097  5312 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:11.502  5097  5312 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:13.235   430  5452 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.hushavia.app/14581/com.hushavia.chatapp.MainActivity/raw_traces/1797537013197707571.perfetto_trace.pb
+12-17 19:50:13.625  5457  5558 D ProfileInstaller: Installing profile for com.hushavia.app
+12-17 19:50:15.191  4629  5223 W YouTube : abwi: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+12-17 19:50:15.191  4629  5223 W YouTube : Caused by: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+12-17 19:50:17.756  5097  5312 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:17.756  5097  5312 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:28.074  4629  5223 W YouTube : abwi: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+12-17 19:50:28.074  4629  5223 W YouTube : Caused by: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+12-17 19:50:30.157   494  3044 W ActivityManager: android.os.DeadObjectException
+12-17 19:50:30.159  4432  5079 W GH.DelegateICarSupplier: java.lang.IllegalArgumentException: Service not registered: bdx@447f852
+12-17 19:50:31.353  5097  5312 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:31.353  5097  5312 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:34.085  1432  5595 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/files/hotword.data: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/files/hotword.data
+12-17 19:50:34.121  1773  2155 E MicroDataManager: Exception thrown by createHotwordData for model at: https://www.gstatic.com/android-search/hotword/x_google/7db96c566dbd33b2218d5799ec330d22/hotword.data, sampling rate: 16000, model size: 623108
+12-17 19:50:34.121  1773  2155 E MicroDataManager: java.lang.IllegalArgumentException: Error parsing hotword data buffer
+12-17 19:50:34.121  1773  2155 E HotwordSilentEnrollment: Non-fatal error creating GoogleHotwordData
+12-17 19:50:34.121  1773  2155 E HotwordSilentEnrollment: Caused by: java.lang.IllegalArgumentException: Error parsing hotword data buffer
+12-17 19:50:34.121  1773  1927 E HotwordSilentEnrollment: Error getting hotword data
+12-17 19:50:34.121  1773  1927 E HotwordSilentEnrollment: java.lang.Exception: Data manager is initialized but has no model for [location: https://www.gstatic.com/android-search/hotword/x_google/7db96c566dbd33b2218d5799ec330d22/hotword.data]
+12-17 19:50:37.856  1162  2642 W GLSUser : java.io.IOException: Invalid scope
+12-17 19:50:37.879  1162  2642 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12-17 19:50:38.380  1162  2642 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12-17 19:50:38.425  1162  2642 W GLSUser : [AppCertManager] IOException while requesting key: 
+12-17 19:50:38.425  1162  2642 W GLSUser : java.io.IOException: Invalid device key response.
+12-17 19:50:43.115  1554  4440 W ChimeraConfigurator: Error syncing flags: qiy: COMMIT_TIMEOUT
+12-17 19:50:43.378  5686  5728 E AwarenessRouterSyncMgr: Exception while syncing fences
+12-17 19:50:43.378  5686  5728 E AwarenessRouterSyncMgr: java.util.concurrent.ExecutionException: java.lang.IllegalStateException: Account associated with identity was null
+12-17 19:50:43.378  5686  5728 E AwarenessRouterSyncMgr: Caused by: java.lang.IllegalStateException: Account associated with identity was null
+12-17 19:50:46.807  5686  5832 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:46.807  5686  5832 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:48.087  5686  5832 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:48.087  5686  5832 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:48.520  5686  5720 W ConnectionTracker: Exception thrown while unbinding
+12-17 19:50:48.520  5686  5720 W ConnectionTracker: java.lang.IllegalArgumentException: Service not registered: lbw@b9334be
+12-17 19:50:52.152  5686  5832 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:52.152  5686  5832 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+12-17 19:50:53.432  1162  2871 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
