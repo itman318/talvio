@@ -789,3 +789,29 @@ test('Button Maker: buttons sent first are kept, then the post text', async () =
   const prev = await db.one(`SELECT reply_markup FROM messages WHERE chat_id = $1 AND sender_id = $2 AND text = '🔶 GOLD SELL NOW 🔶'`, [c.id, ids.buttons]);
   assert.deepEqual(prev.reply_markup.inline_keyboard.map((r) => r[0].text), ['GOLD SELL', 'JOIN VIP CHANNEL']);
 });
+
+test('limited keys bind owner, expiry, scope and the active master key', async () => {
+  const native = require('../src/services/botv2.service');
+  const { bot } = await bots.createBot(U.id, { name: 'Access', username: 'limited_access_bot' });
+  const opts = { scope: 'inspect', minutes: 15 };
+  await assert.rejects(bots.issueLimitedKey(OWNER.id, bot.id, opts), { status: 404 });
+  await assert.rejects(bots.issueLimitedKey(U.id, bot.id, { ...opts, minutes: -1 }), { status: 400 });
+  const { token } = await bots.issueLimitedKey(U.id, bot.id, opts);
+  assert.equal((await native.call(token, 'profile.get')).username, bot.username);
+  await assert.rejects(native.call(token.replace('_inspect_', '_send_'), 'profile.get'), { status: 401 });
+  await assert.rejects(native.call(token, 'message.send'), { status: 403 });
+  const send = await bots.issueLimitedKey(U.id, bot.id, { ...opts, scope: 'send' });
+  const chat = await chats.getOrCreatePrivate(OWNER.id, bot.id);
+  await native.call(send.token, 'message.send', { to: chat.id, text: 'Hello' });
+  for (const name of ['events.poll', 'hook.remove', 'profile.update', 'file.get']) {
+    await assert.rejects(native.call(send.token, name), { status: 403 });
+  }
+  const now = Date.now;
+  try {
+    Date.now = () => now() + 901000;
+    await assert.rejects(native.call(token, 'profile.get'), { status: 401 });
+  } finally { Date.now = now; }
+  await bots.regenerateToken(U.id, bot.id);
+  await assert.rejects(native.call(token, 'profile.get'), { status: 401 });
+  await bots.deleteBot(U.id, bot.id);
+});

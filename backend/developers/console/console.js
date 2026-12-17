@@ -165,8 +165,21 @@ function settings() {
     <p>Limit group access to commands, mentions and replies to your bot.</p>
     <button class="primary">Save changes</button></form>
     <section class="panel"><h2>API credentials</h2><p>Use your native key with the X-Bot-Key header. Use the Classic token with compatible libraries.</p>
-    ${row('Created',date(b.created_at))}<button id="rotate" class="danger">Rotate keys</button></section></div>`;
+    ${row('Created',date(b.created_at))}<button id="limited" class="primary">Create limited key</button> <button id="rotate" class="danger">Rotate keys</button></section></div>`;
   $('rotate').onclick = rotate;
+  $('limited').onclick = () => form('Create limited key', `
+    <p>For @${esc(b.username)}. Both options allow reading the bot profile and command list. Neither can read conversations or change settings.</p>
+    <label class="field">Permission<select id="scope"><option value="inspect">Inspect only</option><option value="send">Inspect and send messages</option></select></label>
+    <label class="field">Expires after<select id="duration"><option value="15">15 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option></select></label>
+    <p>Rotating the main key revokes all limited keys together.</p>`, 'Create key', async () => {
+      const r = await request('bots/' + b.id + '/limited-key', {scope:$('scope').value, minutes:Number($('duration').value)});
+      dialog(`<h2 id="dialogTitle">Limited key</h2><p>Save this key now. It expires ${esc(date(r.expires_at))}.</p>
+        <label class="field">API key<input id="limitedKey" type="password" readonly autocomplete="off"></label>
+        <label class="check"><input id="showKey" type="checkbox">Show key</label>
+        <div class="actions"><button class="primary" id="cancel">Done</button></div>`);
+      $('limitedKey').value = r.token;
+      $('showKey').onchange = () => { $('limitedKey').type = $('showKey').checked ? 'text' : 'password'; };
+    });
   $('profile').onsubmit = async e => {
     e.preventDefault();
     const stamp = version;
@@ -193,7 +206,7 @@ function playground() {
     const key = $('key').value.trim();
     $('key').value = '';
     const output = $('response');
-    if (!new RegExp('^(hsv|tlv)_' + selected.id + '_[A-Za-z0-9]+$').test(key)) {
+    if (!new RegExp('^(hsv|tlv|hcap)_' + selected.id + '_[A-Za-z0-9_]+$').test(key)) {
       output.textContent = 'Use the native key for the selected bot.';
       return;
     }

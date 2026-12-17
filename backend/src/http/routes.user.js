@@ -365,6 +365,7 @@ router.use('/bots', (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 });
+router.post('/bots/:id/limited-key', h(async (req, res) => res.json(await botService.issueLimitedKey(req.userId, req.params.id, req.body))));
 router.get('/bots/:id/console', h(async (req, res) => res.json(await botService.consoleStats(req.userId, req.params.id))));
 router.post('/bots/:id/failed/:event/retry', h(async (req, res) => res.json(await botService.consoleRetry(req.userId, req.params.id, req.params.event))));
 router.get('/bots', h(async (req, res) => res.json(await botService.listMyBots(req.userId))));

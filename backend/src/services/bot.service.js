@@ -288,16 +288,43 @@ async function deleteBot(ownerId, botIdRaw) {
 }
 
 // ------------------------------------------------------------------ auth for the Bot API
-async function authenticate(token) {
-  if (typeof token !== 'string' || !/^(?:hsv|tlv)_\d+_[A-Za-z0-9]{20,}$/.test(token)) throw unauthorized('invalid_token', 'Invalid bot token');
-  // tokens made before the "hsv_" prefix start with "tlv_": both spellings of the same secret work
+// Short-lived capabilities are bound to the current master key and owner.
+// Never accept a capability at file, upload or Classic authentication entry points.
+function signCapability(bot, prefix) {
+  return crypto.createHmac('sha256', bot.token_hash)
+    .update('HushaviaCapability/v1:' + bot.owner_id + ':' + prefix).digest('hex');
+}
+
+async function issueLimitedKey(ownerId, id, { scope, minutes } = {}) {
+  rateLimit.enforce('bot:cap:' + ownerId, 20, 60000, 'Please wait before creating another key');
+  if (!['inspect', 'send'].includes(scope) || ![15, 60, 1440].includes(minutes)) {
+    throw badRequest('invalid_scope', 'Choose a supported permission and lifetime');
+  }
+  const bot = await ownedBot(ownerId, id);
+  if (bot.status !== 'active') throw forbidden('bot_disabled', 'This bot is disabled');
+  const expires = Math.floor(Date.now() / 1000) + minutes * 60;
+  const prefix = ['hcap', bot.user_id, scope, expires, crypto.randomBytes(16).toString('hex')].join('_');
+  return { token: prefix + '_' + signCapability(bot, prefix), expires_at: new Date(expires * 1000).toISOString() };
+}
+
+async function authenticate(token, method) {
+  const invalid = () => unauthorized('invalid_token', 'Invalid bot token');
+  if (typeof token !== 'string') throw invalid();
+  const cap = /^hcap_([1-9]\d{0,15})_(inspect|send)_(\d{10})_[a-f0-9]{32}_([a-f0-9]{64})$/.exec(token);
+  if (!cap && !/^(?:hsv|tlv)_\d+_[A-Za-z0-9]{20,}$/.test(token)) throw invalid();
   const tail = token.slice(4);
-  const row = await db.one(
-    `SELECT u.*, b.*, u.status AS user_status, o.status AS owner_status
-     FROM bots b JOIN users u ON u.id = b.user_id JOIN users o ON o.id = b.owner_id
-     WHERE b.token_hash = ANY($1::text[]) AND b.user_id = $2`,
-    [[sha256(`hsv_${tail}`), sha256(`tlv_${tail}`)], Number(tail.split('_')[0])],
-  );
+  const sql = `SELECT u.*, b.*, u.status AS user_status, o.status AS owner_status
+     FROM bots b JOIN users u ON u.id = b.user_id JOIN users o ON o.id = b.owner_id`;
+  const row = cap ? await db.one(sql + ' WHERE b.user_id = $1', [cap[1]]) :
+    await db.one(sql + ' WHERE b.token_hash = ANY($1::text[]) AND b.user_id = $2',
+      [[sha256(`hsv_${tail}`), sha256(`tlv_${tail}`)], Number(tail.split('_')[0])]);
+  if (cap) {
+    if (!row || Number(cap[3]) <= Date.now() / 1000 ||
+        !crypto.timingSafeEqual(Buffer.from(cap[4]), Buffer.from(signCapability(row, token.slice(0, -65))))) throw invalid();
+    if (!['me', 'commands.get'].includes(method) && !(cap[2] === 'send' && method === 'messages.send')) {
+      throw forbidden('insufficient_scope', 'This key does not allow that operation');
+    }
+  }
   if (!row || row.user_status === 'deleted') throw unauthorized('invalid_token', 'Invalid bot token');
   if (row.status !== 'active' || row.owner_status !== 'active') {
     throw forbidden('bot_disabled', row.disabled_reason ? `Bot disabled: ${row.disabled_reason}` : 'This bot is disabled');
@@ -996,7 +1023,7 @@ async function getWebhookInfo(bot) {
 
 /** Runs a Bot API method. `file` = multer upload for sendPhoto / sendDocument. */
 async function callMethod(token, method, params = {}, file = null) {
-  const bot = await authenticate(token);
+  const bot = await authenticate(token, method);
   const limit = await db.one(`INSERT INTO bot_api_limits(bot_id,hits,expires_at) VALUES ($1,1,now()+interval '10 seconds')
     ON CONFLICT(bot_id) DO UPDATE SET hits=CASE WHEN bot_api_limits.expires_at<=now() THEN 1 ELSE bot_api_limits.hits+1 END,
     expires_at=CASE WHEN bot_api_limits.expires_at<=now() THEN now()+interval '10 seconds' ELSE bot_api_limits.expires_at END
@@ -1481,6 +1508,7 @@ module.exports = {
   createBot,
   listMyBots,
   consoleStats,
+  issueLimitedKey,
   consoleRetry,
   updateBot,
   regenerateToken,

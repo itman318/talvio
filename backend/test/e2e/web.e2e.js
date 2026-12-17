@@ -120,6 +120,15 @@ async function login(phone, first) {
   await consoleTab.locator('#response').filter({ hasText: 'web_console_check_bot' }).waitFor();
   if (await consoleTab.inputValue('#key')) throw Error('Playground retained the API key');
   await consoleTab.click('[data-tab=settings]');
+  await consoleTab.click('#limited');
+  await consoleTab.click('#commit');
+  const limited = await consoleTab.inputValue('#limitedKey');
+  await consoleTab.click('#cancel');
+  await consoleTab.click('[data-tab=api]');
+  await consoleTab.fill('#key', limited);
+  await consoleTab.click('#play button');
+  await consoleTab.locator('#response').filter({ hasText: 'web_console_check_bot' }).waitFor();
+  await consoleTab.click('[data-tab=settings]');
   await consoleTab.fill('#about', 'Console integration check');
   await consoleTab.click('#profile button');
   await consoleTab.waitForSelector('#notice:has-text("Profile saved")');
