@@ -373,6 +373,7 @@ async function toBotMessage(m, chatRow, extra = {}, sender = null) {
     ...extra,
   };
   if (m.text) out[m.type === 'text' ? 'text' : 'caption'] = m.text;
+  if (m.reply_markup?.inline_keyboard) out.reply_markup = m.reply_markup;
   if (m.reply_to_id) out.reply_to_message = { message_id: Number(m.reply_to_id) };
   if (m.album_id) out.media_group_id = m.album_id;
   if (m.topic_id) {
@@ -700,7 +701,7 @@ async function forwardMessage(bot, p, copy = false, batch = false) {
   const from = await botChat(bot, p.from_chat_id);
   const to = await botChat(bot, p.chat_id);
   const ids = batch ? v.idList(p.message_ids, 'message_ids', 100) : [v.id(p.message_id, 'message_id')];
-  if (!ids.length || ids.some((id, i) => i && id <= ids[i - 1])) {
+  if (!ids.length || (batch && ids.length !== p.message_ids.length) || ids.some((id, i) => i && id <= ids[i - 1])) {
     throw badRequest('invalid_input', 'Expected increasing message IDs');
   }
   if (from.type === 'group' && bot.group_privacy) {
@@ -756,6 +757,10 @@ async function setProfile(bot, p) {
   if (p.description !== undefined) {
     vals.push(v.str(String(p.description), { field: 'description', max: 512 }) || '');
     sets.push(`about = $${vals.length}`);
+  }
+  if (p.short_description !== undefined) {
+    const bio = v.str(p.short_description, { field: 'short_description', max: 120 }) || '';
+    await db.query('UPDATE users SET bio = $2, updated_at = now() WHERE id = $1', [bot.user_id, bio]);
   }
   if (p.menu_url !== undefined) {
     vals.push(p.menu_url ? parseHttpsUrl(p.menu_url, 'menu_url') : null);
@@ -823,7 +828,25 @@ async function emitEdited(chat, messageId) {
   bus.emit('message:edited', { chatId: chat.id, message: map.get(messageId), memberIds: await chatService.memberIds(chat.id) });
 }
 
+// A callback is scoped to one bot and one inline result. Never expose the
+// conversation ID or the original sender to a bot outside that conversation.
+async function editInline(bot, p, markupOnly) {
+  const m = await db.one(
+    `SELECT m.* FROM bot_callback_queries q JOIN messages m ON m.id = q.message_id
+     WHERE q.id = $1 AND q.bot_id = $2 AND m.via_bot_id = $2 AND m.type = 'text'
+       AND m.deleted_at IS NULL AND q.created_at > now() - interval '1 hour'`,
+    [String(p.inline_message_id), bot.user_id],
+  );
+  if (!m || !m.sender_id) throw badRequest('invalid_inline_id', 'Invalid or expired inline message');
+  const markup = p.reply_markup === undefined && !markupOnly ? m.reply_markup : parseReplyMarkup(p.reply_markup, bot.username);
+  if (markup && !markup.inline_keyboard) throw badRequest('invalid_markup', 'Inline keyboard required');
+  const text = markupOnly ? m.text : v.str(p.text, { field: 'text', min: 1, max: 4096, required: true });
+  await require('./message.service').editInlineResult(bot.user_id, m, text, markup);
+  return true;
+}
+
 async function editMessageText(bot, p, caption = false) {
+  if (!caption && p.inline_message_id) return editInline(bot, p, false);
   const { chat, m } = await botMessage(bot, p);
   if (caption && !m.media_id) throw badRequest('no_media', 'Message has no media caption');
   const text = caption
@@ -840,6 +863,7 @@ async function editMessageText(bot, p, caption = false) {
 }
 
 async function editMessageReplyMarkup(bot, p) {
+  if (p.inline_message_id) return editInline(bot, p, true);
   const { chat, m } = await botMessage(bot, p);
   const markup = parseReplyMarkup(p.reply_markup, bot.username);
   const r = await db.one('UPDATE messages SET reply_markup = $2 WHERE id = $1 RETURNING *', [m.id, markup ? JSON.stringify(markup) : null]);
@@ -909,7 +933,20 @@ async function callMethod(token, method, params = {}, file = null) {
   if (limit.hits > 120) throw tooMany(Number(limit.retry), 'Too many requests — slow down');
   switch (method) {
     case 'profile.get':
-      return { name: bot.first_name || '', description: bot.about || '', menu_url: bot.menu_url || null };
+      return { name: bot.first_name || '', description: bot.about || '', short_description: bot.bio || '', menu_url: bot.menu_url || null };
+    case 'topics.unpin':
+    case 'topics.unpinGeneral': {
+      const chat = await botChat(bot, params.chat_id);
+      if (chat.type !== 'group' || !chat.is_forum) throw badRequest('not_a_forum', 'Topics are not enabled');
+      chatService.requireRight(chat, 'pin_messages');
+      const id = method === 'topics.unpin' ? v.id(params.message_thread_id, 'message_thread_id') : null;
+      if (id && !await db.one('SELECT id FROM chat_topics WHERE chat_id=$1 AND id=$2', [chat.id, id])) {
+        throw badRequest('topic_not_found', 'Topic not found');
+      }
+      await db.query('DELETE FROM pinned_messages p USING messages m WHERE p.chat_id=$1 AND m.chat_id=$1 AND m.id=p.message_id AND m.topic_id IS NOT DISTINCT FROM $2::bigint', [chat.id, id]);
+      await chatService.emitUpdated(chat.id);
+      return true;
+    }
     case 'topics.create':
     case 'topics.edit':
     case 'topics.close':
@@ -1005,6 +1042,13 @@ async function callMethod(token, method, params = {}, file = null) {
       return editMessageText(bot, params, true);
     case 'messages.edit-buttons':
       return editMessageReplyMarkup(bot, params);
+    case 'messages.deleteMany': {
+      const chat = await botChat(bot, params.chat_id);
+      const ids = v.idList(params.message_ids, 'message_ids', 100);
+      if (!ids.length) throw badRequest('invalid_input', 'At least one message ID required');
+      await require('./message.service').deleteMessages(bot.user_id, chat.id, { message_ids: ids, for_everyone: true });
+      return true;
+    }
     case 'messages.delete':
       return deleteMessage(bot, params);
     case 'buttons.answer':
@@ -1215,7 +1259,7 @@ async function pressButton(userId, messageIdRaw, body = {}) {
   const data = String(body.data || '');
   const buttons = ((m.reply_markup && m.reply_markup.inline_keyboard) || []).flat();
   if (!buttons.some((b) => b.callback_data === data)) throw badRequest('invalid_button', 'This button is no longer available');
-  const bot = await db.one(`SELECT b.user_id FROM bots b WHERE b.user_id = $1 AND b.status = 'active'`, [m.sender_id]);
+  const bot = await db.one(`SELECT b.user_id FROM bots b WHERE b.user_id = $1 AND b.status = 'active'`, [m.via_bot_id || m.sender_id]);
   if (!bot) throw badRequest('bot_unavailable', 'This bot is not available');
   rateLimit.enforce(`botbtn:${userId}`, 30, 60 * 1000, 'Slow down');
   const id = crypto.randomBytes(12).toString('hex');
@@ -1234,7 +1278,9 @@ async function pressButton(userId, messageIdRaw, body = {}) {
   const chat = await db.one('SELECT id, type, title FROM chats WHERE id = $1', [m.chat_id]);
   const from = await db.one('SELECT * FROM users WHERE id = $1', [userId]);
   const queued = await enqueue(bot.user_id, {
-    callback_query: { id, from: botUser(from), message: await toBotMessage(m, chat), chat_instance: String(m.chat_id), data },
+    callback_query: { id, from: botUser(from), data, ...(m.via_bot_id
+      ? { inline_message_id: id, chat_instance: crypto.createHmac('sha256', require('../config').jwtSecret).update(String(m.chat_id)).digest('hex').slice(0, 24) }
+      : { message: await toBotMessage(m, chat), chat_instance: String(m.chat_id) }) },
   });
   if (!queued) {
     await db.query('DELETE FROM bot_callback_queries WHERE id=$1', [id]);

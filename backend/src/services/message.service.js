@@ -1463,6 +1463,32 @@ async function editHistory(userId, messageIdRaw) {
     ],
   };
 }
+// Only called after the owning bot has presented a matching callback.
+async function editInlineResult(botId, m, text, markup) {
+  const chat = await chatService.requireMember(m.chat_id, m.sender_id);
+  await assertCanSend(m.sender_id, chat);
+  await assertGroupRules(m.sender_id, chat, { type: 'text', text });
+  const hours = await settings.get('message_edit_window_hours');
+  if (hours > 0 && Date.now() - new Date(m.created_at).getTime() > hours * 3600000) {
+    throw forbidden('edit_window_passed', 'This message is too old to edit');
+  }
+  const bot = await db.one('SELECT * FROM users WHERE id = $1', [botId]);
+  await moderation.checkOutgoing(bot, [text]);
+  const row = await db.tx(async c => {
+    const result = await c.query(
+      `UPDATE messages SET text = $3, reply_markup = $4, edited_at = now(), link_preview = NULL
+       WHERE id = $1 AND via_bot_id = $2 AND deleted_at IS NULL AND text = $5
+         AND (expires_at IS NULL OR expires_at > now()) RETURNING *`,
+      [m.id, botId, text, markup ? JSON.stringify(markup) : null, m.text],
+    );
+    if (!result.rowCount) throw badRequest('invalid_inline_id', 'Inline message changed or expired');
+    if (text !== m.text) await c.query('INSERT INTO message_edits (message_id, text, edited_at) VALUES ($1,$2,$3)', [m.id, m.text, m.edited_at || m.created_at]);
+    return result.rows[0];
+  });
+  const [message] = await serializeRows(BROADCAST_VIEWER, [row]);
+  bus.emit('message:edited', { chatId: m.chat_id, message, memberIds: await chatService.memberIds(m.chat_id) });
+}
+
 async function editMessage(userId, messageIdRaw, body = {}) {
   const m = await db.one('SELECT * FROM messages WHERE id = $1 AND deleted_at IS NULL', [v.id(messageIdRaw, 'message_id')]);
   if (!m) throw notFound('message_not_found', 'Message not found');
@@ -1480,7 +1506,7 @@ async function editMessage(userId, messageIdRaw, body = {}) {
   // ticking a checklist item ([ ] → [x]) is not an edit: no time limit, no "edited" label, no history
   const checkOnly = text !== m.text && uncheck(text) === uncheck(m.text) && /^\s*\[[ xX]\] /m.test(text);
   if (checkOnly) {
-    const row = await db.one('UPDATE messages SET text = $2 WHERE id = $1 RETURNING *', [m.id, text]);
+    const row = await db.one('UPDATE messages SET via_bot_id = NULL, reply_markup = CASE WHEN via_bot_id IS NULL THEN reply_markup ELSE NULL END, text = $2 WHERE id = $1 RETURNING *', [m.id, text]);
     const [message] = await serializeRows(BROADCAST_VIEWER, [row]);
     bus.emit('message:edited', { chatId: m.chat_id, message, memberIds: await chatService.memberIds(m.chat_id) });
     return message;
@@ -1507,7 +1533,7 @@ async function editMessage(userId, messageIdRaw, body = {}) {
   const flags = await moderation.checkOutgoing(await db.one('SELECT * FROM users WHERE id = $1', [userId]), [text]);
 
   await db.query('INSERT INTO message_edits (message_id, text, edited_at) VALUES ($1, $2, COALESCE($3::timestamptz, $4::timestamptz))', [m.id, m.text, m.edited_at, m.created_at]);
-  const row = await db.one('UPDATE messages SET text = $2, edited_at = now(), link_preview = NULL WHERE id = $1 RETURNING *', [m.id, text]);
+  const row = await db.one('UPDATE messages SET via_bot_id = NULL, reply_markup = CASE WHEN via_bot_id IS NULL THEN reply_markup ELSE NULL END, text = $2, edited_at = now(), link_preview = NULL WHERE id = $1 RETURNING *', [m.id, text]);
   const [message] = await serializeRows(BROADCAST_VIEWER, [row]);
   bus.emit('message:edited', { chatId: m.chat_id, message, memberIds: await chatService.memberIds(m.chat_id) });
   if (/https?:\/\//i.test(text)) {
@@ -2201,6 +2227,7 @@ module.exports = {
   sendMessage,
   forwardMessages,
   editMessage,
+  editInlineResult,
   deleteMessages,
   adminDeleteMessage,
   createSystemMessage,

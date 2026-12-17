@@ -591,7 +591,10 @@ test('Classic profiles and native v2 agree on the bot identity', async () => {
   assert.equal(profile.id, BOT_ID);
   assert.equal((await classic.call(TOKEN, 'getMyName')).name, profile.name);
   assert.equal((await classic.call(TOKEN, 'getChatMenuButton')).type, 'default');
-  assert.equal(typeof (await classic.call(TOKEN, 'getMyDescription')).description, 'string');
+  const before = await classic.call(TOKEN, 'getMyDescription');
+  await classic.call(TOKEN, 'setMyShortDescription', { short_description: 'Market news' });
+  assert.equal((await classic.call(TOKEN, 'getMyShortDescription')).short_description, 'Market news');
+  assert.deepEqual(await classic.call(TOKEN, 'getMyDescription'), before);
 });
 
 test('Classic forum lifecycle, scoped promotion, admin flags and poll ownership', async () => {
@@ -622,6 +625,11 @@ test('Classic forum lifecycle, scoped promotion, admin flags and poll ownership'
   const post = await run('sendMessage', { ...thread, text: 'Welcome' });
   assert.equal(post.message_thread_id, topic.message_thread_id);
   assert.equal(post.is_topic_message, true);
+  await run('pinChatMessage', { message_id: post.message_id });
+  await run('unpinAllGeneralForumTopicMessages');
+  assert.equal((await messages.listPins(U.id, g.id)).length, 1);
+  await run('unpinAllForumTopicMessages', thread);
+  assert.equal((await messages.listPins(U.id, g.id)).length, 0);
   const poll = await run('sendPoll', { ...thread, question: 'Ready?', options: '[{"text":"Yes"},{"text":"No"}]' });
   assert.equal(poll.message_thread_id, topic.message_thread_id);
   assert.equal(poll.poll.is_closed, false);
@@ -650,9 +658,42 @@ test('batch copy omits attribution and returns the exact inserted IDs, forward r
     assert.equal(row.forward_source_id, null);
     assert.equal((await db.one('SELECT forward_source_id FROM messages WHERE id=$1', [forwarded[i].message_id])).forward_source_id, ids[i]);
   }
+  await assert.rejects(classic.call(TOKEN, 'deleteMessages', { chat_id: U.id, message_ids: 'bad' }), { status: 400 });
+  assert.equal(await classic.call(TOKEN, 'deleteMessages', { chat_id: U.id, message_ids: copied.map(x => x.message_id) }), true);
   await classic.call(TOKEN, 'pinChatMessage', { chat_id: U.id, message_id: ids[0] });
   assert.equal(await classic.call(TOKEN, 'unpinAllChatMessages', { chat_id: U.id }), true);
   assert.equal((await messages.listPins(U.id, CHAT.id)).length, 0);
+});
+
+test('inline article callback edits are scoped to the originating bot and stop on manual edits', async () => {
+  await bots.updateBot(OWNER.id, BOT_ID, { inline_placeholder: 'Search' });
+  const waiting = bots.inlineQuery(U.id, { username: 'xau_signals_bot', q: 'price', timeout_ms: 3000 });
+  const updates = () => classic.call(TOKEN, 'getUpdates', {});
+  let query;
+  for (let i = 0; !query && i < 15; i++) {
+    await flush(50);
+    query = (await updates()).find(x => x.inline_query?.query === 'price')?.inline_query;
+  }
+  assert.ok(query);
+  await classic.call(TOKEN, 'answerInlineQuery', { inline_query_id: query.id, results: JSON.stringify([{
+    type: 'article', id: 'a1', title: 'Quote', input_message_content: { message_text: '<b>Quote</b>', parse_mode: 'HTML' },
+    reply_markup: { inline_keyboard: [[{ text: 'Refresh', callback_data: 'refresh' }]] },
+  }]) });
+  const result = await waiting;
+  assert.equal(result.results[0].text, '**Quote**');
+  const own = await chats.getOrCreatePrivate(U.id, OWNER.id);
+  const sent = await bots.sendInlineResult(U.id, { chat_id: own.id, query_id: query.id, result_id: 'a1' });
+  await bots.pressButton(OWNER.id, sent.id, { data: 'refresh' });
+  const callback = (await updates()).find(x => x.callback_query?.data === 'refresh').callback_query;
+  assert.ok(callback.inline_message_id);
+  assert.equal(callback.message, undefined);
+  const args = { inline_message_id: callback.inline_message_id, text: 'Updated' };
+  await assert.rejects(classic.call(TOKEN, 'editMessageText', { ...args, inline_message_id: 'bad' }), { status: 400 });
+  assert.equal(await classic.call(TOKEN, 'editMessageText', args), true);
+  assert.equal((await db.one('SELECT text FROM messages WHERE id=$1', [sent.id])).text, args.text);
+  assert.equal(await classic.call(TOKEN, 'editMessageReplyMarkup', { inline_message_id: args.inline_message_id }), true);
+  await messages.editMessage(U.id, sent.id, { text: 'Personal edit' });
+  await assert.rejects(classic.call(TOKEN, 'editMessageText', args), { status: 400 });
 });
 
 test('BotForge: stats, share links, about text, transfer to another person', async () => {

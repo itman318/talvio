@@ -395,7 +395,7 @@ function checkTopic(p) {
 const MAP = {
   getMyName: async t => ({ name: (await bot.callMethod(t, 'profile.get')).name }),
   getMyDescription: async t => ({ description: (await bot.callMethod(t, 'profile.get')).description }),
-  getMyShortDescription: async t => ({ short_description: (await bot.callMethod(t, 'profile.get')).description.slice(0, 120) }),
+  getMyShortDescription: async t => ({ short_description: (await bot.callMethod(t, 'profile.get')).short_description }),
   getChatMenuButton: async t => {
     const { menu_url: url } = await bot.callMethod(t, 'profile.get');
     return url ? { type: 'web_app', text: 'Open', web_app: { url } } : { type: 'default' };
@@ -419,6 +419,8 @@ const MAP = {
   deleteForumTopic: (t, p) => bot.callMethod(t, 'topics.delete', p),
   getForumTopicIconStickers: async () => [],
   stopPoll: (t, p) => bot.callMethod(t, 'polls.stop', p),
+  unpinAllForumTopicMessages: (t, p) => bot.callMethod(t, 'topics.unpin', p),
+  unpinAllGeneralForumTopicMessages: (t, p) => bot.callMethod(t, 'topics.unpinGeneral', p),
   unpinAllChatMessages: (t, p) => bot.callMethod(t, 'messages.unpin', { chat_id: p.chat_id, message_id: 'all' }),
   copyMessages: (t, p) => bot.callMethod(t, 'messages.copyMany', { ...p, message_ids: json(p.message_ids) }),
   forwardMessages: (t, p) => bot.callMethod(t, 'messages.forwardMany', { ...p, message_ids: json(p.message_ids) }),
@@ -443,17 +445,23 @@ const MAP = {
   editMessageText: async (t, p) => message(await bot.callMethod(t, 'messages.edit', { ...p, text: formatText(p.text, p.parse_mode) })),
   editMessageReplyMarkup: async (t, p) => message(await bot.callMethod(t, 'messages.edit-buttons', { ...p, reply_markup: p.reply_markup ?? null })),
   deleteMessage: (t, p) => bot.callMethod(t, 'messages.delete', p),
-  deleteMessages: async (t, p) => {
-    for (const id of json(p.message_ids) || []) await bot.callMethod(t, 'messages.delete', { chat_id: p.chat_id, message_id: id });
-    return true;
-  },
+  deleteMessages: (t, p) => bot.callMethod(t, 'messages.deleteMany', { ...p, message_ids: json(p.message_ids) }),
   answerCallbackQuery: (t, p) => bot.callMethod(t, 'buttons.answer', p),
-  answerInlineQuery: (t, p) => bot.callMethod(t, 'inline.answer', p),
+  answerInlineQuery: (t, p) => {
+    const list = json(p.results);
+    if (!Array.isArray(list)) throw badRequest('invalid_results', 'Expected a list of results');
+    const results = list.map(r => {
+      if (!r || (r.type && r.type !== 'article')) throw badRequest('invalid_results', 'Only text articles are supported');
+      const content = r.input_message_content || r;
+      return { ...r, text: formatText(content.message_text ?? content.text, content.parse_mode), thumb_url: r.thumbnail_url || r.thumb_url };
+    });
+    return bot.callMethod(t, 'inline.answer', { ...p, results });
+  },
   setMyCommands: (t, p) => bot.callMethod(t, 'commands.set', { commands: json(p.commands) }),
   getMyCommands: (t) => bot.callMethod(t, 'commands.get', {}),
   deleteMyCommands: (t) => bot.callMethod(t, 'commands.delete', {}),
   setMyDescription: (t, p) => bot.callMethod(t, 'me.set', { description: p.description || '' }),
-  setMyShortDescription: (t, p) => bot.callMethod(t, 'me.set', { description: p.short_description || '' }),
+  setMyShortDescription: (t, p) => bot.callMethod(t, 'me.set', { short_description: p.short_description || '' }),
   setMyName: (t, p) => bot.callMethod(t, 'me.set', { name: p.name }),
   setChatMenuButton: async (t, p) => {
     const mb = json(p.menu_button);
