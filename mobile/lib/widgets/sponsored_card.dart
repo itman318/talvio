@@ -40,7 +40,7 @@ class SponsoredCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Brand.primary.withValues(alpha: dark ? 0.35 : 0.18)),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -66,9 +66,9 @@ class SponsoredCard extends StatelessWidget {
             child: Text('${ad['button_text'] ?? 'Open'}', maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
-        Row(children: [
+        // two small links; on a narrow screen (or large text) the second goes under the first
+        Wrap(alignment: WrapAlignment.spaceBetween, children: [
           if (onAdvertise != null) TextButton(style: small, onPressed: onAdvertise, child: const Text('Advertise here')),
-          const Spacer(),
           if (onNoAds != null) TextButton(style: small, onPressed: onNoAds, child: const Text('No ads with Plus ⭐')),
         ]),
       ]),
