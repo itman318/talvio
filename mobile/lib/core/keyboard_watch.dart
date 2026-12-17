@@ -116,12 +116,16 @@ class KeyboardWatch {
     } catch (_) {}
   }
 
+  @visibleForTesting
+  static void simulateInsets(Map<String, Object> event) => _on(event);
+
   static void _on(dynamic e) {
     if (e is! Map) return;
     final kind = '${e['e']}';
     final ime = (e['h'] as num?)?.toDouble() ?? 0;
     final nav = (e['nav'] as num?)?.toDouble() ?? 0;
     final h = math.max(0.0, ime - nav);
+    final geometryChanged = _lastIme != ime || _lastVb != ((e['vb'] as num?)?.toDouble() ?? 0);
     _lastIme = ime;
     _lastNav = nav;
     _lastVb = (e['vb'] as num?)?.toDouble() ?? 0;
@@ -141,7 +145,10 @@ class KeyboardWatch {
         break;
       case 'progress':
         _steps = true;
+        final unchanged = height.value == h;
         height.value = h;
+        // Navigation bar and view offsets can change while ime - nav is constant.
+        if (unchanged && geometryChanged) settled.value++;
         break;
       case 'end':
         _noSteps?.cancel();

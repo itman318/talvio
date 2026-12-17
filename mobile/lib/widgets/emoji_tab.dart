@@ -382,10 +382,7 @@ class KeyboardPanelSlot extends StatefulWidget {
 
   static final _wanted = ValueNotifier<int>(0);
 
-  /// The keyboard is about to open (the box was tapped). Some phones don't move the app along with
-  /// the keyboard as it slides up — they move it once at the end, so the box sat under the keyboard
-  /// for a moment. So the box goes up at once by the keyboard's (remembered) height and the keyboard
-  /// slides into that space.
+  /// Record a keyboard request without preallocating its last height.
   static void expectKeyboard() => _wanted.value++;
 
   @override
@@ -397,9 +394,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   static double _keyboardH = 0; // the last full keyboard height (kept between app starts)
   static bool _loaded = false;
   double _peak = 0; // highest the keyboard got this time it was open
-  bool _holding = false;
-  DateTime _holdUntil = DateTime(0);
-  bool _waiting = false; // space kept for a keyboard that is on its way
+  bool _waiting = false;
   Timer? _waitEnd;
 
   @override
@@ -505,7 +500,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   }
 
   void _checkPlacement() {
-    if (!mounted || ModalRoute.of(context)?.isCurrent == false || widget.open || _holding || _waiting) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false || widget.open || _waiting) return;
     if (KeyboardWatch.height.value == null || KeyboardWatch.moving) return;
     final kb = KeyboardWatch.ime - KeyboardWatch.viewBottom; // keyboard top above the view's edge
     if (kb < 150) return;
@@ -581,19 +576,11 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
 
   void _onWanted() {
     if (mounted && !widget.open) _startTrace();
-    // with Android's own report the box already moves the moment the keyboard starts
-    if (!mounted || widget.open || _holding || _keyboardH < 150 || KeyboardWatch.height.value != null) return;
-    if (_insets(View.of(context)) > 50) return; // it's already up
-    _waiting = true;
-    _endWaitIn(const Duration(milliseconds: 900)); // no keyboard came (a hardware one…): let go
-    setState(() {});
   }
 
-  void _endWaitIn(Duration d) {
+  void _cancelHandoff() {
     _waitEnd?.cancel();
-    _waitEnd = Timer(d, () {
-      if (mounted && _waiting) setState(() => _waiting = false);
-    });
+    _waiting = false;
   }
 
   static void _save(double h) {
@@ -607,8 +594,7 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
     _aligned = null;
     _traceMetric(insets);
     _track(_kbTop(View.of(context)));
-    // the keyboard is coming in: once it stops moving, the kept space isn't needed any more
-    if (_waiting && insets > 150) _endWaitIn(const Duration(milliseconds: 120));
+    if (insets > 0) _cancelHandoff();
     setState(() {}); // only this slot redraws
   }
 
@@ -616,15 +602,14 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   void didUpdateWidget(covariant KeyboardPanelSlot old) {
     super.didUpdateWidget(old);
     if (old.open != widget.open) _aligned = null;
-    if (old.open && !widget.open && widget.toKeyboard) {
-      _holding = true;
-      _holdUntil = DateTime.now().add(const Duration(milliseconds: 650));
-      Future.delayed(const Duration(milliseconds: 700), () {
-        if (mounted && _holding && DateTime.now().isAfter(_holdUntil)) setState(() => _holding = false);
+    if (old.open == widget.open) return;
+    _cancelHandoff();
+    if (!widget.open && widget.toKeyboard) {
+      // Bridge only the brief interval before the first keyboard measurement.
+      _waiting = true;
+      _waitEnd = Timer(const Duration(milliseconds: 120), () {
+        if (mounted && _waiting) setState(() => _waiting = false);
       });
-    } else if (widget.open) {
-      _holding = false;
-      _waiting = false;
     }
   }
 
@@ -637,52 +622,36 @@ class _KeyboardPanelSlotState extends State<KeyboardPanelSlot> with WidgetsBindi
   @override
   Widget build(BuildContext context) {
     final v = View.of(context);
-    // Flutter's own keyboard height (the app is already moved up by this much) and Android's
-    // (KeyboardWatch: on some phones Flutter's comes only once the keyboard has stopped)
-    // The chat screen isn't resized by the keyboard (resizeToAvoidBottomInset off): this slot alone
-    // makes the room under the box. Its height is the keyboard's top above the screen's edge — from
-    // Android itself whenever it reports (every frame of the slide, and the final place), else
-    // Flutter's number made right for this phone.
-    const flutterIns = 0.0;
     final nativeOn = KeyboardWatch.height.value != null;
     final insets = nativeOn ? math.max(0.0, KeyboardWatch.ime - KeyboardWatch.viewBottom) : _kbTop(v);
     final safe = v.viewPadding.bottom / v.devicePixelRatio;
-    // nothing kept or held once Android says the keyboard has stopped: exactly its height (or the
-    // buttons bar when it's closed) — no leftover band, no box behind the keyboard
-    if (!widget.open && nativeOn && !KeyboardWatch.moving) {
-      _waiting = false;
-      _holding = false;
-      if (insets > 150) _checkPlacementSoon();
-      return SizedBox(height: math.max(safe, insets > 150 ? (_aligned ?? insets) : insets));
-    }
-    final known = KeyboardWatch.height.value != null && _keyboardH > 150 ? _keyboardH : math.max(_keyboardH, _peak);
-    // how far above the screen's bottom edge the message box should sit
-    double above;
-    if (_waiting && !widget.open && !_holding) {
-      above = math.max(math.max(safe, insets), known); // an empty space the keyboard slides into
-    } else if (!widget.open && !_holding) {
-      above = math.max(safe, insets); // the phone's bottom bar, or the keyboard
-    } else {
-      final screenH = v.physicalSize.height / v.devicePixelRatio;
-      final double panelH = (known > 150 ? known : screenH * 0.38 + safe).clamp(260.0, math.max(260.0, screenH * 0.55)).toDouble();
-      if (!widget.open && panelH - insets <= safe) {
-        _holding = false;
-        return SizedBox(height: math.max(0.0, math.max(safe, insets) - flutterIns));
+    if (!widget.open) {
+      if (_waiting && insets <= 0 && _raw(v) <= 0) {
+        return SizedBox(height: _panelHeight(v, safe));
       }
-      final double h = math.max(0.0, math.max(panelH, insets) - flutterIns);
-      return SizedBox(
-        height: h,
-        child: ClipRect(
-          child: OverflowBox(
-            alignment: Alignment.topCenter,
-            minHeight: panelH,
-            maxHeight: panelH,
-            child: widget.builder(panelH, safe),
-          ),
-        ),
-      );
+      _cancelHandoff();
+      final settled = nativeOn && !KeyboardWatch.moving && insets > 150;
+      if (settled) _checkPlacementSoon();
+      return SizedBox(height: math.max(safe, settled ? (_aligned ?? insets) : insets));
     }
-    return SizedBox(height: math.max(0.0, above - flutterIns));
+    final panelH = _panelHeight(v, safe);
+    return SizedBox(
+      height: math.max(panelH, insets),
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topCenter,
+          minHeight: panelH,
+          maxHeight: panelH,
+          child: widget.builder(panelH, safe),
+        ),
+      ),
+    );
+  }
+
+  double _panelHeight(FlutterView v, double safe) {
+    final known = math.max(_keyboardH, _peak);
+    final screenH = v.physicalSize.height / v.devicePixelRatio;
+    return (known > 150 ? known : screenH * 0.38 + safe).clamp(260.0, math.max(260.0, screenH * 0.55)).toDouble();
   }
 }
 

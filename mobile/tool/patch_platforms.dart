@@ -405,7 +405,7 @@ $anchor''');
                     anim = animation
                     decor.removeCallbacks(settle)
                     decor.removeCallbacks(recover)
-                    decor.postDelayed(recover, 1000L)
+                    decor.postDelayed(recover, 120L)
                     // the window is already laid out for the end: this is where the keyboard will stop
                     val w = decor.rootWindowInsets
                     kbSend("start", w?.getInsets(ime)?.bottom ?: 0, w?.getInsets(nav)?.bottom ?: 0)
@@ -414,7 +414,12 @@ $anchor''');
             }
             override fun onProgress(insets: android.view.WindowInsets, running: MutableList<android.view.WindowInsetsAnimation>): android.view.WindowInsets {
                 val a = anim
-                if (a != null && running.contains(a)) kbSend("progress", insets.getInsets(ime).bottom, insets.getInsets(nav).bottom)
+                if (a != null && running.contains(a)) {
+                    // Recover only if progress stops, never in the middle of an active slide.
+                    decor.removeCallbacks(recover)
+                    decor.postDelayed(recover, 120L)
+                    kbSend("progress", insets.getInsets(ime).bottom, insets.getInsets(nav).bottom)
+                }
                 return insets
             }
             override fun onEnd(animation: android.view.WindowInsetsAnimation) {
@@ -424,7 +429,7 @@ $anchor''');
                     readFinal()
                     decor.removeCallbacks(settle)
                     decor.postOnAnimation(settle)
-                    decor.postDelayed({ readFinal() }, 240L)
+                    decor.postDelayed({ readFinal() }, 64L)
                 }
             }
         })
