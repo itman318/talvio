@@ -222,6 +222,8 @@ jobs:
           rm -f /root/diagnose.js /root/push-check.js
           REMOTE
           sed -i "s/${HOST//./\\.}/<server-ip>/g" diag.txt
+          # the output is public: no bot tokens, whatever line they come in on (nginx URLs carry them)
+          sed -i -E 's#[0-9]{6,}:[A-Za-z0-9_-]{20,}#<bot-token>#g; s#hsv_[0-9]+_[A-Za-z0-9]{8,}#<bot-token>#g' diag.txt
       - name: Save result
         if: always()
         run: |
