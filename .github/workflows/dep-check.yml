@@ -16,9 +16,10 @@ jobs:
         with:
           node-version: 22
       - run: |
-          for pkg in geoip-lite sharp glob rimraf ip-address; do npm view $pkg version engines dependencies; done
+          for pkg in geoip-lite@1 geoip-lite@2.0.1 rimraf@6.1.5; do npm view $pkg version engines dependencies; done
           git grep -n 'geoip-lite' -- src
           npm install --omit=dev --no-audit --no-fund
+          grep -nE "rimraf|ip-address|Address[46]" node_modules/geoip-lite/lib/*.js node_modules/geoip-lite/scripts/*.js || true
           npm ls geoip-lite glob rimraf sharp ip-address
           node -e "const geo = require('geoip-lite'); console.log(geo.lookup('8.8.8.8')?.country, geo.lookup('2001:4860:4860::8888')?.country); const sharp=require('sharp'); sharp({create:{width:32,height:32,channels:3,background:'blue'}}).resize(8).webp().toBuffer().then(b=>sharp(b).metadata()).then(i=>console.log(i.width,i.height))"
           npm audit --omit=dev
