@@ -46,12 +46,21 @@ jobs:
           flutter-version: '3.38.9'
           cache: true
 
+      - name: Restore Gradle cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/pubspec.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Maven mirrors
         run: |
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/mirrors.gradle <<'GRADLE'
           def mirrors = [
             'https://maven-central.storage-download.googleapis.com/maven2/',
+            'https://maven.aliyun.com/repository/central',
           ]
           def putFirst = { repos, plugins ->
             // an empty plugin list means "Gradle's defaults": keep them when we add ours
@@ -149,7 +158,15 @@ jobs:
           printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g' 'org.gradle.workers.max=2' 'kotlin.daemon.jvmargs=-Xmx1g' >> android/gradle.properties
           flutter pub get
           # build the test app now (before the emulator starts), then free the memory Gradle holds
-          flutter build apk --debug --target=integration_test/app_test.dart --dart-define=API_BASE=http://10.0.2.2:4000 2>&1 | tail -5
+          set -o pipefail
+          build() {
+            for attempt in 1 2 3; do
+              flutter build apk --debug --target=integration_test/app_test.dart --target-platform android-x64 --dart-define=API_BASE=http://10.0.2.2:4000 && return
+              sleep "$((attempt * 10))"
+            done
+            return 1
+          }
+          build 2>&1 | tee ../ci-app/android-build.txt
           cp build/app/outputs/flutter-apk/app-debug.apk ../app-test.apk
           (cd android && ./gradlew --stop >/dev/null 2>&1 || true)
           pkill -f KotlinCompileDaemon || true
