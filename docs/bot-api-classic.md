@@ -103,7 +103,7 @@ unpinAllGeneralForumTopicMessages · getForumTopicIconStickers
 - Inline articles accept `input_message_content.message_text`. A callback from a shared result
   contains an opaque `inline_message_id`. The originating bot can edit that text or keyboard
   for up to one hour after the tap, within the server edit window. A manual text edit ends access.
-- Use batches of up to 100 increasing message IDs. Copies omit forward attribution.
+- Use batches of up to 50 increasing message IDs. Copies omit forward attribution.
   Group privacy, protected content and local forwarding rules still apply.
 - Polls support 2–10 options and an optional duration of 5 minutes to 30 days. A bot can stop only a poll it sent in the specified chat.
   Bot polls work in private chats and groups. Poll owners receive aggregate `poll` updates.

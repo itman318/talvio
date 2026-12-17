@@ -137,7 +137,9 @@ $genuine = hash_equals($good, $_SERVER['HTTP_X_HUSHAVIA_SIGNATURE'] ?? '');</cod
     if bill["status"] == "pending":
         bot.link(chat_id, "Workshop · 20 coins", "Review invoice", bill["url"])
     return bill["id"]</code></pre></div>
-  <p>The buyer signs in to Hushavia Web and confirms the amount. Query <code>invoice.get</code> with the original <code>reference</code> from your server. Compare the returned ID, reference, currency and amount with your order. Fulfill only when <code>status</code> is <code>paid</code>. Other states are <code>pending</code> and <code>expired</code>. Save the ID with a unique constraint to prevent duplicate fulfillment. Never rely on a buyer’s screenshot or browser redirect.</p>
+  <p>The buyer signs in to Hushavia Web and confirms the amount. Query <code>invoice.get</code> with the original <code>reference</code> from your server. Compare the returned ID, reference, currency and amount with your order. Fulfill only when <code>status</code> is <code>paid</code>. Other states are <code>pending</code>, <code>expired</code> and <code>refunded</code>. Save the ID with a unique constraint to prevent duplicate fulfillment. Never rely on a buyer’s screenshot or browser redirect.</p>
+  <p><b>Fees.</b> Hushavia keeps a small fee from each paid invoice (10% now — the receipt’s <code>fee</code> shows it); you receive the rest in coins.</p>
+  <p><b>Refunds.</b> Call <code>invoice.refund</code> with the same <code>reference</code> within 7 days of payment. The buyer gets the whole amount back; the coins you received are taken back from your balance (it must still hold them). The status becomes <code>refunded</code>. Repeating the call returns the same receipt.</p>
 </section>
 
 <section>

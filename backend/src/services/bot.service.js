@@ -800,7 +800,7 @@ async function forwardMessage(bot, p, copy = false, batch = false) {
   const service = require('./message.service');
   const from = await botChat(bot, p.from_chat_id);
   const to = await botChat(bot, p.chat_id);
-  const ids = batch ? v.idList(p.message_ids, 'message_ids', 100) : [v.id(p.message_id, 'message_id')];
+  const ids = batch ? v.idList(p.message_ids, 'message_ids', 50) : [v.id(p.message_id, 'message_id')]; // 50 a call (spam)
   if (!ids.length || (batch && ids.length !== p.message_ids.length) || ids.some((id, i) => i && id <= ids[i - 1])) {
     throw badRequest('invalid_input', 'Expected increasing message IDs');
   }

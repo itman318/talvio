@@ -858,15 +858,25 @@ test('bot review, opt-in discovery, coin checkout concurrency and transfer', asy
   assert.ok(paid.every(r=>r.status==='paid'));
   assert.equal((await native.call(token,'invoice.get',p)).status,'paid');
   assert.equal(Number((await db.one('SELECT coins FROM users WHERE id=$1',[buyer])).coins),80);
-  assert.equal(Number((await db.one('SELECT coins FROM users WHERE id=$1',[seller])).coins),20);
+  // Hushavia's 10% fee stays out of the developer's coins
+  assert.equal(Number((await db.one('SELECT coins FROM users WHERE id=$1',[seller])).coins),18);
+  assert.equal((await native.call(token,'invoice.get',p)).fee,2);
   const next = await create({...p,reference:'book2'});
   await db.query("UPDATE bot_invoices SET expires_at=now()-interval '1 minute' WHERE id=$1",[next.id]);
   await assert.rejects(platform.checkout(buyer,next.id,confirm),{status:409});
   await bots.webAppInit(buyer,bot.id);
   const summary = await platform.dashboard(seller,bot.id);
   assert.equal(Number(summary.launches),1);
-  assert.equal(Number(summary.earned),20);
+  assert.equal(Number(summary.earned),18);
   await assert.rejects(platform.dashboard(buyer,bot.id),{status:404});
+  // refund: the buyer gets all 20 back, the developer gives back the 18 they got; once only
+  await assert.rejects(native.call(token,'invoice.refund',{reference:'book2'}),{status:409});
+  const back = await native.call(token,'invoice.refund',{reference:'book1'});
+  assert.equal(back.status,'refunded');
+  assert.equal((await native.call(token,'invoice.refund',{reference:'book1'})).status,'refunded');
+  assert.equal(Number((await db.one('SELECT coins FROM users WHERE id=$1',[buyer])).coins),100);
+  assert.equal(Number((await db.one('SELECT coins FROM users WHERE id=$1',[seller])).coins),0);
+  assert.equal(Number((await platform.dashboard(seller,bot.id)).earned),0);
   await bots.transferBot(seller,bot.id,buyer);
   assert.equal((await search()).items.length,0);
   assert.equal((await platform.dashboard(buyer,bot.id)).is_verified,false);

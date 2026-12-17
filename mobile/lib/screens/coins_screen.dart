@@ -249,6 +249,10 @@ class _CoinsScreenState extends State<CoinsScreen> {
     'shop_income': ('Sold to', Icons.storefront_rounded, Brand.green),
     'shop_refund': ('Order refund', Icons.undo_rounded, Brand.sky),
     'boost': ('Channel promotion', Icons.rocket_launch_rounded, Brand.violet),
+    'bot_paid': ('Paid bot', Icons.smart_toy_rounded, Brand.rose),
+    'bot_income': ('Bot sale', Icons.smart_toy_rounded, Brand.green),
+    'bot_refund': ('Refund from bot', Icons.undo_rounded, Brand.sky),
+    'bot_refunded': ('Refund given', Icons.undo_rounded, Brand.rose),
   };
 
   /// "Sent to Hina", "Tip to Bilal", "Subscription · Hina Daily"

@@ -282,7 +282,7 @@ function translate(method, p) {
 
 /** Runs a v2 method for the bot with this key. */
 async function call(key, method, params = {}, file = null) {
-  if (method === 'invoice.create' || method === 'invoice.get') {
+  if (method === 'invoice.create' || method === 'invoice.get' || method === 'invoice.refund') {
     const bot = await botService.authenticate(key);
     return require('./botplatform.service').invoice(bot, method, params);
   }

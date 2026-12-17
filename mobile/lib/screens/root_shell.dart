@@ -1,3 +1,4 @@
+import '../widgets/bot_invoice_sheet.dart';
 import 'voice_chat_screen.dart';
 import '../core/battery.dart';
 import '../core/notif_prefs.dart';
@@ -84,7 +85,7 @@ class _RootShellState extends State<RootShell> {
         if (id != null) Navigator.push(context, MaterialPageRoute(builder: (_) => UserProfileScreen(userId: id)));
         final code = callCodeFromLink(uri.toString());
         if (code != null) openCallLink(context, code);
-        if (parseChatLink(uri.toString()) != null) openChatLink(context, uri.toString());
+        if (parseChatLink(uri.toString()) != null || invoiceIdFromLink(uri.toString()) != null) openChatLink(context, uri.toString());
         final proxy = ProxyServer.fromLink(uri.toString());
         if (proxy != null) confirmAddProxy(context, proxy);
       }, onError: (_) {});

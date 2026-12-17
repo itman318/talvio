@@ -86,6 +86,7 @@ const KIND = {
   giveaway_win: 'Giveaway prize', giveaway_refund: 'Giveaway refund',
   ad_budget: 'Ad budget', ad_refund: 'Ad refund', ad_income: 'Ad earnings', boost: 'Channel boost',
   shop_paid: 'Shop purchase', shop_income: 'Shop sale', shop_refund: 'Shop refund',
+  bot_paid: 'Bot purchase', bot_income: 'Bot sale', bot_refund: 'Bot refund', bot_refunded: 'Bot refund given',
 };
 
 /** The main buttons under the welcome and the balance. */
@@ -158,7 +159,7 @@ async function history(userId, chatId, before = null) {
   const page = rows.slice(0, PAGE);
   const lines = page.map((r) => {
     const d = Number(r.delta);
-    const who = r.first_name && ['gift_sent', 'gift_received', 'tip_sent', 'tip_received', 'shop_paid', 'shop_income', 'shop_refund', 'sub_paid', 'sub_income'].includes(r.kind) ? ` · ${r.first_name}` : '';
+    const who = r.first_name && ['gift_sent', 'gift_received', 'tip_sent', 'tip_received', 'shop_paid', 'shop_income', 'shop_refund', 'sub_paid', 'sub_income', 'bot_paid', 'bot_income', 'bot_refund', 'bot_refunded'].includes(r.kind) ? ` · ${r.first_name}` : '';
     const extra = [r.note && !who ? r.note : null, r.order_ref ? `Order ${r.order_ref}` : null].filter(Boolean).join(' · ');
     return `${d > 0 ? '➕' : '➖'} ${fmt(Math.abs(d))} · ${KIND[r.kind] || 'Other'}${who}${extra ? `\n${extra}` : ''}\n${new Date(r.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })} · balance ${fmt(r.balance)}`;
   });

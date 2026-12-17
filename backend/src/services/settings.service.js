@@ -89,6 +89,7 @@ const DEFINITIONS = {
   ads_owner_percent: { type: 'integer', default: 50, min: 0, max: 90 },
   ads_min_cpm: { type: 'integer', default: 50, min: 1, max: 100000 },
   ads_min_budget: { type: 'integer', default: 1000, min: 100, max: 10000000 },
+  bot_sales_fee_percent: { type: 'integer', default: 10, min: 0, max: 50 },
 
   // ---- Batch E
   feature_web_login: { type: 'boolean', default: true },

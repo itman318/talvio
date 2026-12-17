@@ -34,7 +34,7 @@ async function dashboard(owner, rawId) {
   const [apps, sales] = await Promise.all([
     db.one(`SELECT coalesce(sum(launches),0) launches,coalesce(sum(submissions),0) submissions
       FROM bot_activity_daily WHERE bot_id=$1 AND day >= (now() AT TIME ZONE 'UTC')::date - 29`, [id]),
-    db.one(`SELECT count(*) issued,count(paid_at) paid,coalesce(sum(amount) FILTER(WHERE paid_at IS NOT NULL),0) earned
+    db.one(`SELECT count(*) issued,count(paid_at) paid,coalesce(sum(amount-fee) FILTER(WHERE paid_at IS NOT NULL AND refunded_at IS NULL),0) earned
       FROM bot_invoices WHERE bot_id=$1 AND owner_id=$2 AND created_at>=now()-interval '30 days'`, [id,owner]),
   ]);
   return { ...bot, ...apps, ...sales, categories };
@@ -95,13 +95,16 @@ async function enabled() {
 }
 function receipt(r) {
   return { id:r.id,reference:r.reference,title:r.title,amount:r.amount,currency:'Hushavia Coins',
-    status:r.paid_at ? 'paid' : new Date(r.expires_at)<=new Date() ? 'expired' : 'pending',
-    expires_at:r.expires_at,paid_at:r.paid_at,url:'https://hushavia.com/developers/store/#pay=' + r.id };
+    status:r.refunded_at ? 'refunded' : r.paid_at ? 'paid' : new Date(r.expires_at)<=new Date() ? 'expired' : 'pending',
+    fee:r.paid_at ? r.fee : undefined,expires_at:r.expires_at,paid_at:r.paid_at,refunded_at:r.refunded_at || null,
+    url:'https://hushavia.com/developers/store/#pay=' + r.id };
 }
+const REFUND_DAYS = 7;
 async function invoice(bot, method, p) {
   await enabled();
   limit.enforce('invoice:' + bot.user_id, 120, 60000, 'Try again shortly');
   const ref = v.str(p.reference,{field:'reference',required:true,max:64});
+  if (method === 'invoice.refund') return refund(bot, ref);
   if (method === 'invoice.get') {
     const r = await db.one('SELECT * FROM bot_invoices WHERE bot_id=$1 AND bot_version=$2 AND reference=$3',
       [bot.user_id,bot.ownership_version,ref]);
@@ -153,8 +156,12 @@ async function checkout(user, id, confirmation) {
     const paid = (await c.query('UPDATE bot_invoices SET paid_at=clock_timestamp() WHERE id=$1 AND expires_at>clock_timestamp() AND paid_at IS NULL RETURNING paid_at',[id])).rows[0];
     if (!paid) throw conflict('expired','Invoice expired');
     const note = 'Bot invoice ' + id;
-    const debit = await coins.change(c,user,-r.amount,'shop_paid',{peerId:r.owner_id,note});
-    const credit = await coins.change(c,r.owner_id,r.amount,'shop_income',{peerId:user,note});
+    // Hushavia keeps its fee (set in the admin panel); the developer gets the rest
+    const pct = Number((await settings.getAll()).bot_sales_fee_percent) || 0;
+    const fee = Math.min(r.amount - 1, Math.floor((r.amount * pct) / 100));
+    await c.query('UPDATE bot_invoices SET fee=$2 WHERE id=$1',[id,Math.max(0,fee)]);
+    const debit = await coins.change(c,user,-r.amount,'bot_paid',{peerId:r.owner_id,note});
+    const credit = await coins.change(c,r.owner_id,r.amount - Math.max(0,fee),'bot_income',{peerId:user,note});
     return { view:{...view,status:'paid',paid_at:paid.paid_at},debit,credit };
   });
   if (result.debit !== undefined) {
@@ -164,4 +171,38 @@ async function checkout(user, id, confirmation) {
   return result.view;
 }
 
-module.exports = { dashboard, publish, review, store, invoice, checkout, activity };
+/**
+ * The bot gives a paid invoice back (within 7 days): the buyer gets the whole amount; the developer
+ * returns what they got and Hushavia its fee. Needs the developer to still have those coins.
+ */
+async function refund(bot, ref) {
+  const result = await db.tx(async c => {
+    const r = (await c.query(`SELECT * FROM bot_invoices WHERE bot_id=$1 AND bot_version=$2 AND reference=$3 FOR UPDATE`,
+      [bot.user_id,bot.ownership_version,ref])).rows[0];
+    if (!r) throw missing();
+    if (r.refunded_at) return { r };
+    if (!r.paid_at) throw conflict('not_paid','Only a paid invoice can be refunded');
+    if (Date.now() - new Date(r.paid_at).getTime() > REFUND_DAYS * 86400000) {
+      throw conflict('refund_window_closed',`Refunds are possible for ${REFUND_DAYS} days after payment`);
+    }
+    await c.query("SELECT id FROM users WHERE id IN ($1,$2) ORDER BY id FOR UPDATE",[r.buyer_id,r.owner_id]);
+    const note = 'Bot invoice ' + r.id + ' refunded';
+    let back;
+    try {
+      back = await coins.change(c,r.owner_id,-(r.amount - r.fee),'bot_refunded',{peerId:r.buyer_id,note});
+    } catch (e) {
+      if (e.code === 'not_enough_coins') throw conflict('not_enough_coins','The bot owner doesn’t have enough coins for this refund');
+      throw e;
+    }
+    const given = await coins.change(c,r.buyer_id,r.amount,'bot_refund',{peerId:r.owner_id,note});
+    const done = (await c.query('UPDATE bot_invoices SET refunded_at=clock_timestamp() WHERE id=$1 RETURNING *',[r.id])).rows[0];
+    return { r:done,back,given };
+  });
+  if (result.given !== undefined) {
+    coins.announce(result.r.owner_id,result.back);
+    coins.announce(result.r.buyer_id,result.given);
+  }
+  return receipt(result.r);
+}
+
+module.exports = { dashboard, publish, review, store, invoice, checkout, activity, refund };

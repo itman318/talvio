@@ -1,3 +1,4 @@
+import '../widgets/bot_invoice_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -73,6 +74,12 @@ String? chatLinkOf(Chat chat) {
 
 /// Opens a Hushavia chat link inside the app. Returns false when [link] isn't one of ours.
 Future<bool> openChatLink(BuildContext context, String link) async {
+  // a bot's coin invoice: paid right here
+  final invoice = invoiceIdFromLink(link);
+  if (invoice != null) {
+    await showBotInvoice(context, invoice);
+    return true;
+  }
   final p = parseChatLink(link);
   if (p == null) return false;
   if (p.$1 == 'join') {

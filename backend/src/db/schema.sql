@@ -1457,7 +1457,7 @@ ALTER TABLE chats ADD COLUMN IF NOT EXISTS ads_off BOOLEAN NOT NULL DEFAULT FALS
 ALTER TABLE coin_tx DROP CONSTRAINT IF EXISTS coin_tx_kind_check;
 ALTER TABLE coin_tx ADD CONSTRAINT coin_tx_kind_check CHECK (kind IN ('deposit', 'purchase', 'gift_sent', 'gift_received', 'plus', 'admin',
   'tip_sent', 'tip_received', 'sub_paid', 'sub_income', 'giveaway', 'giveaway_win', 'giveaway_refund', 'ad_budget', 'ad_refund', 'ad_income',
-  'shop_paid', 'shop_income', 'shop_refund', 'boost'));
+  'shop_paid', 'shop_income', 'shop_refund', 'boost', 'bot_paid', 'bot_income', 'bot_refund', 'bot_refunded'));
 
 -- ------------------------------------------------------------------ channel monetization, card payments
 ALTER TABLE chats ADD COLUMN IF NOT EXISTS monetized BOOLEAN NOT NULL DEFAULT FALSE;
@@ -1702,3 +1702,6 @@ CREATE TABLE IF NOT EXISTS bot_invoices (
   UNIQUE(bot_id,bot_version,reference)
 );
 CREATE INDEX IF NOT EXISTS bot_invoice_recent ON bot_invoices(bot_id,created_at DESC);
+-- Hushavia's fee kept at payment (the developer got amount - fee), and refunds
+ALTER TABLE bot_invoices ADD COLUMN IF NOT EXISTS fee INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE bot_invoices ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
