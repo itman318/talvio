@@ -364,11 +364,16 @@ class BotReplyKeyboard extends StatelessWidget {
         .map((r) => r.map((b) => b is Map ? Map<String, dynamic>.from(b) : <String, dynamic>{'text': '$b'}).toList())
         .toList();
     final big = markup['resize_keyboard'] == false;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.36),
+    // compact: a menu of a dozen buttons takes under a third of the screen (the rest scrolls), and the
+    // phone's large-text setting doesn't blow the buttons up
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.1)),
+      child: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: mq.size.height * (big ? 0.36 : 0.3)),
       child: Container(
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.all(6),
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: dark ? const Color(0xFF151929).withValues(alpha: 0.94) : const Color(0xFFEFF1F7).withValues(alpha: 0.96),
           borderRadius: BorderRadius.circular(18),
@@ -382,7 +387,7 @@ class BotReplyKeyboard extends StatelessWidget {
                   for (final b in row)
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.all(3),
+                        padding: const EdgeInsets.all(2.5),
                         child: Material(
                           color: dark ? const Color(0xFF242A42) : Colors.white,
                           borderRadius: BorderRadius.circular(12),
@@ -391,7 +396,7 @@ class BotReplyKeyboard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                             onTap: () => onPressed(b),
                             child: SizedBox(
-                              height: big ? 56 : 44,
+                              height: big ? 52 : 38,
                               child: Center(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -402,7 +407,7 @@ class BotReplyKeyboard extends StatelessWidget {
                                         '${b['text']}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: dark ? Colors.white : const Color(0xFF1B1F33)),
+                                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: dark ? Colors.white : const Color(0xFF1B1F33)),
                                       ),
                                     ),
                                   ]),
@@ -417,6 +422,7 @@ class BotReplyKeyboard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

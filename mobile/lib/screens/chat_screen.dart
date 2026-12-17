@@ -617,6 +617,13 @@ class _ChatScreenState extends State<ChatScreen> {
     // the box gets focus another way (starting a reply…): the keyboard is coming
     _focus.addListener(() {
       if (_focus.hasFocus && !_emojiOpen) KeyboardPanelSlot.expectKeyboard();
+      // typing takes the place of a bot's button menu (the keyboard button brings it back)
+      // and comes back when typing ends, unless it was hidden by hand
+      if (_focus.hasFocus && !_kbHidden && mounted) {
+        setState(() => _kbHidden = _kbHiddenByTyping = true);
+      } else if (!_focus.hasFocus && _kbHiddenByTyping && mounted) {
+        setState(() => _kbHidden = _kbHiddenByTyping = false);
+      }
     });
     final services = context.read<AppServices>();
     Timer(const Duration(milliseconds: 300), () => QuickReplies.load(services));
@@ -913,6 +920,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   bool _kbHidden = false;
+  bool _kbHiddenByTyping = false;
 
   /// The newest bot message that set or removed a reply keyboard → its keyboard (or null).
   Message? _botKeyboard(Chat chat) {
@@ -3992,6 +4000,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       tooltip: _kbHidden ? 'Show bot keyboard' : 'Hide bot keyboard',
                       onTap: () => setState(() {
                         _kbHidden = !_kbHidden;
+                        _kbHiddenByTyping = false;
                         if (!_kbHidden) {
                           FocusManager.instance.primaryFocus?.unfocus();
                           _emojiOpen = false;
