@@ -66,8 +66,8 @@ jobs:
         run: |
           test -s captures/chat-list.png
           test -s captures/web-chat.png
-          git config user.name 'Hushavia CI'
-          git config user.email 'ci@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           cp captures/chat-list.png backend/public-home/media/app-chat-list.png
           cp captures/web-chat.png backend/public-home/media/web-chat.png
           git add backend/public-home/media/app-chat-list.png backend/public-home/media/web-chat.png

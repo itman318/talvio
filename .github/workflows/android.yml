@@ -269,7 +269,7 @@ jobs:
           echo "analyze=${{ steps.analyze.outcome }} build=${{ steps.build.outcome }} sha=${{ github.sha }}" > ci-report/status.txt
           cd ci-report
           git init -q -b ci-logs
-          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "CI report ${{ github.sha }}"
           # two builds at once can race here: a lost report must never stop the APK from being published
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-logs || { sleep 7; git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-logs; } || true

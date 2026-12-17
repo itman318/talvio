@@ -124,7 +124,7 @@ jobs:
           openssl pkeyutl -encrypt -pubin -inkey /tmp/p/report_pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/k2 -out /tmp/key2.enc
           mkdir /tmp/out && cp /tmp/report.enc /tmp/key2.enc /tmp/out/ && cd /tmp/out
           git init -q -b ci-botrun
-          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "bot host ${{ github.run_id }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-botrun
 

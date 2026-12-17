@@ -118,7 +118,7 @@ jobs:
           echo "unit=${{ steps.unit.outcome }} e2e=${{ steps.e2e.outcome }} web=${{ steps.web.outcome }} sha=${{ github.sha }}" > ci-backend/status.txt
           cd ci-backend
           git init -q -b ci-backend
-          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "backend report ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-backend
 

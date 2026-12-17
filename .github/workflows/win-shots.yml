@@ -47,6 +47,6 @@ jobs:
         run: |
           cd /c/shots
           git init -q -b ci-winshots
-          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "screens"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-winshots
