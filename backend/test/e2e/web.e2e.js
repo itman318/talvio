@@ -117,7 +117,7 @@ async function login(phone, first) {
   await consoleTab.click('[data-tab=api]');
   await consoleTab.fill('#key', nativeKey);
   await consoleTab.click('#play button');
-  await consoleTab.waitForFunction(() => document.querySelector('#response').textContent.includes('web_console_check_bot'));
+  await consoleTab.locator('#response').filter({ hasText: 'web_console_check_bot' }).waitFor();
   if (await consoleTab.inputValue('#key')) throw Error('Playground retained the API key');
   await consoleTab.click('[data-tab=settings]');
   await consoleTab.fill('#about', 'Console integration check');
