@@ -700,6 +700,29 @@ test('inline article callback edits are scoped to the originating bot and stop o
   await assert.rejects(classic.call(TOKEN, 'editMessageText', args), { status: 400 });
 });
 
+test('private bot polls preserve anonymity and expose votes only on public polls', async () => {
+  for (const anonymous of [true, false]) {
+    const sent = await classic.call(TOKEN, 'sendPoll', {
+      chat_id: U.id, question: 'Choice?', options: ['A', 'B'], is_anonymous: anonymous,
+    });
+    await messages.vote(U.id, sent.message_id, [0]);
+    let events = [];
+    for (let i = 0; i < 15; i++) {
+      await flush(50);
+      events = await classic.call(TOKEN, 'getUpdates');
+      if (events.some(u => u.poll?.id === sent.poll.id)) break;
+    }
+    const poll = events.find(u => u.poll?.id === sent.poll.id).poll;
+    assert.equal(poll.total_voter_count, 1);
+    const answer = events.find(u => u.poll_answer?.poll_id === sent.poll.id);
+    if (anonymous) assert.equal(answer, undefined);
+    else {
+      assert.equal(answer.poll_answer.user.id, U.id);
+      assert.deepEqual(answer.poll_answer.option_ids, [0]);
+    }
+  }
+});
+
 test('BotForge: stats, share links, about text, transfer to another person', async () => {
   const forge = require('../src/services/botforge.service');
   const fid = await forge.ensure();

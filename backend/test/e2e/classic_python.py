@@ -7,6 +7,7 @@ import requests
 from importlib.metadata import version
 
 from aiogram import Bot as AioBot
+from aiogram.types import InputPollOption
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 from telegram import Bot
@@ -43,7 +44,7 @@ async def main():
         assert sent.chat.id == chat
         updates = await bot.get_updates(timeout=0)
         assert any(u.message and u.message.text == '/start referral' for u in updates)
-        poll = await bot.send_poll(chat, 'Test?', options=['Yes', 'No'])
+        poll = await bot.send_poll(chat, 'Test?', options=[InputPollOption(text='Yes'), InputPollOption(text='No')])
         assert poll.poll.question == 'Test?'
         assert (await bot.stop_poll(chat, poll.message_id)).is_closed
         print('PASS aiogram', version('aiogram'))

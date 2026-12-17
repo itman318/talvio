@@ -372,7 +372,7 @@ async function toBotMessage(m, chatRow, extra = {}, sender = null) {
     date: unix(m.created_at),
     ...extra,
   };
-  if (m.text) out[m.type === 'text' ? 'text' : 'caption'] = m.text;
+  if (m.text && m.type !== 'poll') out[m.type === 'text' ? 'text' : 'caption'] = m.text;
   if (m.reply_markup?.inline_keyboard) out.reply_markup = m.reply_markup;
   if (m.reply_to_id) out.reply_to_message = { message_id: Number(m.reply_to_id) };
   if (m.album_id) out.media_group_id = m.album_id;
@@ -659,13 +659,30 @@ function classicPoll(p) {
   return {
     id: String(p.id), question: p.question, total_voter_count: Number(p.total_voters),
     is_anonymous: p.anonymous, is_closed: p.closed, allows_multiple_answers: p.multiple,
-    type: p.quiz ? 'quiz' : 'regular',
-    options: p.options.map(o => ({ text: o.text, voter_count: Number(o.votes) })),
-    ...(p.correct_option != null ? { correct_option_id: Number(p.correct_option) } : {}),
+    type: p.quiz ? 'quiz' : 'regular', allows_revoting: !p.quiz, members_only: false,
+    options: p.options.map((o, i) => ({ text: o.text, voter_count: Number(o.votes), persistent_id: String(i) })),
+    ...(p.correct_option != null ? { correct_option_id: Number(p.correct_option), correct_option_ids: [Number(p.correct_option)] } : {}),
     ...(p.explanation ? { explanation: p.explanation } : {}),
     ...(p.close_at ? { close_date: unix(new Date(p.close_at)) } : {}),
   };
 }
+
+async function pollUpdates({ messageId, summary, answer }) {
+  const owner = await db.one(
+    `SELECT b.user_id FROM messages m JOIN bots b ON b.user_id=m.sender_id
+     JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=b.user_id
+     WHERE m.id=$1 AND m.deleted_at IS NULL AND b.status='active'`, [messageId]);
+  if (!owner) return;
+  if (!summary.anonymous && answer) {
+    const voter = await db.one(senderSql, [answer.userId]);
+    if (voter) await enqueue(owner.user_id, { poll_answer: {
+      poll_id: String(summary.id), user: botUser(voter), option_ids: answer.options,
+      option_persistent_ids: answer.options.map(String),
+    } });
+  }
+  await enqueue(owner.user_id, { poll: classicPoll(summary) });
+}
+bus.on('bot:poll', event => pollUpdates(event).catch(err => console.error('bot poll error', err)));
 
 async function sendPoll(bot, p) {
   const messageService = require('./message.service');
@@ -682,7 +699,7 @@ async function sendPoll(bot, p) {
     explanation: p.explanation,
   };
   if (p.open_period) poll.close_in_sec = Number(p.open_period);
-  const msg = await messageService.sendMessage(bot.user_id, chat.id, { type: 'poll', poll, topic_id: p.message_thread_id, reply_to_id: p.reply_to_message_id, silent: bool(p.disable_notification) }, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
+  const msg = await messageService.sendMessage(bot.user_id, chat.id, { type: 'poll', poll, topic_id: p.message_thread_id, reply_to_id: p.reply_to_message_id, silent: bool(p.disable_notification) }, { botPoll: true, replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
   return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
 }
 
