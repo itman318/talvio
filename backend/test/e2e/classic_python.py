@@ -41,7 +41,11 @@ async def main():
         assert (await bot.get_chat(chat)).id == chat
         sent = await bot.send_message(chat, 'Async client')
         assert sent.chat.id == chat
-        assert isinstance(await bot.get_updates(timeout=0), list)
+        updates = await bot.get_updates(timeout=0)
+        assert any(u.message and u.message.text == '/start referral' for u in updates)
+        poll = await bot.send_poll(chat, 'Test?', options=['Yes', 'No'])
+        assert poll.poll.question == 'Test?'
+        assert (await bot.stop_poll(chat, poll.message_id)).is_closed
         print('PASS aiogram', version('aiogram'))
     apihelper.API_URL = base + '/bot{0}/{1}'
     client = telebot.TeleBot(token, threaded=False)

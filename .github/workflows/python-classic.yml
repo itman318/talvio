@@ -48,7 +48,7 @@ jobs:
           PORT: '4000'
         run: |
           python3 -m venv /tmp/py
-          /tmp/py/bin/pip install -q aiogram python-telegram-bot pyTelegramBotAPI
+          /tmp/py/bin/pip install -q aiogram==3.34.0 python-telegram-bot==22.8 pyTelegramBotAPI==4.38.0
           node scripts/migrate.js
           node test/e2e/classic_bot_drive.js setup > /tmp/keys
           export BOT_TOKEN="$(sed -n 's/^BOT_TOKEN=//p' /tmp/keys)"

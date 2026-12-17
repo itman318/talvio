@@ -687,6 +687,10 @@ test('inline article callback edits are scoped to the originating bot and stop o
   const callback = (await updates()).find(x => x.callback_query?.data === 'refresh').callback_query;
   assert.ok(callback.inline_message_id);
   assert.equal(callback.message, undefined);
+  const v2 = require('../src/services/botv2.service');
+  const event = v2.event({ update_id: 1, callback_query: callback });
+  assert.equal(event.press.inline_message_id, callback.inline_message_id);
+  assert.equal(event.press.conversation, null);
   const args = { inline_message_id: callback.inline_message_id, text: 'Updated' };
   await assert.rejects(classic.call(TOKEN, 'editMessageText', { ...args, inline_message_id: 'bad' }), { status: 400 });
   assert.equal(await classic.call(TOKEN, 'editMessageText', args), true);

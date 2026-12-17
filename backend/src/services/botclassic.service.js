@@ -492,6 +492,7 @@ const MAP = {
   restrictChatMember: (t, p) => {
     // can_send_messages false = muted until until_date (none = for good); true = lifted
     const perms = json(p.permissions) || {};
+    if (typeof perms.can_send_messages !== 'boolean') throw badRequest('invalid_permissions', 'Set can_send_messages explicitly');
     const until = Number(p.until_date) || 0;
     const mute = perms.can_send_messages === false;
     const minutes = !mute ? 0 : until ? Math.max(1, Math.ceil((until * 1000 - Date.now()) / 60000)) : 525600;
