@@ -127,6 +127,7 @@ function buttons(raw) {
     inline_keyboard: rows.map((row) => (Array.isArray(row) ? row : [row]).map((b) => {
       const out = { text: b && b.label };
       if (b && b.data !== undefined) out.callback_data = String(b.data);
+      else if (b && b.inline !== undefined) out[b.current_chat ? 'switch_inline_query_current_chat' : 'switch_inline_query'] = String(b.inline);
       else if (b && b.link) out.url = b.link;
       else if (b && b.app) out.web_app = { url: b.app };
       else if (b && b.copy !== undefined) out.copy_text = { text: String(b.copy) };
@@ -186,7 +187,7 @@ function translate(method, p) {
     case 'hook.retry':
       return ['webhook.retry', { id: p.id }, (r) => ({ event_id: r.update_id })];
     case 'hook.status':
-      return ['webhook.info', {}, (r) => ({ url: r.url || null, pending: r.pending_update_count, last_error: r.last_error_message || null, last_error_at: iso(r.last_error_date) })];
+      return ['webhook.info', {}, (r) => ({ url: r.url || null, pending: r.pending_update_count, allowed_updates: r.allowed_updates, last_error: r.last_error_message || null, last_error_at: iso(r.last_error_date) })];
     case 'message.send':
       return ['messages.send', send(), msg];
     case 'message.photo':
@@ -284,6 +285,24 @@ async function call(key, method, params = {}, file = null) {
     const secret = params.secret ? String(params.secret) : crypto.randomBytes(24).toString('hex');
     await botService.callMethod(key, 'webhook.set', { url: params.url, secret_token: secret, allowed_updates: params.allowed_updates, drop_pending_updates: yes(params.drop_pending), api_version: 'v2' });
     return { url: params.url || null, secret };
+  }
+  if (['message.video', 'message.audio', 'message.voice', 'message.album', 'message.replace'].includes(method)) {
+    const field = method.slice(8);
+    const { publish } = require('./botclassic.service');
+    const p = {
+      chat_id: params.to, message_id: params.message, caption: params.text, duration: params.duration,
+      client_id: params.client_id, reply_to_message_id: params.reply_to, message_thread_id: params.topic,
+      disable_notification: yes(params.silent), reply_markup: markup(params), media: params.media,
+    };
+    if (field === 'replace' && file) {
+      const part = parseJson(params.media);
+      p.media = { ...part, media: 'attach://file' };
+    } else if (field !== 'album' && field !== 'replace') {
+      p[field] = params.file_id;
+    }
+    const files = field === 'album' ? file || {} : file ? { file } : {};
+    const result = await publish(key, p, files, field, true);
+    return field === 'album' ? result.map(message) : message(result);
   }
   const t = translate(method, params);
   if (!t) throw new AppError(404, 'unknown_method', `Unknown method "${method}" — see the Hushavia Bot API v2 docs`);

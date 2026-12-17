@@ -14,6 +14,15 @@ const guard = require('./botGuard');
 
 async function parseMultipart(req, res) {
   if (!req.is('multipart/form-data')) return null;
+  if (req.params.method === 'message.album') {
+    const max = Math.min(await settings.get('max_upload_mb'), config.uploadHardLimitMb);
+    return new Promise((resolve, reject) => {
+      multer({ storage, limits: { fileSize: max * 1024 * 1024, files: 10, fields: 30 } }).any()(req, res, err => {
+        if (err) return reject(err);
+        resolve(Object.fromEntries((req.files || []).map(part => [part.fieldname, part])));
+      });
+    });
+  }
   const maxMb = Math.min(await settings.get('max_upload_mb'), config.uploadHardLimitMb);
   return new Promise((resolve, reject) => {
     multer({ storage, limits: { fileSize: maxMb * 1024 * 1024, files: 1, fields: 30 } }).single('file')(req, res, (err) => (err ? reject(err) : resolve(req.file || null)));
@@ -55,12 +64,16 @@ async function botApiV2(req, res) {
     res.json({ ok: true, data });
   } catch (err) {
     guard.noteFailure(req, err);
-    guard.dropFiles(file);
+    if (req.params.method !== 'message.album' && !file?.registered) guard.dropFiles(file);
     const status = err instanceof AppError ? err.status : err.code === 'LIMIT_FILE_SIZE' ? 413 : 500;
     if (status === 500) console.error('bot api v2 error', err); // eslint-disable-line no-console
     const error = { code: status === 500 ? 'internal_error' : err.code || 'bad_request', message: status === 500 ? 'Internal Server Error' : err.message };
     if (err.extra && err.extra.retry_after) error.retry_after = err.extra.retry_after;
     res.status(status).json({ ok: false, error });
+  } finally {
+    if (req.params.method === 'message.album') {
+      for (const part of req.files || []) if (!part.registered) guard.dropFiles(part);
+    }
   }
 }
 

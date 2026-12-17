@@ -191,7 +191,16 @@ curl -X POST <span class="base"></span>/api/bots/v2/message.photo -H "X-Bot-Key:
 </section>
 
 <section>
+  <h2 id="media-updates">Media and update filters</h2>
+  <p>Use <code>message.voice</code>, <code>message.audio</code> or <code>message.video</code> with <code>to</code> and a multipart <code>file</code> or your bot’s existing <code>file_id</code>. Use <code>text</code> for a caption. Voice notes and audio tracks have separate players.</p>
+  <p>Pass 2–10 photos or videos to <code>message.album</code>. Each item takes a bot-owned file ID, a public download URL or a named multipart upload such as <code>attach://cover</code>. The response lists messages in order with a shared <code>album</code> ID.</p>
+  <div class="code"><div class="bar"><span>JSON · message.album</span><button class="copy" type="button">Copy</button></div><pre><code>{"to":12345,"media":[{"type":"photo","media":"501","caption":"First look"},{"type":"video","media":"502"}]}</code></pre></div>
+  <p>Use <code>message.replace</code> to update a bot’s own message in place. Include the new caption in the media object. Omitting it clears the old caption. Album items must stay photos or videos.</p>
+  <div class="code"><div class="bar"><span>JSON · message.replace</span><button class="copy" type="button">Copy</button></div><pre><code>{"to":12345,"message":87,"media":{"type":"photo","media":"503","caption":"Updated cover"}}</code></pre></div>
+  <p>Set <code>allowed_updates</code> on <code>events.poll</code> or <code>hook.set</code>, for example <code>["inline_search","button_press"]</code>. This setting applies to new events. Omit it to keep your selection, or pass <code>[]</code> to receive all supported updates. A message subscription includes membership notices and mini app data.</p>
+  <p>For an inline search button, use <code>{"label":"Choose chat","inline":"coffee"}</code> inside a button row. Add <code>"current_chat":true</code> to fill the current chat instead. Enable inline mode in BotForge first. The user chooses the result to send.</p>
   <h2 id="classic">Classic API<a class="anchor" href="#classic" aria-label="Link to this section">#</a></h2>
+  <p>Classic methods include <code>sendVoice</code>, <code>sendAudio</code>, <code>sendVideo</code>, <code>sendMediaGroup</code> and <code>editMessageMedia</code>. For multipart albums, reference each named upload as <code>attach://partName</code> in the media array. Use <code>allowed_updates</code> on <code>getUpdates</code> or <code>setWebhook</code> with names such as <code>message</code>, <code>inline_query</code>, <code>callback_query</code> and <code>chat_join_request</code>.</p>
   <p>Already have a bot made with aiogram, grammY or a similar library? Use the <b>Classic API</b>: those libraries work by changing only the server address, with the key written as <code>&lt;id&gt;:&lt;secret&gt;</code> (both forms are shown in @BotForge).</p>
   <div class="code"><div class="bar"><span>Python · aiogram</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">from aiogram import Bot
 from aiogram.client.session.aiohttp import AiohttpSession

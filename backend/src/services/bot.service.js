@@ -273,10 +273,17 @@ function updateFilter(raw) {
 
 async function enqueue(botId, payload) {
   // Filter only new events, including webhook deliveries. Already queued events stay readable.
+  const keys = Object.keys(payload);
+  if (payload.callback_query) keys.push('button_press');
+  if (payload.inline_query) keys.push('inline_search');
+  if (payload.chat_join_request) keys.push('join_request');
+  if (payload.message?.web_app_data) keys.push('app_data');
+  if (payload.message?.new_chat_members) keys.push('member_joined');
+  if (payload.message?.left_chat_member) keys.push('member_left');
   const r = await db.one(`INSERT INTO bot_updates (bot_id, payload)
     SELECT user_id, $2::jsonb FROM bots WHERE user_id = $1
     AND (cardinality(allowed_updates) = 0 OR allowed_updates && $3::text[]) RETURNING id`,
-    [botId, JSON.stringify(payload), Object.keys(payload)]);
+    [botId, JSON.stringify(payload), keys]);
   if (!r) return null;
   // keep the queue bounded for bots that never read it
   await archiveUpdates('bot_id = $1 AND id <= (SELECT id FROM bot_updates WHERE bot_id = $1 ORDER BY id DESC OFFSET $2 LIMIT 1)', [botId, MAX_UPDATES_KEPT], 'queue_limit');
@@ -1063,8 +1070,8 @@ async function inlineQuery(userId, query = {}) {
   for (const [k, q] of inlineQueries) if (Date.now() - q.at > 5 * 60 * 1000) inlineQueries.delete(k);
   const from = await db.one('SELECT * FROM users WHERE id = $1', [userId]);
   const text = v.str(String(query.q || ''), { field: 'q', max: 256 }) || '';
-  await enqueue(bot.user_id, { inline_query: { id, from: botUser(from), query: text, offset: '' } });
-  await new Promise((resolve) => {
+  const queued = await enqueue(bot.user_id, { inline_query: { id, from: botUser(from), query: text, offset: '' } });
+  if (queued && !inlineQueries.get(id)?.results) await new Promise((resolve) => {
     const t = setTimeout(done, Math.min(10000, Number(query.timeout_ms) || 8000));
     function done() {
       clearTimeout(t);
@@ -1121,9 +1128,13 @@ async function pressButton(userId, messageIdRaw, body = {}) {
   await db.query('INSERT INTO bot_callback_queries (id, bot_id, user_id, message_id) VALUES ($1, $2, $3, $4)', [id, bot.user_id, userId, m.id]);
   const chat = await db.one('SELECT id, type, title FROM chats WHERE id = $1', [m.chat_id]);
   const from = await db.one('SELECT * FROM users WHERE id = $1', [userId]);
-  await enqueue(bot.user_id, {
+  const queued = await enqueue(bot.user_id, {
     callback_query: { id, from: botUser(from), message: await toBotMessage(m, chat), chat_instance: String(m.chat_id), data },
   });
+  if (!queued) {
+    await db.query('DELETE FROM bot_callback_queries WHERE id=$1', [id]);
+    throw badRequest('button_disabled', 'This bot is not accepting button presses');
+  }
   return { callback_query_id: id };
 }
 

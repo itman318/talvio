@@ -217,6 +217,24 @@ test('Classic mixed albums, native video, audio, voice and media replacement', a
   assert.ok(song.audio.file_id);
   const clip = await classic.call(TOKEN, 'sendVideo', { chat_id }, { video: upload('clip.mp4','video/mp4') });
   assert.ok(clip.video.file_id);
+  const v2 = require('../src/services/botv2.service');
+  const key = classic.toHushaviaToken(TOKEN);
+  const inline = await v2.call(key, 'message.send', { to: CHAT.id, text: 'Search',
+    buttons: [[{ label: 'Choose', inline: 'tea' }, { label: 'Here', inline: '', current_chat: true }]] });
+  const buttons = (await db.one('SELECT reply_markup FROM messages WHERE id=$1', [inline.id])).reply_markup.inline_keyboard[0];
+  assert.equal(buttons[0].bot_username, 'xau_signals_bot');
+  assert.equal(buttons[0].switch_inline_query, 'tea');
+  assert.equal(buttons[0].current_chat, false);
+  assert.equal(buttons[1].current_chat, true);
+  const v2Voice = await v2.call(key, 'message.voice', { to: CHAT.id, file_id: voice.voice.file_id });
+  assert.equal(v2Voice.attachment.kind, 'voice');
+  const pair = await v2.call(key, 'message.album', { to: CHAT.id, media: [
+    { type: 'video', media: clip.video.file_id }, { type: 'video', media: clip.video.file_id },
+  ] });
+  assert.ok(pair[0].album && pair[0].album === pair[1].album);
+  const edited = await v2.call(key, 'message.replace', { to: CHAT.id, message: pair[0].id,
+    media: { type: 'video', media: clip.video.file_id, caption: 'New clip' } });
+  assert.equal(edited.text, 'New clip');
   const album = await classic.call(TOKEN, 'sendMediaGroup', { chat_id, media: JSON.stringify([
     { type: 'photo', media: 'attach://poster', caption: 'Cover' },
     { type: 'video', media: clip.video.file_id },

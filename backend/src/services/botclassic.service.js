@@ -314,7 +314,7 @@ async function resolvePart(owner, part, files, direct, cache) {
   return { type, media_id: md.id, audio: part.type === 'audio', text: formatText(part.caption, part.parse_mode) || '' };
 }
 
-async function publish(token, p, files, field) {
+async function publish(token, p, files, field, native = false) {
   const group = field === 'album';
   const replace = field === 'replace';
   const parts = group ? json(p.media) : [replace ? json(p.media) : { ...p, type: field, media: p[field] }];
@@ -332,6 +332,7 @@ async function publish(token, p, files, field) {
     for (const part of parts) items.push(await resolvePart(b.user_id, part, files, !group && !replace, cache));
     return items;
   });
+  if (native) return group || replace ? result : result[0];
   if (group) return Promise.all(result.map(message));
   return message(replace ? result : result[0]);
 }
@@ -477,4 +478,4 @@ function errorBody(err) {
   return { status, body };
 }
 
-module.exports = { toGroupId, fromGroupId, call, fileFor, errorBody, update, message, formatText, toHushaviaToken, toClassicToken, tmpDir: os.tmpdir(), v, checkToken };
+module.exports = { publish, toGroupId, fromGroupId, call, fileFor, errorBody, update, message, formatText, toHushaviaToken, toClassicToken, tmpDir: os.tmpdir(), v, checkToken };
