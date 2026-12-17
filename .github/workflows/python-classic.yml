@@ -82,3 +82,7 @@ jobs:
         run: |
           python3 -m venv /tmp/pkg && /tmp/pkg/bin/pip install -q ./developers/sdk/python
           /tmp/pkg/bin/python -c "import hushavia; print('installed', hushavia.__version__)"
+      - name: The Python download (wheel) matches its source
+        run: |
+          mkdir -p /tmp/w && cd /tmp/w && python3 -m zipfile -e $GITHUB_WORKSPACE/backend/developers/sdk/python/hushavia-*.whl .
+          diff -r /tmp/w/hushavia $GITHUB_WORKSPACE/backend/developers/sdk/python/hushavia -x __pycache__ && echo "wheel is current"

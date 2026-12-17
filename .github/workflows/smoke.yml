@@ -2,10 +2,8 @@
 # to the ci-smoke branch (used to debug start-up problems without a phone).
 name: Emulator smoke test
 
+# by hand only (Actions → Run workflow): after every build it used ~3 minutes for nothing
 on:
-  workflow_run:
-    workflows: [Android APK]
-    types: [completed]
   workflow_dispatch:
 
 permissions:
