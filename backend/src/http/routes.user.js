@@ -365,6 +365,13 @@ router.use('/bots', (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 });
+const platform = require('../services/botplatform.service');
+router.get('/bots/store', h(async (req,res) => res.json(await platform.store(req.userId,req.query))));
+router.get('/bots/invoices/:id', h(async (req,res) => res.json(await platform.checkout(req.userId,req.params.id))));
+router.post('/bots/invoices/:id/pay', h(async (req,res) => res.json(await platform.checkout(req.userId,req.params.id,req.body || {}))));
+router.get('/bots/:id/dashboard', h(async (req,res) => res.json(await platform.dashboard(req.userId,req.params.id))));
+router.post('/bots/:id/publish', h(async (req,res) => res.json(await platform.publish(req.userId,req.params.id,req.body || {}))));
+router.post('/bots/:id/review', h(async (req,res) => res.json(await platform.review(req.userId,req.params.id,req.body || {}))));
 router.post('/bots/:id/limited-key', h(async (req, res) => res.json(await botService.issueLimitedKey(req.userId, req.params.id, req.body))));
 router.get('/bots/:id/console', h(async (req, res) => res.json(await botService.consoleStats(req.userId, req.params.id))));
 router.post('/bots/:id/failed/:event/retry', h(async (req, res) => res.json(await botService.consoleRetry(req.userId, req.params.id, req.params.event))));

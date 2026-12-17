@@ -259,11 +259,13 @@ async function transferBot(ownerId, botId, targetId) {
     if (!target || targetId === ownerId) throw badRequest('invalid_owner', 'Choose another active user');
     const { n } = (await c.query('SELECT count(*) AS n FROM bots WHERE owner_id = $1', [targetId])).rows[0];
     if (n >= max) throw badRequest('bot_limit', `The new owner already has ${max} bots`);
-    const changed = (await c.query(`UPDATE bots SET owner_id = $2, token_hash = $4, allowed_updates = '{}',
+    const changed = (await c.query(`UPDATE bots SET owner_id = $2, token_hash = $4, store_category=NULL, accept_coins=false, ownership_version=ownership_version+1, allowed_updates = '{}',
       webhook_url = NULL, webhook_secret = NULL, webhook_error = NULL, webhook_error_at = NULL
       WHERE user_id = $1 AND owner_id = $3 AND user_id <> owner_id RETURNING user_id`,
     [botId, targetId, ownerId, sha256(randomToken(32))])).rows[0];
     if (!changed) throw notFound('bot_not_found', 'Bot not found');
+    await c.query('UPDATE users SET is_verified=false WHERE id=$1',[botId]);
+    await c.query("UPDATE verify_requests SET status='withdrawn',decided_at=now() WHERE bot_id=$1 AND status='open'",[botId]);
   });
   waiters.emit(`bot:${botId}`);
 }
@@ -1413,6 +1415,7 @@ async function webAppInit(userId, botIdRaw, body = {}) {
   const check = Object.keys(fields).sort().map((k) => `${k}=${fields[k]}`).join('\n');
   const hash = crypto.createHmac('sha256', webAppSecret(bot.token_hash)).update(check).digest('hex');
   const initData = new URLSearchParams({ ...fields, hash }).toString();
+  await require('./botplatform.service').activity(bot.user_id,true).catch(() => {});
   return { init_data: initData, url: bot.menu_url || null };
 }
 
@@ -1456,6 +1459,7 @@ async function webAppData(userId, botIdRaw, body = {}) {
       web_app_data: { data, button_text: v.str(String(body.button_text || ''), { field: 'button_text', max: 64 }) || '' },
     },
   });
+  await require('./botplatform.service').activity(botId,false).catch(() => {});
   return { ok: true };
 }
 

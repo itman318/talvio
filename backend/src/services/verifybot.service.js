@@ -13,6 +13,7 @@ const { badRequest, forbidden, notFound, conflict } = require('../utils/errors')
 const sys = () => require('./sysbots.service'); // eslint-disable-line global-require
 const btn = (text, data) => ({ text, callback_data: data });
 
+const kindLabel = kind => kind === 'bot' ? 'Bot verification' : KINDS[kind].label;
 const KINDS = {
   person: { label: 'Verified profile', icon: '✅', intro: 'For well-known people: artists, journalists, public figures, creators.' },
   business: { label: 'Verified business', icon: '🏪', intro: 'For real shops and companies that sell on Hushavia (needs Hushavia Business).' },
@@ -136,7 +137,7 @@ async function home(userId, chatId, messageId = null) {
   const got = [have.person && '✅ Verified profile', have.business && '🏪 Verified business', ...have.chats.map((t) => `📣 ${t}`)].filter(Boolean);
   if (got.length) lines.push('**Your badges**', ...got.map((g) => `     ${g}`), '');
   if (open) {
-    lines.push('⏳ **Request in review**', `Reference: ${ref(open)}`, `Type: ${KINDS[open.kind].label}`, `Sent: ${when(open.created_at)}`);
+    lines.push('⏳ **Request in review**', `Reference: ${ref(open)}`, `Type: ${kindLabel(open.kind)}`, `Sent: ${when(open.created_at)}`);
     if (open.info_request) lines.push('', '📝 **The team asked for more:**', open.info_request, '', '↳ Reply in this chat with text or a photo.');
     else lines.push(`Queue number: ${queueNo(open)}`, '', 'We’ll message you here with the answer.');
     return show(chatId, messageId, lines.join('\n'), [[btn('📄 My requests', 'status')], [btn('↩️ Withdraw request', 'wd')]]);
@@ -170,7 +171,7 @@ async function myRequests(userId, chatId, messageId) {
   const rows = await db.many('SELECT id, code, kind, status, admin_note, created_at FROM verify_requests WHERE user_id = $1 ORDER BY id DESC LIMIT 5', [userId]);
   if (!rows.length) return show(chatId, messageId, '📄 **My requests**\n' + DIV + '\nYou haven’t sent a request yet.', [[btn('⬅️ Back', 'home')]]);
   const icon = { open: '⏳ In review', approved: '✅ Approved', declined: '❌ Not approved', withdrawn: '↩️ Withdrawn' };
-  const parts = rows.map((r) => [`**${ref(r)}** · ${KINDS[r.kind].label}`, `${icon[r.status]} · ${when(r.created_at)}`, r.admin_note ? `💬 ${r.admin_note}` : null].filter(Boolean).join('\n'));
+  const parts = rows.map((r) => [`**${ref(r)}** · ${kindLabel(r.kind)}`, `${icon[r.status]} · ${when(r.created_at)}`, r.admin_note ? `💬 ${r.admin_note}` : null].filter(Boolean).join('\n'));
   return show(chatId, messageId, ['📄 **My requests**', DIV, parts.join('\n\n')].join('\n'), [[btn('⬅️ Back', 'home')]]);
 }
 
@@ -504,7 +505,7 @@ async function adminList(query = {}, admin = null) {
     items: rows.map((r) => ({
       id: Number(r.id),
       kind: r.kind,
-      label: KINDS[r.kind].label,
+      label: kindLabel(r.kind),
       ref: ref(r),
       details: r.details,
       fields: (r.fields && r.fields.fields) || null,
@@ -550,6 +551,12 @@ async function adminDecide(admin, idRaw, body = {}, ip) {
             AND m.user_id = $2 AND m.role = 'owner' FOR UPDATE OF c, m`, [req.chat_id, req.user_id, minDays, minMembers])).rows[0];
         if (!target) throw conflict('eligibility_changed', 'The group or channel no longer meets verification requirements');
         await c.query('UPDATE chats SET is_verified = TRUE WHERE id = $1', [req.chat_id]);
+      } else if (req.kind === 'bot') {
+        const target = (await c.query("SELECT user_id FROM bots WHERE user_id=$1 AND owner_id=$2 AND ownership_version=$3 AND status='active' FOR UPDATE",
+          [req.bot_id,req.user_id,req.bot_version])).rows[0];
+        if (!target) throw conflict('eligibility_changed','Bot ownership or status changed');
+        const updated = await c.query("UPDATE users SET is_verified=true WHERE id=$1 AND is_bot AND status='active'",[req.bot_id]);
+        if (!updated.rowCount) throw conflict('eligibility_changed','Bot unavailable');
       } else if (req.kind === 'person') {
         await c.query('UPDATE users SET is_verified = TRUE WHERE id = $1', [req.user_id]);
       } else {
@@ -563,11 +570,11 @@ async function adminDecide(admin, idRaw, body = {}, ip) {
     return req;
   });
   if (approve && r.kind === 'chat') await require('./chat.service').emitUpdated(r.chat_id).catch(() => null);
-  if (approve && r.kind !== 'chat') require('../bus').emit('user:updated', { userId: r.user_id });
+  if (approve && r.kind !== 'chat') require('../bus').emit('user:updated', { userId: r.kind === 'bot' ? r.bot_id : r.user_id });
   await sysChat(r.user_id).then(({ chat }) => sys().say('verify', chat,
     approve
-      ? ['🎉 **Verification approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${KINDS[r.kind].label}`, '', 'Your badge is on now — people will see it on your profile.', ...(note ? ['', `💬 ${note}`] : [])].join('\n')
-      : ['**Verification not approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${KINDS[r.kind].label}`, '', `💬 **Reason:** ${note}`, '', 'Check the current eligibility requirements before applying again.'].join('\n'))).catch(() => null);
+      ? ['🎉 **Verification approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${kindLabel(r.kind)}`, '', r.kind === 'bot' ? 'Your bot is verified. Manage its listing in Developer Console.' : 'Your badge is on now — people will see it on your profile.', ...(note ? ['', `💬 ${note}`] : [])].join('\n')
+      : ['**Verification not approved**', DIV, `**Reference:** ${ref(r)}`, `**Type:** ${kindLabel(r.kind)}`, '', `💬 **Reason:** ${note}`, '', 'Check the current eligibility requirements before applying again.'].join('\n'))).catch(() => null);
   return { ok: true };
 }
 

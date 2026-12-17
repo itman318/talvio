@@ -282,6 +282,10 @@ function translate(method, p) {
 
 /** Runs a v2 method for the bot with this key. */
 async function call(key, method, params = {}, file = null) {
+  if (method === 'invoice.create' || method === 'invoice.get') {
+    const bot = await botService.authenticate(key);
+    return require('./botplatform.service').invoice(bot, method, params);
+  }
   if (method === 'file.get') {
     const b = await botService.authenticate(key);
     const m = await require('./media.service').getAccessible(b.user_id, params.file); // eslint-disable-line global-require

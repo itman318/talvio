@@ -1669,3 +1669,36 @@ BEGIN
   END LOOP;
   RETURN n;
 END $$ LANGUAGE plpgsql;
+
+-- Developer Console, store and native coin invoices
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS store_category VARCHAR(32);
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS accept_coins BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS ownership_version INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE verify_requests ADD COLUMN IF NOT EXISTS bot_id BIGINT REFERENCES bots(user_id) ON DELETE SET NULL;
+ALTER TABLE verify_requests ADD COLUMN IF NOT EXISTS bot_version INTEGER;
+ALTER TABLE verify_requests DROP CONSTRAINT IF EXISTS verify_requests_kind_check;
+ALTER TABLE verify_requests ADD CONSTRAINT verify_requests_kind_check CHECK (kind IN ('person','business','chat','bot'));
+CREATE UNIQUE INDEX IF NOT EXISTS bot_review_pending ON verify_requests(bot_id) WHERE status='open' AND kind='bot';
+
+CREATE TABLE IF NOT EXISTS bot_activity_daily (
+  bot_id BIGINT NOT NULL REFERENCES bots(user_id) ON DELETE CASCADE,
+  day DATE NOT NULL DEFAULT (now() AT TIME ZONE 'UTC')::date,
+  launches BIGINT NOT NULL DEFAULT 0,
+  submissions BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (bot_id, day)
+);
+CREATE TABLE IF NOT EXISTS bot_invoices (
+  id UUID PRIMARY KEY,
+  bot_id BIGINT NOT NULL REFERENCES bots(user_id),
+  owner_id BIGINT NOT NULL REFERENCES users(id),
+  bot_version INTEGER NOT NULL,
+  buyer_id BIGINT NOT NULL REFERENCES users(id),
+  reference VARCHAR(64) NOT NULL,
+  title VARCHAR(100) NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount BETWEEN 1 AND 100000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '30 minutes',
+  paid_at TIMESTAMPTZ,
+  UNIQUE(bot_id,bot_version,reference)
+);
+CREATE INDEX IF NOT EXISTS bot_invoice_recent ON bot_invoices(bot_id,created_at DESC);
