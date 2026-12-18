@@ -273,7 +273,7 @@ function translate(method, p) {
     case 'commands.clear':
       return ['commands.delete', {}, () => true];
     case 'conversation.get':
-      return ['chats.get', { chat_id: p.to }, (r) => ({ ...conversation(r), description: r.description || '' })];
+      return ['chats.get', { chat_id: p.to }, (r) => ({ ...conversation(r), description: r.description || '', ...(r.permissions ? { permissions: r.permissions } : {}), ...(r.invite_link ? { invite_link: r.invite_link } : {}) })];
     case 'conversation.member':
       return ['chats.member', { chat_id: p.to, user_id: p.person }, (r) => ({ role: { creator: 'owner', administrator: 'admin', member: 'member' }[r.status] || 'not_member', person: person(r.user), ...(r.rights ? { rights: r.rights, editable: r.can_be_edited } : {}) })];
     case 'conversation.size':

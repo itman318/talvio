@@ -101,7 +101,7 @@ test('getMe, bad token, unknown method', async () => {
     assert.equal(typeof me[k], 'boolean', k);
   }
   await assert.rejects(classic.call('123:abcdefghijklmnopqrstuvwxyz', 'getMe', {}), (e) => classic.errorBody(e).status === 401);
-  await assert.rejects(classic.call(TOKEN, 'sendDice', {}), (e) => {
+  await assert.rejects(classic.call(TOKEN, 'sendGame', {}), (e) => {
     const { status, body } = classic.errorBody(e);
     assert.equal(status, 404);
     assert.equal(body.ok, false);
@@ -673,17 +673,17 @@ test('Bots manage invite links, group photo and member permissions (native and C
 test('Bots share and move a live location, roll a dice and send a round video', async () => {
   const native = require('../src/services/botv2.service');
   const key = classic.toHushaviaToken(TOKEN);
-  const live = await native.call(key, 'place.send', { to: U.id, lat: 24.86, lng: 67.0, live_minutes: 20 });
+  const live = await native.call(key, 'place.send', { to: CHAT.id, lat: 24.86, lng: 67.0, live_minutes: 20 });
   assert.ok(live.place.live_until);
   assert.ok(new Date(live.place.live_until) - Date.now() > 59 * 60 * 1000, 'rounded up to an hour');
-  const moved = await native.call(key, 'place.update', { to: U.id, message: live.id, lat: 24.9, lng: 67.1, heading: 90 });
+  const moved = await native.call(key, 'place.update', { to: CHAT.id, message: live.id, lat: 24.9, lng: 67.1, heading: 90 });
   assert.equal(moved.place.lat, 24.9);
-  const stopped = await native.call(key, 'place.stop', { to: U.id, message: live.id });
+  const stopped = await native.call(key, 'place.stop', { to: CHAT.id, message: live.id });
   assert.ok(new Date(stopped.place.live_until) <= new Date(Date.now() + 1000));
-  await assert.rejects(native.call(key, 'place.update', { to: U.id, message: live.id, lat: 1, lng: 1 }), { status: 400 });
+  await assert.rejects(native.call(key, 'place.update', { to: CHAT.id, message: live.id, lat: 1, lng: 1 }), { status: 400 });
   // a place that isn't live can't be moved
-  const still = await native.call(key, 'place.send', { to: U.id, lat: 1, lng: 1 });
-  await assert.rejects(native.call(key, 'place.update', { to: U.id, message: still.id, lat: 2, lng: 2 }), { status: 404 });
+  const still = await native.call(key, 'place.send', { to: CHAT.id, lat: 1, lng: 1 });
+  await assert.rejects(native.call(key, 'place.update', { to: CHAT.id, message: still.id, lat: 2, lng: 2 }), { status: 404 });
   // Classic
   const tg = await classic.call(TOKEN, 'sendLocation', { chat_id: U.id, latitude: 1, longitude: 2, live_period: 900 });
   assert.equal(tg.location.live_period, 900);
@@ -693,7 +693,7 @@ test('Bots share and move a live location, roll a dice and send a round video', 
 
   const seen = new Set();
   for (let i = 0; i < 12; i += 1) { // under the 30 a minute a bot may send in one chat
-    const d = await native.call(key, 'dice.send', { to: U.id });
+    const d = await native.call(key, 'dice.send', { to: CHAT.id });
     assert.equal(d.dice.emoji, '🎲');
     assert.ok(d.dice.value >= 1 && d.dice.value <= 6);
     assert.equal(d.text, `🎲 ${d.dice.value}`);
@@ -702,13 +702,13 @@ test('Bots share and move a live location, roll a dice and send a round video', 
   assert.ok(seen.size >= 2, 'values vary');
   const ball = await classic.call(TOKEN, 'sendDice', { chat_id: U.id, emoji: '⚽' });
   assert.ok(ball.dice.value >= 1 && ball.dice.value <= 5);
-  await assert.rejects(native.call(key, 'dice.send', { to: U.id, emoji: '🍕' }), { status: 400 });
+  await assert.rejects(native.call(key, 'dice.send', { to: CHAT.id, emoji: '🍕' }), { status: 400 });
 
   const dir = path.join(config.uploadDir, 'bot-media');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `round-${Date.now()}.mp4`);
   fs.writeFileSync(file, 'test');
-  const round = await native.call(key, 'message.round_video', { to: U.id }, { path: file, originalname: 'r.mp4', mimetype: 'video/mp4', size: 4 });
+  const round = await native.call(key, 'message.round_video', { to: CHAT.id }, { path: file, originalname: 'r.mp4', mimetype: 'video/mp4', size: 4 });
   assert.equal(round.attachment.kind, 'round_video');
   assert.equal((await db.one('SELECT type FROM messages WHERE id = $1', [round.id])).type, 'video_note');
   const file2 = path.join(dir, `round2-${Date.now()}.mp4`);
