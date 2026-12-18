@@ -1,0 +1,81 @@
+# Publishes the official libraries: Python to PyPI, Node.js to npm.
+#   check — only says whether the name "hushavia" is free / ours and which versions are there
+#   pypi / npm / both — tests, builds and publishes the version in pyproject.toml / package.json
+# PyPI: trusted publishing (no token): pypi.org → Your account → Publishing → pending publisher
+#   project hushavia, owner itman318, repo talvio, workflow publish-sdk.yml, environment pypi.
+# npm: trusted publishing once the package exists; the first version needs the NPM_TOKEN secret
+#   (a granular token for publishing), which should be deleted afterwards.
+name: Publish SDK
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: check, pypi, npm or both
+        default: check
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Name and versions on PyPI and npm
+        run: |
+          py=$(grep -m1 '^version' backend/developers/sdk/python/pyproject.toml | cut -d'"' -f2)
+          js=$(node -p "require('./backend/developers/sdk/js/package.json').version")
+          echo "this repo: python $py · node $js"
+          code=$(curl -s -o /tmp/pypi.json -w '%{http_code}' https://pypi.org/pypi/hushavia/json)
+          if [ "$code" = 404 ]; then echo "PyPI: hushavia is free"; else
+            python3 -c "import json;d=json.load(open('/tmp/pypi.json'));print('PyPI: hushavia exists, versions', sorted(d['releases']), '· author', d['info'].get('author') or '-', '· home', d['info'].get('home_page') or (d['info'].get('project_urls') or {}).get('Homepage'))"; fi
+          code=$(curl -s -o /tmp/npm.json -w '%{http_code}' https://registry.npmjs.org/hushavia)
+          if [ "$code" = 404 ]; then echo "npm: hushavia is free"; else
+            node -e "const d=require('/tmp/npm.json');console.log('npm: hushavia exists, versions', Object.keys(d.versions||{}).join(' '), '· maintainers', (d.maintainers||[]).map(m=>m.name).join(','), '· home', d.homepage||'-')"; fi
+      - name: Tests (no server)
+        run: |
+          cd backend
+          python3 test/e2e/sdk_python_unit.py
+          node test/e2e/sdk_js_unit.cjs
+
+  pypi:
+    needs: check
+    if: inputs.target == 'pypi' || inputs.target == 'both'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cd backend/developers/sdk/python
+          python3 -m pip install -q build
+          python3 -m build --outdir /tmp/dist .
+          ls -la /tmp/dist
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q /tmp/dist/*.whl && /tmp/v/bin/python -c "import hushavia; print('built', hushavia.__version__)"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: /tmp/dist
+
+  npm:
+    needs: check
+    if: inputs.target == 'npm' || inputs.target == 'both'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          cd backend/developers/sdk/js
+          npm pack --dry-run
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc   # the first version
+          fi
+          npm publish --access public --provenance
+          rm -f ~/.npmrc

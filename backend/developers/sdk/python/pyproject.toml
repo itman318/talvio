@@ -19,6 +19,7 @@ classifiers = [
 [project.urls]
 Homepage = "https://developers.hushavia.com"
 Documentation = "https://hushavia.com/developers/#sdk"
+Source = "https://github.com/itman318/talvio/tree/main/backend/developers/sdk/python"
 
 [tool.setuptools]
 packages = ["hushavia"]
