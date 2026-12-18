@@ -486,6 +486,12 @@ async function toBotMessage(m, chatRow, extra = {}, sender = null) {
     if (md) out.video_note = { file_id: String(md.id), file_size: Number(md.size_bytes), length: md.width || 0, duration: md.duration_sec || 0 };
   }
   if (m.meta?.dice) out.dice = { emoji: m.meta.dice.emoji, value: m.meta.dice.value };
+  if (m.type === 'sticker' && m.meta?.sticker?.id) {
+    const st = m.meta.sticker;
+    const pack = st.pack_id ? await db.one('SELECT slug FROM sticker_packs WHERE id = $1', [st.pack_id]) : null;
+    out.sticker = { file_id: `sticker:${st.id}`, emoji: st.emoji || undefined, set_name: pack?.slug || (st.pack_id ? `pack${st.pack_id}` : undefined),
+      pack: st.pack_id || null, type: 'regular', width: 512, height: 512, is_animated: false, is_video: false };
+  }
   if (m.media_id && ['image', 'video', 'voice', 'file'].includes(m.type)) {
     const md = await db.one('SELECT id, mime, size_bytes, original_name, width, height, duration_sec FROM media WHERE id = $1', [m.media_id]);
     if (md) {
@@ -811,6 +817,32 @@ async function sendPoll(bot, p) {
   return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
 }
 
+/** sticker:<id> (what bots get) or a plain id → the sticker id. */
+function stickerIdOf(x) {
+  const m = /^(?:sticker:)?(\d{1,18})$/.exec(String(x ?? '').trim());
+  if (!m) throw badRequest('invalid_input', 'sticker: the sticker id, such as sticker:123');
+  return Number(m[1]);
+}
+/** One of the bot's packs by id or name. owned=false: any public pack (to read it). */
+async function botPack(bot, ref, owned = true) {
+  const s = String(ref ?? '').trim();
+  const p = /^\d+$/.test(s) ? await db.one('SELECT * FROM sticker_packs WHERE id = $1', [Number(s)])
+    : await db.one('SELECT * FROM sticker_packs WHERE slug = $1', [s.toLowerCase()]);
+  if (!p || p.is_disabled || (owned ? Number(p.owner_id) !== Number(bot.user_id) : !(p.is_public || p.is_official || Number(p.owner_id) === Number(bot.user_id)))) {
+    throw badRequest('pack_not_found', owned ? 'Not one of this bot’s sticker packs' : 'Sticker pack not found');
+  }
+  return p;
+}
+async function stickerPackOut(bot, id) {
+  const p = await db.one('SELECT * FROM sticker_packs WHERE id = $1', [id]);
+  const rows = await db.many('SELECT * FROM stickers WHERE pack_id = $1 ORDER BY position, id', [id]);
+  const userService = require('./user.service'); // eslint-disable-line global-require
+  return {
+    pack: Number(p.id), name: p.slug || null, title: p.title, mine: Number(p.owner_id) === Number(bot.user_id),
+    stickers: rows.map((r) => ({ sticker: `sticker:${r.id}`, emoji: r.emoji, url: userService.avatarUrl(r.media_id) })),
+  };
+}
+
 // a game emoji and how many values it has (Telegram's sizes, so Classic bots work unchanged)
 const DICE = { '🎲': 6, '🎯': 6, '🎳': 6, '🏀': 5, '⚽': 5, '🎰': 64 };
 
@@ -895,13 +927,19 @@ function memberInfo(row, chat, actor) {
       (chatService.hasRight(chat, 'add_admins') && Number(row.promoted_by) === Number(actor) && Number(row.id) !== Number(actor));
     if (row.admin_title) result.custom_title = row.admin_title;
   }
+  if (status === 'member' && chat.type === 'group') {
+    const limits = chatService.memberLimits(row);
+    const muted = row.restricted_until && new Date(row.restricted_until) > new Date() ? new Date(row.restricted_until).toISOString() : null;
+    if (muted || Object.keys(limits).some((k) => limits[k] === false)) result.limits = { ...limits, muted_until: muted };
+  }
   return result;
 }
 
 async function getChatMember(bot, p) {
   const chat = await botChat(bot, p.chat_id);
   const row = await db.one(
-    `SELECT u.*, cm.role, cm.admin_rights, cm.admin_title, cm.promoted_by FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = $1 AND cm.user_id = $2`,
+    `SELECT u.*, cm.role, cm.admin_rights, cm.admin_title, cm.promoted_by, cm.member_limits, cm.member_limits_until, cm.restricted_until
+     FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = $1 AND cm.user_id = $2`,
     [chat.id, v.id(p.user_id, 'user_id')],
   );
   if (!row) return { status: 'left' };
@@ -1283,6 +1321,73 @@ async function callMethod(token, method, params = {}, file = null) {
       const minutes = want === 0 ? 0 : [60, 1440, 10080, 525600].find((m) => m >= want) || 525600;
       await chatService.restrictMember(bot.user_id, chat.id, params.user_id, minutes);
       return true;
+    }
+    // ---- what one member may send (needs the right to remove members)
+    case 'chats.limit': {
+      const chat = await botChat(bot, params.chat_id);
+      let limits = params.limits;
+      if (typeof limits === 'string') limits = JSON.parse(limits);
+      return chatService.limitMember(bot.user_id, chat.id, params.user_id, limits, params.minutes);
+    }
+    // ---- sticker packs the bot owns
+    case 'stickers.pack.create': {
+      const sticker = require('./sticker.service'); // eslint-disable-line global-require
+      let slug = null;
+      if (params.name != null) {
+        slug = String(params.name).toLowerCase();
+        if (!/^[a-z0-9_]{1,64}$/.test(slug)) throw badRequest('invalid_input', 'name: letters, digits and _ (up to 64)');
+        if (await db.one('SELECT 1 AS x FROM sticker_packs WHERE slug = $1', [slug])) throw badRequest('name_taken', 'A sticker pack with this name already exists');
+      }
+      const pack = await sticker.createPack(bot.user_id, { title: params.title, is_public: true });
+      if (slug) await db.query('UPDATE sticker_packs SET slug = $2 WHERE id = $1', [pack.id, slug]);
+      return stickerPackOut(bot, pack.id);
+    }
+    case 'stickers.pack.get':
+      return stickerPackOut(bot, (await botPack(bot, params.pack, false)).id);
+    case 'stickers.pack.delete': {
+      const p = await botPack(bot, params.pack);
+      await require('./sticker.service').deletePack(bot.user_id, p.id); // eslint-disable-line global-require
+      return true;
+    }
+    case 'stickers.add': {
+      const p = await botPack(bot, params.pack);
+      if (!file) throw badRequest('file_required', 'upload the sticker image as multipart field "file"');
+      if (!/^image\/(png|webp|gif)$/i.test(file.mimetype || '')) throw badRequest('invalid_media', 'A sticker is a PNG, WebP or GIF image up to 1 MB');
+      const media = await require('./media.service').registerUpload(bot.user_id, file, { kind: 'sticker' }); // eslint-disable-line global-require
+      const st = await require('./sticker.service').addSticker(bot.user_id, p.id, { media_id: media.id, emoji: params.emoji }); // eslint-disable-line global-require
+      return { sticker: `sticker:${st.id}`, emoji: st.emoji, url: st.url };
+    }
+    case 'stickers.remove': {
+      const id = stickerIdOf(params.sticker);
+      const row = await db.one('SELECT s.pack_id FROM stickers s JOIN sticker_packs p ON p.id = s.pack_id WHERE s.id = $1 AND p.owner_id = $2', [id, bot.user_id]);
+      if (!row) throw badRequest('sticker_not_found', 'Not a sticker in one of this bot’s packs');
+      await require('./sticker.service').removeSticker(bot.user_id, row.pack_id, id); // eslint-disable-line global-require
+      return true;
+    }
+    case 'stickers.send': {
+      const chat = await botChat(bot, params.chat_id);
+      const body = { type: 'sticker', sticker_id: stickerIdOf(params.sticker), topic_id: params.message_thread_id, silent: bool(params.disable_notification) };
+      if (params.client_id) body.client_id = sha256(`${chat.id}:${String(params.client_id)}`);
+      if (params.reply_to_message_id) body.reply_to_id = params.reply_to_message_id;
+      const msg = await require('./message.service').sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(params.reply_markup, bot.username) }); // eslint-disable-line global-require
+      return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
+    }
+    // ---- a person's profile photo, as that person lets strangers see it
+    case 'users.photos': {
+      const id = v.id(params.user_id, 'user_id');
+      // only people the bot knows: they started it, or share a group or channel with it
+      const known = await db.one(
+        `SELECT 1 AS x FROM chat_members a JOIN chat_members b ON b.chat_id = a.chat_id WHERE a.user_id = $1 AND b.user_id = $2 LIMIT 1`,
+        [bot.user_id, id],
+      );
+      if (!known) throw badRequest('user_not_found', 'The bot can see photos only of people who started it or share a group with it');
+      const users = await require('./user.service').getUsersMap(bot.user_id, [id]); // eslint-disable-line global-require
+      const u = users.get(id);
+      const row = await db.one('SELECT avatar_media_id FROM users WHERE id = $1', [id]);
+      if (!u || !u.avatar_url || !row?.avatar_media_id) return { total: 0, photos: [] };
+      const md = await db.one('SELECT id, width, height, size_bytes FROM media WHERE id = $1', [row.avatar_media_id]);
+      if (!md) return { total: 0, photos: [] };
+      return { total: 1, photos: [{ file_id: String(md.id), width: md.width || 640, height: md.height || 640, file_size: Number(md.size_bytes), url: u.avatar_url }] };
     }
     // ---- invite links (needs the right to invite people)
     case 'chats.invite.create': {

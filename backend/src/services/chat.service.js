@@ -23,7 +23,7 @@ async function requireMember(chatIdRaw, userId, client = null) {
   const chatId = v.id(chatIdRaw, 'chat_id');
   const sql = `SELECT c.*, cm.role AS my_role, cm.cleared_before_id, cm.last_read_message_id,
             cm.admin_rights AS my_rights, cm.restricted_until AS my_restricted_until, cm.joined_at AS my_joined_at,
-            cm.captcha_until AS my_captcha_until
+            cm.captcha_until AS my_captcha_until, cm.member_limits AS my_limits, cm.member_limits_until AS my_limits_until
      FROM chats c JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = $2
      WHERE c.id = $1`;
   const args = [chatId, userId];
@@ -820,6 +820,51 @@ async function restrictMember(actorId, chatIdRaw, targetIdRaw, minutesRaw) {
   return { ok: true };
 }
 
+const LIMIT_KEYS = ['media', 'voice', 'polls', 'stickers', 'links'];
+
+/**
+ * What one member may not send: { media, voice, polls, stickers, links } (false = not allowed), for
+ * minutes (0 / none = until lifted). All allowed again lifts it. Needs the right to remove members.
+ */
+async function limitMember(actorId, chatIdRaw, targetIdRaw, limitsRaw, minutesRaw) {
+  const chat = await requireMember(chatIdRaw, actorId);
+  requireRight(chat, 'ban_users');
+  if (chat.type !== 'group') throw badRequest('invalid_input', 'Limits are for groups');
+  const targetId = v.id(targetIdRaw, 'user_id');
+  const raw = limitsRaw && typeof limitsRaw === 'object' && !Array.isArray(limitsRaw) ? limitsRaw : null;
+  if (!raw) throw badRequest('invalid_input', `limits: an object with ${LIMIT_KEYS.join(', ')}`);
+  const unknown = Object.keys(raw).filter((k) => !LIMIT_KEYS.includes(k));
+  if (unknown.length) throw badRequest('invalid_input', `Unknown limit: ${unknown.join(', ')}`);
+  const minutes = minutesRaw == null || minutesRaw === '' ? 0 : Number(minutesRaw);
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 525600) throw badRequest('invalid_input', 'minutes: 0 (until lifted) to 525600');
+  const target = await db.one('SELECT role, member_limits FROM chat_members WHERE chat_id = $1 AND user_id = $2', [chat.id, targetId]);
+  if (!target) throw notFound('member_not_found', 'This user is not in the group');
+  if (target.role !== 'member') throw forbidden('not_allowed', 'Admins can’t be limited');
+  const merged = { ...(target.member_limits || {}) };
+  for (const k of Object.keys(raw)) {
+    if (v.bool(raw[k], k) === false) merged[k] = false;
+    else delete merged[k];
+  }
+  const any = Object.keys(merged).length > 0;
+  await db.query(
+    `UPDATE chat_members SET member_limits = $3,
+       member_limits_until = CASE WHEN $3::jsonb IS NOT NULL AND $4::int > 0 THEN now() + make_interval(mins => $4::int) END
+     WHERE chat_id = $1 AND user_id = $2`,
+    [chat.id, targetId, any ? JSON.stringify(merged) : null, minutes],
+  );
+  await logEvent(chat.id, actorId, any ? 'member_limited' : 'member_unlimited', targetId, any ? { limits: merged, minutes } : null);
+  bus.emit('chat:updated', { chatId: chat.id, memberIds: [targetId] });
+  return memberLimits(await db.one('SELECT member_limits, member_limits_until FROM chat_members WHERE chat_id = $1 AND user_id = $2', [chat.id, targetId]));
+}
+
+/** One member's switches (true = may send), from their chat_members row. */
+function memberLimits(row) {
+  const until = row.member_limits_until ? new Date(row.member_limits_until) : null;
+  const on = row.member_limits && (!until || until > new Date()) ? row.member_limits : {};
+  const out = Object.fromEntries(LIMIT_KEYS.map((k) => [k, on[k] !== false]));
+  return { ...out, until: Object.keys(on).length && until ? until.toISOString() : null };
+}
+
 /** Admin log: who did what (newest first). */
 async function listEvents(userId, chatIdRaw, query = {}) {
   const chat = await requireMember(chatIdRaw, userId);
@@ -1535,6 +1580,8 @@ module.exports = {
   requireRight,
   logEvent,
   restrictMember,
+  limitMember,
+  memberLimits,
   listEvents,
   setDraft,
   directory,

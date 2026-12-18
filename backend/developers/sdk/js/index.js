@@ -85,6 +85,7 @@ class Message {
     this.conversation = new Conversation(d.conversation || {}); this.author = new Person(d.author || {});
     this.text = d.text || ''; this.replyTo = d.reply_to || null; this.topic = d.topic || null;
     this.album = d.album || null; this.attachment = d.attachment || null; this.place = d.place || null; this.sentAt = d.sent_at || null;
+    this.dice = d.dice || null; this.sticker = d.sticker || null;
     this.command = null; this.args = '';
     if (this.text.startsWith('/')) {
       const [head, ...rest] = this.text.split(' ');
@@ -180,7 +181,7 @@ class Bot extends require('./methods') {
     const safe = ['profile.get', 'commands.get', 'hook.status', 'file.get', 'invoice.get', 'message.send',
       'message.photo', 'message.file', 'invoice.create', 'invoice.refund'].includes(method);
     for (let attempt = 1; ; attempt += 1) {
-      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.5.0' };
+      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.6.0' };
       if (file) body = await multipart(clean, file, headers);
       else { body = JSON.stringify(clean); headers['Content-Type'] = 'application/json'; }
       let r;
@@ -287,6 +288,20 @@ class Bot extends require('./methods') {
   revokeInvite(to, link) { return this.call('invite.revoke', { to, link }); }
   /** A new main link; the old one stops working. */
   newPrimaryInvite(to) { return this.call('invite.primary', { to }); }
+  /** What one member may send: { media, voice, polls, stickers, links } (false = not allowed); { minutes } (0 = until lifted). */
+  limit(to, person, switches, o = {}) { return this.call('member.limit', { to, person, ...switches, minutes: o.minutes ?? 0 }); }
+  /** A person's profile photo, if they let others see it. Only for people who started the bot or share a group with it. */
+  profilePhotos(person) { return this.call('person.photos', { person }); }
+  // sticker packs
+  /** A sticker pack owned by the bot; name (optional): letters, digits and _ */
+  createStickerPack(title, name) { return this.call('sticker.pack.create', { title, name }); }
+  stickerPack(pack) { return this.call('sticker.pack.get', { pack }); }
+  deleteStickerPack(pack) { return this.call('sticker.pack.delete', { pack }); }
+  /** A PNG, WebP or GIF up to 1 MB (512×512 looks best). */
+  addSticker(pack, image, emoji = '🙂', o = {}) { return this.call('sticker.add', { pack, emoji }, this._file(image, o.filename || 'sticker.png')); }
+  removeSticker(sticker) { return this.call('sticker.remove', { sticker }); }
+  /** sticker: the id from a pack ('sticker:123'), or msg.sticker.sticker from a message. */
+  sendSticker(to, sticker, o = {}) { return this.call('sticker.send', { to, sticker, buttons: buttons(o.buttons), client_id: o.clientId }); }
   sendContact(to, name, { phone, email } = {}) { return this.call('contact.send', { to, name, phone, email }); }
   typing(to, activity = 'typing') { return this.call('activity.show', { to, activity }); }
   /** { start: 'Begin', help: 'How it works' } or [{ name, about }] */
@@ -556,5 +571,5 @@ module.exports = {
   TestBot, ...require("./tools"),
   Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin,
   Router: R.Router, F: R.F, Filter: R.Filter, and: R.and, or: R.or, not: R.not, states: R.states,
-  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.5.0',
+  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.6.0',
 };

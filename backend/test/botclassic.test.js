@@ -670,6 +670,90 @@ test('Bots manage invite links, group photo and member permissions (native and C
   await classic.call(TOKEN, 'deleteChatPhoto', { chat_id });
 });
 
+test('Bots limit one member, make sticker packs and read profile photos', async () => {
+  const native = require('../src/services/botv2.service');
+  const key = classic.toHushaviaToken(TOKEN);
+  const M = await signup('+923290000081', 'Mira');
+  const g = (await chats.createGroup(OWNER.id, { title: 'Limits', member_ids: [U.id, M.id, BOT_ID] })).chat;
+  const call = (method, args = {}, file = null) => native.call(key, method, { to: g.id, ...args }, file);
+  await assert.rejects(call('member.limit', { person: M.id, links: false }), { status: 403 }); // not an admin yet
+  await chats.setMemberRole(OWNER.id, g.id, BOT_ID, 'admin', { rights: { ban_users: true } });
+  const lim = await call('member.limit', { person: M.id, links: false, media: false, minutes: 60 });
+  assert.equal(lim.links, false);
+  assert.equal(lim.media, false);
+  assert.equal(lim.polls, true);
+  assert.ok(new Date(lim.until) > new Date());
+  // only Mira is limited
+  await assert.rejects(messages.sendMessage(M.id, g.id, { type: 'text', text: 'buy at https://example.com' }), /stopped you from sending links/);
+  await messages.sendMessage(M.id, g.id, { type: 'text', text: 'plain words are fine' });
+  await messages.sendMessage(U.id, g.id, { type: 'text', text: 'my link https://example.com' });
+  const info = await call('conversation.member', { person: M.id });
+  assert.equal(info.limits.links, false);
+  await assert.rejects(call('member.limit', { person: OWNER.id, links: false }), { status: 403 }); // not an admin
+  await assert.rejects(call('member.limit', { person: M.id, dance: false }), { status: 400 });
+  // everything allowed lifts it
+  const lifted = await call('member.limit', { person: M.id, links: true, media: true });
+  assert.equal(lifted.links, true);
+  assert.equal(lifted.until, null);
+  await messages.sendMessage(M.id, g.id, { type: 'text', text: 'now https://example.com' });
+  // Classic: restrictChatMember with can_send_* fields, then getChatMember says "restricted"
+  const chat_id = classic.toGroupId(g.id);
+  await classic.call(TOKEN, 'restrictChatMember', { chat_id, user_id: M.id, permissions: JSON.stringify({ can_send_polls: false, can_add_web_page_previews: false }) });
+  const tg = await classic.call(TOKEN, 'getChatMember', { chat_id, user_id: M.id });
+  assert.equal(tg.status, 'restricted');
+  assert.equal(tg.can_send_messages, true);
+  assert.equal(tg.can_send_polls, false);
+  assert.equal(tg.can_add_web_page_previews, false);
+  assert.equal(tg.until_date, 0);
+  await classic.call(TOKEN, 'restrictChatMember', { chat_id, user_id: M.id, permissions: JSON.stringify({ can_send_messages: true }) });
+  assert.equal((await classic.call(TOKEN, 'getChatMember', { chat_id, user_id: M.id })).status, 'member');
+
+  // sticker packs
+  const dir = path.join(config.uploadDir, 'test');
+  fs.mkdirSync(dir, { recursive: true });
+  const pixel = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ff1f0003030200ef9a4f1e0000000049454e44ae426082', 'hex');
+  const png = () => { const f = path.join(dir, `st-${Date.now()}-${Math.random()}.png`); fs.writeFileSync(f, pixel); return { path: f, size: pixel.length, mimetype: 'image/png', originalname: 's.png' }; };
+  const pack = await native.call(key, 'sticker.pack.create', { title: 'Gold moods', name: 'gold_moods' });
+  assert.equal(pack.name, 'gold_moods');
+  await assert.rejects(native.call(key, 'sticker.pack.create', { title: 'Again', name: 'gold_moods' }), { status: 400 });
+  const st = await native.call(key, 'sticker.add', { pack: 'gold_moods', emoji: '🔥' }, png());
+  assert.match(st.sticker, /^sticker:\d+$/);
+  await assert.rejects(native.call(key, 'sticker.add', { pack: pack.pack }, { ...png(), mimetype: 'text/plain' }), { status: 400 });
+  const sent = await native.call(key, 'sticker.send', { to: CHAT.id, sticker: st.sticker });
+  assert.equal(sent.sticker.sticker, st.sticker);
+  assert.equal(sent.sticker.pack, pack.pack);
+  assert.equal((await native.call(key, 'sticker.pack.get', { pack: pack.pack })).stickers.length, 1);
+  // someone else's pack can't be changed
+  const other = await require('../src/services/sticker.service').createPack(U.id, { title: 'Mine' });
+  await assert.rejects(native.call(key, 'sticker.add', { pack: other.id }, png()), { status: 400 });
+  // Classic names
+  await classic.call(TOKEN, 'createNewStickerSet', { user_id: U.id, name: 'tg_set_by_xau_signals_bot', title: 'TG set', stickers: JSON.stringify([{ sticker: 'attach://a', emoji_list: ['😀'] }]) }, { a: png() });
+  const set = await classic.call(TOKEN, 'getStickerSet', { name: 'tg_set_by_xau_signals_bot' });
+  assert.equal(set.stickers.length, 1);
+  assert.equal(set.stickers[0].emoji, '😀');
+  const tgSent = await classic.call(TOKEN, 'sendSticker', { chat_id: U.id, sticker: set.stickers[0].file_id });
+  assert.equal(tgSent.sticker.file_id, set.stickers[0].file_id);
+  await classic.call(TOKEN, 'deleteStickerFromSet', { sticker: set.stickers[0].file_id });
+  assert.equal((await classic.call(TOKEN, 'getStickerSet', { name: 'tg_set_by_xau_signals_bot' })).stickers.length, 0);
+  await classic.call(TOKEN, 'deleteStickerSet', { name: 'tg_set_by_xau_signals_bot' });
+  await native.call(key, 'sticker.pack.delete', { pack: pack.pack });
+
+  // profile photos: only of people the bot knows, as they let others see them
+  const avatar = await require('../src/services/media.service').registerUpload(U.id, png(), { kind: 'avatar' });
+  await db.query('UPDATE users SET avatar_media_id = $2 WHERE id = $1', [U.id, avatar.id]);
+  const photos = await native.call(key, 'person.photos', { person: U.id });
+  assert.equal(photos.total, 1);
+  assert.equal(photos.photos[0].file_id, String(avatar.id));
+  await db.query("UPDATE users SET privacy_avatar = 'nobody' WHERE id = $1", [U.id]);
+  assert.equal((await native.call(key, 'person.photos', { person: U.id })).total, 0);
+  await db.query("UPDATE users SET privacy_avatar = 'everyone' WHERE id = $1", [U.id]);
+  const stranger = await signup('+923290000082', 'Stranger');
+  await assert.rejects(native.call(key, 'person.photos', { person: stranger.id }), { status: 400 });
+  const tgPhotos = await classic.call(TOKEN, 'getUserProfilePhotos', { user_id: U.id });
+  assert.equal(tgPhotos.total_count, 1);
+  assert.equal(tgPhotos.photos[0][0].file_id, String(avatar.id));
+});
+
 test('Bots share and move a live location, roll a dice and send a round video', async () => {
   const native = require('../src/services/botv2.service');
   const key = classic.toHushaviaToken(TOKEN);

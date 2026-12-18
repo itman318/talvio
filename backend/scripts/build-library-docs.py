@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "developers" / "library"
-VERSION = "0.5"
+VERSION = "0.6"
 _ids = {}
 
 
@@ -307,7 +307,7 @@ bot.catch((error, event) => console.error('failed:', event.kind, error));
 </section>"""
 
 
-@page("sending", "Sending messages", "Guides", "send photo file video audio voice album poll place contact typing edit delete pin forward react buttons keyboard menu live location dice round video")
+@page("sending", "Sending messages", "Guides", "send photo file video audio voice album poll place contact typing edit delete pin forward react buttons keyboard menu live location dice round video sticker pack")
 def _():
     return f"""
 <section>
@@ -419,6 +419,23 @@ console.log(roll.dice.value);               // Hushavia picks it: nobody can cho
 
 await bot.sendRoundVideo(chat, 'hello.mp4'); // up to 60 seconds, square looks best
 ''')}
+{h2("Sticker packs", "stickers")}
+{tabs('''
+pack = await bot.create_sticker_pack("Gold moods", name="gold_moods")
+s = await bot.add_sticker(pack["pack"], "bull.png", "🐂")      # PNG, WebP or GIF up to 1 MB
+await bot.send_sticker(chat, s["sticker"])
+
+@bot.message(F.sticker)
+async def got_sticker(msg):
+    await msg.reply("Nice one: " + (msg.sticker["emoji"] or ""))
+''', '''
+const pack = await bot.createStickerPack('Gold moods', 'gold_moods');
+const s = await bot.addSticker(pack.pack, 'bull.png', '🐂');    // PNG, WebP or GIF up to 1 MB
+await bot.sendSticker(chat, s.sticker);
+
+bot.message(F.sticker, (msg) => msg.reply('Nice one: ' + (msg.sticker.emoji || '')));
+''')}
+<p>Anyone who gets a sticker can open its pack and add it. {c("sticker_pack(pack)")} lists the stickers; {c("remove_sticker")} and {c("delete_sticker_pack")} clean up.</p>
 {h2("Changing messages", "change")}
 {tabs('''
 sent = await bot.send(chat, "Waiting…")
@@ -811,7 +828,7 @@ app.listen(8080);
 </section>"""
 
 
-@page("groups", "Groups and channels", "Guides", "admin ban mute promote demote join request members leave invite link photo title permissions")
+@page("groups", "Groups and channels", "Guides", "admin ban mute promote demote join request members leave invite link photo title permissions limit restrict profile photos")
 def _():
     return f"""
 <section>
@@ -869,6 +886,28 @@ const perms = await bot.setPermissions(group, { links: false, media: false });
     ["links", "Messages with links"],
 ])}
 <p>Only the switches you pass change. Admins can always send everything.</p>
+{h2("Limits for one member", "limits")}
+<p>Stop one person from sending some things, for a while or until you lift it. Needs the <code>ban_users</code> right.</p>
+{tabs('''
+await bot.limit(group, person, links=False, media=False, minutes=60)   # minutes=0: until lifted
+info = await bot.member(group, person)     # info["limits"]: their switches and "until"
+await bot.limit(group, person, links=True, media=True)                 # all allowed again lifts it
+''', '''
+await bot.limit(group, person, { links: false, media: false }, { minutes: 60 }); // 0: until lifted
+const info = await bot.member(group, person);    // info.limits: their switches and until
+await bot.limit(group, person, { links: true, media: true });                 // all allowed again lifts it
+''')}
+<p>Mute ({c("bot.mute")}) stops everything; a limit stops only what you choose.</p>
+{h2("Profile photos", "photos")}
+{tabs('''
+r = await bot.profile_photos(person)
+if r["total"]:
+    url = r["photos"][0]["url"]
+''', '''
+const r = await bot.profilePhotos(person);
+if (r.total) console.log(r.photos[0].url);
+''')}
+<p>Only for people who started the bot or share a group with it, and only when their privacy settings let others see the photo.</p>
 {h2("Invite links", "invites")}
 <p>These need the <code>invite_users</code> right. Give each place you share the group its own link, so you can see where people came from.</p>
 {tabs('''
@@ -1090,6 +1129,9 @@ REFERENCE = [
     ("update_place(to, message, lat, lng) · stop_place(to, message)", "updatePlace(to, message, lat, lng) · stopPlace(to, message)", "place.update · place.stop", "Move or stop a live location"),
     ("send_dice(to, emoji)", "sendDice(to, emoji)", "dice.send", "A dice or game emoji with a random value"),
     ("send_round_video(to, file)", "sendRoundVideo(to, file)", "message.round_video", "A round video message"),
+    ("send_sticker(to, sticker)", "sendSticker(to, sticker)", "sticker.send", "A sticker from a pack"),
+    ("create_sticker_pack(title, name) · sticker_pack(pack) · delete_sticker_pack(pack)", "createStickerPack(title, name) · stickerPack(pack) · deleteStickerPack(pack)", "sticker.pack.create · .get · .delete", "The bot's sticker packs"),
+    ("add_sticker(pack, image, emoji) · remove_sticker(sticker)", "addSticker(pack, image, emoji) · removeSticker(sticker)", "sticker.add · sticker.remove", "Stickers in a pack"),
     ("send_contact(to, name, phone=, email=)", "sendContact(to, name, { phone, email })", "contact.send", "A contact card"),
     ("typing(to, activity)", "typing(to, activity)", "activity.show", "\"typing…\" and similar"),
     ("edit(to, message, text, buttons=)", "edit(to, message, text, { buttons })", "message.edit", "Change a message's text"),
@@ -1112,6 +1154,8 @@ REFERENCE = [
     ("promote(to, person, rights) · demote(to, person)", "promote(to, person, rights) · demote(to, person)", "member.promote · member.demote", "Make or unmake an admin"),
     ("answer_join(to, person, approve)", "answerJoin(to, person, approve)", "join.answer", "Accept or decline a join request"),
     ("leave(to)", "leave(to)", "conversation.leave", "The bot leaves"),
+    ("limit(to, person, minutes=, **switches)", "limit(to, person, switches, { minutes })", "member.limit", "What one member may send"),
+    ("profile_photos(person)", "profilePhotos(person)", "person.photos", "A person's profile photo"),
     ("set_title(to, title) · set_description(to, text)", "setTitle(to, title) · setDescription(to, text)", "conversation.title · conversation.description", "Rename, describe"),
     ("set_photo(to, photo) · remove_photo(to)", "setPhoto(to, photo) · removePhoto(to)", "conversation.photo", "The group photo"),
     ("set_permissions(to, **switches)", "setPermissions(to, switches)", "conversation.permissions", "What members may send"),

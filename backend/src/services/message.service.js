@@ -804,10 +804,14 @@ async function assertGroupRules(userId, chat, prepared) {
   if (chat.type !== 'group' || chatService.ADMIN_ROLES.includes(chat.my_role)) return;
   if (chat.my_captcha_until) throw forbidden('verify_first', 'Tap “I’m not a robot” in the group first');
   const perms = chat.member_perms || {};
+  // limits an admin or a bot set for this one member (until a time, or until lifted)
+  const own = chat.my_limits && (!chat.my_limits_until || new Date(chat.my_limits_until) > new Date()) ? chat.my_limits : {};
   const text = String(prepared.text || '');
   const kind = permOf(prepared);
   if (kind && perms[kind] === false) throw forbidden('no_permission', `Members can’t send ${PERM_LABELS[kind]} in this group`);
+  if (kind && own[kind] === false) throw forbidden('no_permission', `An admin stopped you from sending ${PERM_LABELS[kind]} in this group`);
   if ((perms.links === false || chat.anti_links) && LINK_RE.test(text)) throw forbidden('no_links', 'Links aren’t allowed in this group');
+  if (own.links === false && LINK_RE.test(text)) throw forbidden('no_links', 'An admin stopped you from sending links in this group');
   const words = Array.isArray(chat.banned_words) ? chat.banned_words : [];
   if (words.length && text) {
     const low = text.toLowerCase();

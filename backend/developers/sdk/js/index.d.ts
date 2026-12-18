@@ -8,6 +8,7 @@ export class Conversation { id: number; kind: 'direct' | 'group' | 'channel'; ti
 export class Message {
   id: number; conversation: Conversation; author: Person; text: string; command: string | null; args: string;
   album: string | null; replyTo: number | null; topic: number | null; attachment: { kind: string; file_id: string; size?: number; mime?: string; name?: string | null } | null;
+  place: { lat: number; lng: number; live_until?: string } | null; dice: { emoji: string; value: number } | null; sticker: { sticker: string; emoji: string | null; pack: number | null } | null;
   readonly chatId: number; raw: any; readonly state: StateContext; [extra: string]: any;
   reply(text: string, options?: SendOptions): Promise<any>;
   answer(text: string, options?: SendOptions): Promise<any>;
@@ -110,6 +111,14 @@ export class Bot extends Router {
   invites(to: number): Promise<{ primary: string | null; links: InviteLink[] }>;
   revokeInvite(to: number, link: string): Promise<InviteLink>;
   newPrimaryInvite(to: number): Promise<{ link: string }>;
+  limit(to: number, person: number, switches: Partial<MemberPermissions>, o?: { minutes?: number }): Promise<MemberPermissions & { until: string | null }>;
+  profilePhotos(person: number): Promise<{ total: number; photos: { file_id: string; url: string; width: number; height: number }[] }>;
+  createStickerPack(title: string, name?: string): Promise<StickerPack>;
+  stickerPack(pack: number | string): Promise<StickerPack>;
+  deleteStickerPack(pack: number | string): Promise<boolean>;
+  addSticker(pack: number | string, image: string | Buffer, emoji?: string, o?: { filename?: string }): Promise<{ sticker: string; emoji: string; url: string }>;
+  removeSticker(sticker: string): Promise<boolean>;
+  sendSticker(to: number, sticker: string, o?: { buttons?: any; clientId?: string }): Promise<any>;
   sendContact(to: number, name: string, o?: { phone?: string; email?: string }): Promise<any>;
   typing(to: number, activity?: 'typing' | 'photo' | 'video' | 'file' | 'voice' | 'sticker'): Promise<any>;
   setCommands(cmds: Record<string, string> | { name: string; about: string }[]): Promise<any>;
@@ -155,3 +164,4 @@ export class TestBot extends Bot {
 }
 export interface MemberPermissions { media: boolean; voice: boolean; polls: boolean; stickers: boolean; links: boolean }
 export interface InviteLink { link: string; name: string | null; joined: number; limit: number | null; expires_at: string | null; revoked: boolean; expired: boolean }
+export interface StickerPack { pack: number; name: string | null; title: string; mine: boolean; stickers: { sticker: string; emoji: string; url: string }[] }

@@ -233,6 +233,39 @@ class Bot(Methods, Router):
         """A new main link; the old one stops working. Returns {link}."""
         return await self.call("invite.primary", to=to)
 
+    async def limit(self, to, person, *, minutes=0, **switches):
+        """What one member may send: media, voice, polls, stickers, links (False = not allowed), for minutes
+        (0 = until lifted). All True lifts it. Returns their switches and "until"."""
+        return await self.call("member.limit", to=to, person=person, minutes=minutes, **switches)
+
+    async def profile_photos(self, person):
+        """A person's profile photo, if they let others see it: {total, photos: [{file_id, url, width, height}]}.
+        Only for people who started the bot or share a group with it."""
+        return await self.call("person.photos", person=person)
+
+    # ------------------------------------------------------------------ sticker packs
+    async def create_sticker_pack(self, title, name=None):
+        """A sticker pack owned by the bot. name: optional, letters, digits and _ (to find it later)."""
+        return await self.call("sticker.pack.create", title=title, name=name)
+
+    async def sticker_pack(self, pack):
+        """{pack, name, title, mine, stickers: [{sticker, emoji, url}]} — by id or name."""
+        return await self.call("sticker.pack.get", pack=pack)
+
+    async def delete_sticker_pack(self, pack):
+        return await self.call("sticker.pack.delete", pack=pack)
+
+    async def add_sticker(self, pack, image, emoji="🙂", filename="sticker.png"):
+        """A PNG, WebP or GIF up to 1 MB (512×512 looks best). Returns {sticker, emoji, url}."""
+        return await self.call("sticker.add", pack=pack, emoji=emoji, _files={"file": self._part(image, filename)})
+
+    async def remove_sticker(self, sticker):
+        return await self.call("sticker.remove", sticker=sticker)
+
+    async def send_sticker(self, to, sticker, *, buttons=None, client_id=None):
+        """sticker: the id from a pack ("sticker:123"), or msg.sticker["sticker"] from a message."""
+        return await self.call("sticker.send", to=to, sticker=sticker, buttons=_buttons(buttons), client_id=client_id)
+
     async def send_contact(self, to, name, phone=None, email=None):
         return await self.call("contact.send", to=to, name=name, phone=phone, email=email)
 

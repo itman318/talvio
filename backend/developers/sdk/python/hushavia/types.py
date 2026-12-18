@@ -57,6 +57,8 @@ class Message:
         self.album = self.raw.get("album")
         self.attachment = self.raw.get("attachment")
         self.place = self.raw.get("place")
+        self.dice = self.raw.get("dice")          # {"emoji", "value"}
+        self.sticker = self.raw.get("sticker")    # {"sticker", "emoji", "pack"}
         self.sent_at = self.raw.get("sent_at")
         self.command = None
         self.args = ""

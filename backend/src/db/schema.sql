@@ -1743,3 +1743,9 @@ CREATE TABLE IF NOT EXISTS bot_api_errors (
 );
 CREATE INDEX IF NOT EXISTS bot_api_errors_bot ON bot_api_errors(bot_id, id DESC);
 CREATE INDEX IF NOT EXISTS bot_api_hourly_old ON bot_api_hourly(hour);
+
+-- what one member may not send (an admin or bot chose), until a time or until lifted
+ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS member_limits JSONB;
+ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS member_limits_until TIMESTAMPTZ;
+-- sticker packs made by bots are found by a longer name (Classic: <name>_by_<bot>)
+ALTER TABLE sticker_packs ALTER COLUMN slug TYPE VARCHAR(64);

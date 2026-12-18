@@ -114,6 +114,20 @@ async function fileFields(f) {
   return { ...f, file_unique_id: uniq(f.file_id), width: (row && row.width) || 0, height: (row && row.height) || 0, duration: (row && row.duration_sec) || 0 };
 }
 
+/** Telegram's can_send_* fields → Hushavia's five switches (only the ones given). */
+function classicLimits(c) {
+  const pick = (...keys) => { const given = keys.filter((k) => typeof c[k] === 'boolean'); return given.length ? given.every((k) => c[k]) : undefined; };
+  const out = {
+    media: pick('can_send_photos', 'can_send_videos', 'can_send_documents', 'can_send_audios', 'can_send_media_messages'),
+    voice: pick('can_send_voice_notes', 'can_send_video_notes', 'can_send_media_messages'),
+    polls: pick('can_send_polls'),
+    stickers: pick('can_send_other_messages'),
+    links: pick('can_add_web_page_previews'),
+  };
+  for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
+  return out;
+}
+
 /** Hushavia's five member switches in Telegram's ChatPermissions fields. */
 function classicPerms(x) {
   return {
@@ -121,6 +135,16 @@ function classicPerms(x) {
     can_send_video_notes: x.voice, can_send_voice_notes: x.voice, can_send_polls: x.polls, can_send_other_messages: x.stickers,
     can_add_web_page_previews: x.links, can_change_info: false, can_invite_users: true, can_pin_messages: false, can_manage_topics: false,
   };
+}
+
+/** One InputSticker: the image from an upload (attach://name or the field "sticker") and its first emoji. */
+async function addClassicSticker(t, pack, s, files) {
+  if (!s || typeof s !== 'object') throw badRequest('invalid_input', 'sticker: {sticker, emoji_list}');
+  const ref = typeof s.sticker === 'string' && s.sticker.startsWith('attach://') ? s.sticker.slice(9) : 'sticker';
+  const upload = files[ref];
+  if (!upload) throw badRequest('invalid_input', 'Upload the sticker image (a file_id or URL is not supported yet)');
+  const emoji = Array.isArray(s.emoji_list) && s.emoji_list[0] ? s.emoji_list[0] : '🙂';
+  return bot.callMethod(t, 'stickers.add', { pack, emoji }, upload);
 }
 
 async function inviteShape(t, r) {
@@ -383,6 +407,18 @@ function member(r, id) {
   const user = r.user || { id: Number(id), is_bot: false, first_name: '' };
   const base = { user, status: r.status };
   if (r.status === 'creator') return { ...base, is_anonymous: false };
+  if (r.status === 'member' && r.limits) {
+    // muted or limited: Telegram's "restricted" member
+    const l = r.limits;
+    const muted = !!l.muted_until;
+    const ends = [l.muted_until, l.until].filter(Boolean).map((x) => Date.parse(x));
+    return { ...base, status: 'restricted', is_member: true, can_send_messages: !muted,
+      can_send_audios: !muted && l.media, can_send_documents: !muted && l.media, can_send_photos: !muted && l.media, can_send_videos: !muted && l.media,
+      can_send_video_notes: !muted && l.voice, can_send_voice_notes: !muted && l.voice, can_send_polls: !muted && l.polls,
+      can_send_other_messages: !muted && l.stickers, can_add_web_page_previews: !muted && l.links,
+      can_change_info: false, can_invite_users: true, can_pin_messages: false, can_manage_topics: false,
+      until_date: ends.length ? Math.floor(Math.max(...ends) / 1000) : 0 };
+  }
   if (r.status !== 'administrator') return base;
   const rights = Object.fromEntries(Object.entries(adminFields).map(([k, field]) => [field, !!r.rights?.[k]]));
   return { ...base, ...rights, is_anonymous: false, can_be_edited: !!r.can_be_edited,
@@ -459,7 +495,32 @@ const MAP = {
   sendAudio: (t, p, f) => publish(t, p, f, 'audio'),
   sendVoice: (t, p, f) => publish(t, p, f, 'voice'),
   sendAnimation: (t, p, f) => publish(t, p, f, 'animation'),
-  sendSticker: (t, p, f) => publish(t, p, f, 'sticker'),
+  // a sticker from a pack (file_id "sticker:<id>"); anything else is sent as an image, as before
+  sendSticker: async (t, p, f) => (typeof p.sticker === 'string' && /^sticker:\d+$/.test(p.sticker)
+    ? message(await bot.callMethod(t, 'stickers.send', p)) : publish(t, p, f, 'sticker')),
+  createNewStickerSet: async (t, p, f) => {
+    const list = json(p.stickers);
+    if (!Array.isArray(list) || !list.length || list.length > 50) throw badRequest('invalid_input', 'stickers: 1 to 50 stickers');
+    const pack = await bot.callMethod(t, 'stickers.pack.create', { title: p.title, name: p.name });
+    for (const s of list) await addClassicSticker(t, pack.pack, s, f);
+    return true;
+  },
+  addStickerToSet: async (t, p, f) => {
+    await addClassicSticker(t, p.name, json(p.sticker), f);
+    return true;
+  },
+  deleteStickerFromSet: (t, p) => bot.callMethod(t, 'stickers.remove', { sticker: p.sticker }),
+  deleteStickerSet: (t, p) => bot.callMethod(t, 'stickers.pack.delete', { pack: p.name }),
+  getStickerSet: async (t, p) => {
+    const r = await bot.callMethod(t, 'stickers.pack.get', { pack: p.name });
+    return { name: r.name || String(r.pack), title: r.title, sticker_type: 'regular', stickers: r.stickers.map((s) => ({
+      file_id: s.sticker, file_unique_id: uniq(s.sticker), type: 'regular', width: 512, height: 512, is_animated: false, is_video: false,
+      emoji: s.emoji, set_name: r.name || String(r.pack) })) };
+  },
+  getUserProfilePhotos: async (t, p) => {
+    const r = await bot.callMethod(t, 'users.photos', { user_id: p.user_id });
+    return { total_count: r.total, photos: r.photos.map((ph) => [{ file_id: ph.file_id, file_unique_id: uniq(ph.file_id), width: ph.width, height: ph.height, file_size: ph.file_size }]) };
+  },
   sendMediaGroup: (t, p, f) => publish(t, p, f, 'album'),
   editMessageMedia: (t, p, f) => publish(t, p, f, 'replace'),
   editMessageText: async (t, p) => message(await bot.callMethod(t, 'messages.edit', { ...p, text: formatText(p.text, p.parse_mode) })),
@@ -509,16 +570,7 @@ const MAP = {
   deleteChatPhoto: (t, p) => bot.callMethod(t, 'chats.photo', { ...p, remove: true }),
   setChatPermissions: async (t, p) => {
     // Hushavia's switches: media, voice, polls, stickers, links. Each one follows the Classic fields that belong to it
-    const c = json(p.permissions) || {};
-    const pick = (...keys) => { const given = keys.filter((k) => typeof c[k] === 'boolean'); return given.length ? given.every((k) => c[k]) : undefined; };
-    const perms = {
-      media: pick('can_send_photos', 'can_send_videos', 'can_send_documents', 'can_send_audios', 'can_send_media_messages'),
-      voice: pick('can_send_voice_notes', 'can_send_video_notes', 'can_send_media_messages'),
-      polls: pick('can_send_polls'),
-      stickers: pick('can_send_other_messages'),
-      links: pick('can_add_web_page_previews'),
-    };
-    for (const k of Object.keys(perms)) if (perms[k] === undefined) delete perms[k];
+    const perms = classicLimits(json(p.permissions) || {});
     await bot.callMethod(t, 'chats.permissions', { chat_id: p.chat_id, permissions: perms });
     return true;
   },
@@ -538,14 +590,21 @@ const MAP = {
   banChatMember: (t, p) => bot.callMethod(t, 'chats.ban', p),
   kickChatMember: (t, p) => bot.callMethod(t, 'chats.ban', p),
   unbanChatMember: (t, p) => bot.callMethod(t, 'chats.unban', p),
-  restrictChatMember: (t, p) => {
-    // can_send_messages false = muted until until_date (none = for good); true = lifted
+  restrictChatMember: async (t, p) => {
+    // can_send_messages false = muted until until_date (none = for good). Otherwise the other fields limit
+    // what they may send (media, voice, polls, stickers, links); everything allowed lifts mute and limits.
     const perms = json(p.permissions) || {};
-    if (typeof perms.can_send_messages !== 'boolean') throw badRequest('invalid_permissions', 'Set can_send_messages explicitly');
+    const limits = classicLimits(perms);
+    if (typeof perms.can_send_messages !== 'boolean' && !Object.keys(limits).length) {
+      throw badRequest('invalid_permissions', 'Set can_send_messages or the can_send_* fields');
+    }
     const until = Number(p.until_date) || 0;
+    const left = until ? Math.max(1, Math.ceil((until * 1000 - Date.now()) / 60000)) : 0;
     const mute = perms.can_send_messages === false;
-    const minutes = !mute ? 0 : until ? Math.max(1, Math.ceil((until * 1000 - Date.now()) / 60000)) : 525600;
-    return bot.callMethod(t, 'chats.restrict', { chat_id: p.chat_id, user_id: p.user_id, minutes });
+    if (mute) return bot.callMethod(t, 'chats.restrict', { chat_id: p.chat_id, user_id: p.user_id, minutes: left || 525600 });
+    if (perms.can_send_messages === true) await bot.callMethod(t, 'chats.restrict', { chat_id: p.chat_id, user_id: p.user_id, minutes: 0 });
+    await bot.callMethod(t, 'chats.limit', { chat_id: p.chat_id, user_id: p.user_id, limits: Object.keys(limits).length ? limits : { media: true, voice: true, polls: true, stickers: true, links: true }, minutes: left > 525600 ? 0 : left });
+    return true;
   },
   leaveChat: (t, p) => bot.callMethod(t, 'chats.leave', p),
   getChatAdministrators: async (t, p) => (await bot.callMethod(t, 'chats.admins', p)).map(r => member(r)),

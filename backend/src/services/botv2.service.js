@@ -72,6 +72,7 @@ function message(m) {
     place: m.location ? { lat: m.location.latitude, lng: m.location.longitude,
       ...(m.location.live_period != null ? { live_until: iso(m.date + m.location.live_period) } : {}) } : null,
     ...(m.dice ? { dice: { emoji: m.dice.emoji, value: m.dice.value } } : {}),
+    ...(m.sticker ? { sticker: { sticker: m.sticker.file_id, emoji: m.sticker.emoji || null, pack: m.sticker.pack } } : {}),
   };
 }
 
@@ -251,6 +252,25 @@ function translate(method, p) {
       return ['chats.photo', { chat_id: p.to, remove: yes(p.remove) }, () => true];
     case 'conversation.permissions':
       return ['chats.permissions', { chat_id: p.to, permissions: parseJson(p.permissions) }, (r) => r];
+    case 'member.limit': {
+      const limits = {};
+      for (const k of ['media', 'voice', 'polls', 'stickers', 'links']) if (p[k] !== undefined) limits[k] = yes(p[k]);
+      return ['chats.limit', { chat_id: p.to, user_id: p.person, limits, minutes: p.minutes }, (r) => r];
+    }
+    case 'person.photos':
+      return ['users.photos', { user_id: p.person }, (r) => r];
+    case 'sticker.pack.create':
+      return ['stickers.pack.create', { title: p.title, name: p.name }, (r) => r];
+    case 'sticker.pack.get':
+      return ['stickers.pack.get', { pack: p.pack }, (r) => r];
+    case 'sticker.pack.delete':
+      return ['stickers.pack.delete', { pack: p.pack }, () => true];
+    case 'sticker.add':
+      return ['stickers.add', { pack: p.pack, emoji: p.emoji }, (r) => r];
+    case 'sticker.remove':
+      return ['stickers.remove', { sticker: p.sticker }, () => true];
+    case 'sticker.send':
+      return ['stickers.send', { chat_id: p.to, sticker: p.sticker, message_thread_id: p.topic, disable_notification: yes(p.silent), reply_to_message_id: p.reply_to, reply_markup: markup(p), client_id: p.client_id }, msg];
     case 'invite.create':
       return ['chats.invite.create', { chat_id: p.to, name: p.name, expire_hours: p.expire_hours, usage_limit: p.limit }, invite];
     case 'invite.list':
@@ -275,7 +295,7 @@ function translate(method, p) {
     case 'conversation.get':
       return ['chats.get', { chat_id: p.to }, (r) => ({ ...conversation(r), description: r.description || '', ...(r.permissions ? { permissions: r.permissions } : {}), ...(r.invite_link ? { invite_link: r.invite_link } : {}) })];
     case 'conversation.member':
-      return ['chats.member', { chat_id: p.to, user_id: p.person }, (r) => ({ role: { creator: 'owner', administrator: 'admin', member: 'member' }[r.status] || 'not_member', person: person(r.user), ...(r.rights ? { rights: r.rights, editable: r.can_be_edited } : {}) })];
+      return ['chats.member', { chat_id: p.to, user_id: p.person }, (r) => ({ role: { creator: 'owner', administrator: 'admin', member: 'member' }[r.status] || 'not_member', person: person(r.user), ...(r.rights ? { rights: r.rights, editable: r.can_be_edited } : {}), ...(r.limits ? { limits: r.limits } : {}) })];
     case 'conversation.size':
       return ['chats.member-count', { chat_id: p.to }, (n) => ({ members: n })];
     case 'member.promote': {
