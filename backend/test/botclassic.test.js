@@ -74,7 +74,10 @@ test.before(async () => {
   assert.match(TOKEN, /^\d+:[A-Za-z0-9]{20,}$/);
   CHAT = await chats.getOrCreatePrivate(U.id, BOT_ID);
 });
-test.beforeEach(() => rateLimit.reset());
+test.beforeEach(async () => {
+  rateLimit.reset();
+  await db.query('DELETE FROM bot_api_limits'); // the shared bot's 120 calls per 10 seconds start fresh for each test
+});
 test.after(async () => {
   await db.close();
 });
