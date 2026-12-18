@@ -519,8 +519,15 @@ const MAP = {
       emoji: s.emoji, set_name: r.name || String(r.pack) })) };
   },
   getUserProfilePhotos: async (t, p) => {
+    const pageInt = (raw, min, max, field) => {
+      if (!((typeof raw === 'number' && Number.isSafeInteger(raw)) || (typeof raw === 'string' && /^\d+$/.test(raw)))
+        || Number(raw) < min || Number(raw) > max) throw badRequest('invalid_input', `${field}: an integer between ${min} and ${max}`);
+      return Number(raw);
+    };
+    const offset = pageInt(p.offset ?? 0, 0, Number.MAX_SAFE_INTEGER, 'offset');
+    const limit = pageInt(p.limit ?? 100, 1, 100, 'limit');
     const r = await bot.callMethod(t, 'users.photos', { user_id: p.user_id });
-    return { total_count: r.total, photos: r.photos.map((ph) => [{ file_id: ph.file_id, file_unique_id: uniq(ph.file_id), width: ph.width, height: ph.height, file_size: ph.file_size }]) };
+    return { total_count: r.total, photos: r.photos.slice(offset, offset + limit).map((ph) => [{ file_id: ph.file_id, file_unique_id: uniq(ph.file_id), width: ph.width, height: ph.height, file_size: ph.file_size }]) };
   },
   sendMediaGroup: (t, p, f) => publish(t, p, f, 'album'),
   editMessageMedia: (t, p, f) => publish(t, p, f, 'replace'),

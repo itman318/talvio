@@ -781,6 +781,9 @@ test('Bots limit one member, make sticker packs and read profile photos', async 
   const tgPhotos = await classic.call(TOKEN, 'getUserProfilePhotos', { user_id: U.id });
   assert.equal(tgPhotos.total_count, 1);
   assert.equal(tgPhotos.photos[0][0].file_id, String(avatar.id));
+  const nextPage = await classic.call(TOKEN, 'getUserProfilePhotos', { user_id: U.id, offset: '1', limit: '1' });
+  assert.deepEqual(nextPage, { total_count: 1, photos: [] });
+  await assert.rejects(classic.call(TOKEN, 'getUserProfilePhotos', { user_id: U.id, limit: 0 }), { status: 400 });
 });
 
 test('Classic multipart keeps a successfully uploaded sticker after request cleanup', async () => {
