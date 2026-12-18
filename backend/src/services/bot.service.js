@@ -471,7 +471,7 @@ async function toBotMessage(m, chatRow, extra = {}, sender = null) {
   if (m.text && m.type !== 'poll') out[m.type === 'text' ? 'text' : 'caption'] = m.text;
   if (m.reply_markup?.inline_keyboard) out.reply_markup = m.reply_markup;
   if (m.reply_to_id) out.reply_to_message = { message_id: Number(m.reply_to_id) };
-  if (m.album_id) out.media_group_id = m.album_id;
+  if (m.album_id || m.meta?.bot_audio_group) out.media_group_id = m.album_id || m.meta.bot_audio_group;
   if (m.topic_id) {
     out.message_thread_id = Number(m.topic_id);
     out.is_topic_message = true;
@@ -1127,6 +1127,7 @@ async function callMethod(token, method, params = {}, file = null) {
         if (!['image','video','voice','file','text'].includes(m.type) || m.meta?.view_once) throw badRequest('invalid_media', 'Cannot replace this message');
         const [item] = await file(bot);
         if (m.album_id && !['image','video'].includes(item.type)) throw badRequest('invalid_media', 'Albums require a photo or video');
+        if (m.meta?.bot_audio_group && !item.audio) throw badRequest('invalid_media', 'An audio album requires audio');
         const row = await service.replaceBotMedia(bot.user_id, chat.id, m, item, params.reply_markup === undefined ? m.reply_markup : markup);
         await emitEdited(chat, row.id);
         return toBotMessage(row, chat);

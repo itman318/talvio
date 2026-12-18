@@ -2180,8 +2180,10 @@ async function markAllDelivered(userId) {
 async function publishBotMedia(userId, chatId, items, replyMarkup) {
   const collect = [];
   for (const item of items) {
-    const result = await sendMessage(userId, chatId, item, {
-      botMedia: true, collect, replyMarkup, meta: item.audio ? { bot_audio: true } : null,
+    const result = await sendMessage(userId, chatId, item.audio ? { ...item, album_id: null } : item, {
+      // The mobile album viewer expects visual media. Keep audio tracks playable as files.
+      botMedia: true, collect, replyMarkup, meta: item.audio ?
+        { bot_audio: true, ...(item.album_id ? { bot_audio_group: item.album_id } : {}) } : null,
     });
     if (result) {
       if (items.length !== 1) throw badRequest('duplicate_album', 'Album already submitted');
@@ -2203,7 +2205,8 @@ async function publishBotMedia(userId, chatId, items, replyMarkup) {
 
 function replaceBotMedia(userId, chatId, old, item, replyMarkup) {
   return sendMessage(userId, chatId, item, {
-    botMedia: true, replace: old, replyMarkup, meta: item.audio ? { bot_audio: true } : null,
+    botMedia: true, replace: old, replyMarkup, meta: item.audio ?
+      { bot_audio: true, ...(old.meta?.bot_audio_group ? { bot_audio_group: old.meta.bot_audio_group } : {}) } : null,
   });
 }
 

@@ -119,6 +119,10 @@ async def main():
     assert sent["attachment"]["kind"] == "photo"
     assert len(await bot.download(sent["attachment"]["file_id"])) > 0
 
+    album = await bot.send_album(CHAT, [{"type": "photo", "file": ("dot.png", png)},
+                                        {"type": "photo", "media": sent["attachment"]["file_id"]}])
+    assert album[0]["album"] and album[0]["album"] == album[1]["album"]
+
     # direct calls and errors
     size = await bot.call("conversation.size", to=CHAT)
     assert size["members"] == 2

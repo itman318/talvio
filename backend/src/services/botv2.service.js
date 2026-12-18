@@ -248,19 +248,36 @@ function translate(method, p) {
     case 'conversation.get':
       return ['chats.get', { chat_id: p.to }, (r) => ({ ...conversation(r), description: r.description || '' })];
     case 'conversation.member':
-      return ['chats.member', { chat_id: p.to, user_id: p.person }, (r) => ({ role: { creator: 'owner', administrator: 'admin', member: 'member' }[r.status] || 'not_member', person: person(r.user) })];
+      return ['chats.member', { chat_id: p.to, user_id: p.person }, (r) => ({ role: { creator: 'owner', administrator: 'admin', member: 'member' }[r.status] || 'not_member', person: person(r.user), ...(r.rights ? { rights: r.rights, editable: r.can_be_edited } : {}) })];
     case 'conversation.size':
       return ['chats.member-count', { chat_id: p.to }, (n) => ({ members: n })];
+    case 'member.promote': {
+      const { RIGHTS } = require('./chat.service');
+      const requested = parseJson(p.rights);
+      if (!requested || typeof requested !== 'object' || Array.isArray(requested) ||
+          !Object.values(requested).includes(true) ||
+          Object.entries(requested).some(([k, value]) => !RIGHTS.includes(k) || typeof value !== 'boolean')) {
+        throw badRequest('invalid_rights', 'Specify named boolean permissions with at least one enabled');
+      }
+      // setMemberRole historically defaults missing permissions to true.
+      const rights = Object.fromEntries(RIGHTS.map(k => [k, requested[k] === true]));
+      return ['chats.promote', { chat_id: p.to, user_id: p.person, role: 'admin', rights }, () => true];
+    }
+    case 'member.demote':
+      return ['chats.promote', { chat_id: p.to, user_id: p.person, role: 'member' }, () => true];
     case 'member.remove':
       return ['chats.ban', { chat_id: p.to, user_id: p.person }, () => true];
     case 'member.allow-back':
       return ['chats.unban', { chat_id: p.to, user_id: p.person }, () => true];
     case 'member.mute':
+      if (p.minutes !== undefined && !/^(0|[1-9][0-9]{0,5})$/.test(String(p.minutes))) {
+        throw badRequest('invalid_minutes', 'Use a non-negative integer, 0 to unmute');
+      }
       return ['chats.restrict', { chat_id: p.to, user_id: p.person, minutes: p.minutes === undefined ? 60 : p.minutes }, () => true];
     case 'conversation.leave':
       return ['chats.leave', { chat_id: p.to }, () => true];
     case 'conversation.admins':
-      return ['chats.admins', { chat_id: p.to }, (r) => ({ admins: r.map((a) => ({ role: a.status === 'creator' ? 'owner' : 'admin', person: person(a.user) })) })];
+      return ['chats.admins', { chat_id: p.to }, (r) => ({ admins: r.map((a) => ({ role: a.status === 'creator' ? 'owner' : 'admin', person: person(a.user), ...(a.rights ? { rights: a.rights, editable: a.can_be_edited } : {}) })) })];
     case 'join.answer':
       return ['chats.join-request', { chat_id: p.to, user_id: p.person, approve: yes(p.approve) }, () => true];
     case 'message.react':

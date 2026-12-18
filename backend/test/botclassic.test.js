@@ -253,6 +253,11 @@ test('Classic mixed albums, native video, audio, voice and media replacement', a
   assert.equal(buttons[0].switch_inline_query, 'tea');
   assert.equal(buttons[0].current_chat, false);
   assert.equal(buttons[1].current_chat, true);
+  const track = { type: 'audio', media: song.audio.file_id };
+  const playlist = await v2.call(key, 'message.album', { to: CHAT.id, media: [track, track] });
+  assert.ok(playlist[0].album && playlist[0].album === playlist[1].album);
+  assert.equal(playlist[1].attachment.kind, 'audio');
+  await assert.rejects(v2.call(key, 'message.album', { to: CHAT.id, media: [track, { type: 'video', media: clip.video.file_id }] }), { status: 400 });
   const v2Voice = await v2.call(key, 'message.voice', { to: CHAT.id, file_id: voice.voice.file_id });
   assert.equal(v2Voice.attachment.kind, 'voice');
   const pair = await v2.call(key, 'message.album', { to: CHAT.id, media: [
@@ -615,6 +620,16 @@ test('Classic forum lifecycle, scoped promotion, admin flags and poll ownership'
   assert.deepEqual((await run('getChatAdministrators')).find(x => x.user.id === U.id), member);
   await run('promoteChatMember', { user_id: U.id, can_invite_users: false });
   assert.equal((await run('getChatMember', { user_id: U.id })).status, 'member');
+  const native = (method, rights) => require('../src/services/botv2.service').call(
+    classic.toHushaviaToken(TOKEN), method, { to: g.id, person: U.id, rights });
+  await assert.rejects(native('member.promote', { ban_users: true }), { status: 403 });
+  await assert.rejects(native('member.promote', { invite_users: 'true' }), { status: 400 });
+  await native('member.promote', { invite_users: true });
+  const promoted = await native('conversation.member');
+  assert.equal(promoted.rights.invite_users, true);
+  assert.equal(promoted.rights.delete_messages, false);
+  await native('member.demote');
+  assert.equal((await native('conversation.member')).role, 'member');
   await run('setChatTitle', { title: 'New forum' });
   await run('setChatDescription', { description: 'Questions' });
   assert.equal((await run('getChat')).is_forum, true);

@@ -27,16 +27,28 @@ async function multipart(fields, file, headers) {
     head += `--${boundary}\r\nContent-Disposition: form-data; name="${safe(key)}"\r\n\r\n`;
     head += (typeof value === 'object' ? JSON.stringify(value) : String(value)) + '\r\n';
   }
-  head += `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safe(file.name)}"\r\nContent-Type: ${safe(file.mime)}\r\n\r\n`;
-  const tail = `\r\n--${boundary}--\r\n`;
-  const stat = await fs.promises.stat(file.path);
-  if (!stat.isFile()) throw new Error('Expected a regular file');
+  const parts = [Buffer.from(head)];
+  let size = 0;
+  for (const part of Array.isArray(file) ? file : [file]) {
+    parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${safe(part.field || 'file')}"; filename="${safe(part.name)}"\r\nContent-Type: ${safe(part.mime)}\r\n\r\n`));
+    if (part.path) {
+      const stat = await fs.promises.stat(part.path);
+      if (!stat.isFile()) throw new Error('Expected a regular file');
+      size += stat.size;
+      parts.push(part);
+    } else {
+      parts.push(Buffer.from(part.data));
+    }
+    parts.push(Buffer.from('\r\n'));
+  }
+  parts.push(Buffer.from(`--${boundary}--\r\n`));
   headers['Content-Type'] = 'multipart/form-data; boundary=' + boundary;
-  headers['Content-Length'] = String(Buffer.byteLength(head) + stat.size + Buffer.byteLength(tail));
+  headers['Content-Length'] = String(parts.reduce((n, part) => n + (part.path ? 0 : part.length), size));
   return (async function* upload() {
-    yield Buffer.from(head);
-    yield* fs.createReadStream(file.path);
-    yield Buffer.from(tail);
+    for (const part of parts) {
+      if (part.path) yield* fs.createReadStream(part.path);
+      else yield part;
+    }
   })();
 }
 
@@ -62,7 +74,7 @@ function buttons(rows) {
   });
 }
 
-const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.txt': 'text/plain' };
+const MIME = { '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.webm': 'video/webm', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.txt': 'text/plain' };
 
 class Person { constructor(d = {}) { this.id = d.id; this.name = d.name || ''; this.username = d.username || null; this.isBot = !!d.bot; } }
 class Conversation { constructor(d = {}) { this.id = d.id; this.kind = d.kind; this.title = d.title || ''; } }
@@ -72,7 +84,7 @@ class Message {
     this.bot = bot; this.raw = d; this.id = d.id;
     this.conversation = new Conversation(d.conversation || {}); this.author = new Person(d.author || {});
     this.text = d.text || ''; this.replyTo = d.reply_to || null; this.topic = d.topic || null;
-    this.attachment = d.attachment || null; this.place = d.place || null; this.sentAt = d.sent_at || null;
+    this.album = d.album || null; this.attachment = d.attachment || null; this.place = d.place || null; this.sentAt = d.sent_at || null;
     this.command = null; this.args = '';
     if (this.text.startsWith('/')) {
       const [head, ...rest] = this.text.split(' ');
@@ -140,7 +152,7 @@ async function miniLogin(initData, key, consume) {
   return (await consume(`${digest}:${fields.query_id}`, issued + 331)) === true ? user : null;
 }
 
-class Bot extends R.Router {
+class Bot extends require('./methods') {
   constructor(key = process.env.HUSHAVIA_KEY, { base, concurrency = 16, retries = 3, storage } = {}) {
     super('bot');
     if (!KEY.test(key || '')) throw new Error("Give the bot's Hushavia key (hsv_…) or set HUSHAVIA_KEY");
@@ -168,13 +180,9 @@ class Bot extends R.Router {
     const safe = ['profile.get', 'commands.get', 'hook.status', 'file.get', 'invoice.get', 'message.send',
       'message.photo', 'message.file', 'invoice.create', 'invoice.refund'].includes(method);
     for (let attempt = 1; ; attempt += 1) {
-      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.3.1' };
-      if (file?.path) body = await multipart(clean, file, headers);
-      else if (file) {
-        body = new FormData();
-        for (const [k, v] of Object.entries(clean)) body.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
-        body.append('file', new Blob([file.data], { type: file.mime }), file.name);
-      } else { body = JSON.stringify(clean); headers['Content-Type'] = 'application/json'; }
+      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.4.0' };
+      if (file) body = await multipart(clean, file, headers);
+      else { body = JSON.stringify(clean); headers['Content-Type'] = 'application/json'; }
       let r;
       try {
         r = await fetch(`${this.base}/api/bots/v2/${method}`, { method: 'POST', headers, body, duplex: 'half', redirect: 'error', signal: AbortSignal.timeout(70000) });
@@ -199,6 +207,48 @@ class Bot extends R.Router {
   send(to, text, o = {}) {
     return this.call('message.send', { to, text, buttons: buttons(o.buttons), keyboard: o.keyboard, keyboard_once: o.keyboardOnce,
       keyboard_hint: o.keyboardHint, hide_keyboard: o.hideKeyboard, reply_to: o.replyTo, topic: o.topic, silent: o.silent, client_id: o.clientId });
+  }
+  plugin(factory, options) { this.include(factory(options)); return this; }
+  updateProfile({ name, description, appUrl }) { return this.call('profile.update', { name, description, app_url: appUrl }); }
+  pollEvents(options = {}) { return this.call('events.poll', options); }
+  editButtons(to, message, rows) { return this.call('message.buttons', { to, message, buttons: buttons(rows) }); }
+  answerButton(press, notice, { alert, link } = {}) { return this.call('button.reply', { press, notice, alert, link }); }
+  answerInline(search, results) { return this.call('inline.reply', { search, results }); }
+  _mediaOptions(o) {
+    return { client_id: o.clientId, silent: o.silent, reply_to: o.replyTo, topic: o.topic, buttons: buttons(o.buttons), duration: o.duration };
+  }
+  sendVideo(to, file, text, o = {}) {
+    return this.call('message.video', { to, text, ...this._mediaOptions(o) }, this._file(file, o.filename || 'video.mp4'));
+  }
+  sendVoice(to, file, text, o = {}) {
+    return this.call('message.voice', { to, text, ...this._mediaOptions(o) }, this._file(file, o.filename || 'voice.ogg'));
+  }
+  sendAudio(to, file, text, o = {}) {
+    return this.call('message.audio', { to, text, ...this._mediaOptions(o) }, this._file(file, o.filename || 'audio.mp3'));
+  }
+  _media(items, album) {
+    if (album && (items.length < 2 || items.length > 10)) throw new RangeError('Expected 2–10 items');
+    const allowed = items[0].type === 'audio' ? ['audio'] : ['photo', 'video'];
+    const files = [];
+    const media = items.map(({ file, filename, ...part }, i) => {
+      if (album && !allowed.includes(part.type)) throw new TypeError('Use photos/videos or audio only');
+      if (file != null) {
+        if (part.media != null) throw new TypeError('Supply file or media');
+        const field = album ? 'part' + i : 'file';
+        files.push({ field, ...this._file(file, filename) });
+        part.media = 'attach://' + field;
+      } else if (!part.media) throw new TypeError('Missing media');
+      return part;
+    });
+    return { media, files: files.length ? files : undefined };
+  }
+  sendAlbum(to, items, options = {}) {
+    const { media, files } = this._media(items, true);
+    return this.call('message.album', { to, media, ...this._mediaOptions(options) }, files);
+  }
+  replaceMedia(to, message, item, options = {}) {
+    const { media, files } = this._media([item], false);
+    return this.call('message.replace', { to, message, media: media[0], buttons: buttons(options.buttons) }, files);
   }
   _file(file, name) {
     if (typeof file === 'string') return { path: file, name: path.basename(file), mime: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' };
@@ -464,8 +514,26 @@ class Bot extends R.Router {
   }
 }
 
+class TestBot extends Bot {
+  constructor(fixtures = {}, options = {}) {
+    super('hsv_1_test', { ...options, base: 'http://localhost:9' });
+    this.calls = [];
+    this.fixtures = fixtures;
+  }
+  async call(method, params = {}, files) {
+    this.calls.push([method, params, files]);
+    return Object.hasOwn(this.fixtures, method) ? this.fixtures[method] : { id: this.calls.length };
+  }
+  async download(fileId) { return this.fixtures.download[fileId]; }
+  feed(text, chat = 1, user = 2) {
+    return this.process({ kind: 'message', message: {
+      id: 1, conversation: { id: chat, kind: 'direct' }, author: { id: user }, text,
+    } });
+  }
+}
 module.exports = {
+  TestBot, ...require("./tools"),
   Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin,
   Router: R.Router, F: R.F, Filter: R.Filter, and: R.and, or: R.or, not: R.not, states: R.states,
-  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.3.1',
+  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.4.0',
 };

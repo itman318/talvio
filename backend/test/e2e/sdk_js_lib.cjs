@@ -65,6 +65,9 @@ async function waitFor(check, what, ms = 12000) {
   const sent = await bot.sendPhoto(CHAT, png, 'A photo from Node', { filename: 'dot.png' });
   assert.equal(sent.attachment.kind, 'photo');
   assert.ok((await bot.download(sent.attachment.file_id)).length > 0);
+  const album = await bot.sendAlbum(CHAT, [{ type: "photo", file: png, filename: "dot.png" },
+    { type: "photo", media: sent.attachment.file_id }]);
+  assert.ok(album[0].album && album[0].album === album[1].album);
   assert.equal((await bot.call('conversation.size', { to: CHAT })).members, 2);
   await assert.rejects(bot.call('message.send', { to: CHAT }), (e) => e instanceof hushavia.APIError && e.status === 400);
 

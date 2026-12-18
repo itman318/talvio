@@ -54,6 +54,7 @@ class Message:
         self.text = self.raw.get("text") or ""
         self.reply_to = self.raw.get("reply_to")
         self.topic = self.raw.get("topic")
+        self.album = self.raw.get("album")
         self.attachment = self.raw.get("attachment")
         self.place = self.raw.get("place")
         self.sent_at = self.raw.get("sent_at")

@@ -1,10 +1,15 @@
 {
   "name": "hushavia",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Official Node.js library for Hushavia bots: handlers, buttons, polling and webhooks, coin invoices, Login with Hushavia.",
   "main": "index.js",
+  "bin": { "hushavia": "cli.js" },
   "types": "index.d.ts",
   "files": [
+    "cli.js",
+    "methods.js",
+    "methods.d.ts",
+    "tools.js",
     "index.js",
     "router.js",
     "index.d.ts",

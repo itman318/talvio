@@ -333,10 +333,10 @@ async function publish(token, p, files, field, native = false) {
   const replace = field === 'replace';
   const parts = group ? json(p.media) : [replace ? json(p.media) : { ...p, type: field, media: p[field] }];
   if (!Array.isArray(parts) || (group && (parts.length < 2 || parts.length > 10))) {
-    throw badRequest('invalid_album', 'An album needs 2 to 10 photos or videos');
+    throw badRequest('invalid_album', 'An album needs 2 to 10 photos/videos or 2 to 10 audio tracks');
   }
   for (const part of parts) {
-    if (!part || !kinds.has(part.type) || (group && !['photo','video'].includes(part.type))) {
+    if (!part || !kinds.has(part.type) || (group && (parts[0].type === 'audio' ? part.type !== 'audio' : !['photo','video'].includes(part.type)))) {
       throw badRequest('invalid_media', 'Unsupported media type');
     }
   }

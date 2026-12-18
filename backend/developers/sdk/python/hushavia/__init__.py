@@ -23,7 +23,10 @@ from .miniapp import mini_login
 from .router import F, RedisStorage, FileStorage, Filter, MemoryStorage, Router, State, StateContext, States
 from .types import AppData, Conversation, Message, Person, Press, Search, buttons
 
-__version__ = "0.3.1"
+__version__ = "0.4.0"
 __all__ = ["Bot", "APIError", "Message", "Press", "Search", "AppData", "Person", "Conversation",
            "buttons", "verify_hook", "mini_login", "Router", "F", "Filter", "State", "States", "StateContext",
            "MemoryStorage", "FileStorage", "RedisStorage"]
+
+from .tools import I18n, Menu, TestBot
+__all__ += ["I18n", "Menu", "TestBot"]

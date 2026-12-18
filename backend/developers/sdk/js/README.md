@@ -3,7 +3,7 @@
 The official library for bots on [Hushavia](https://hushavia.com). Node 18+, no dependencies, with types.
 
 ```bash
-npm install "https://hushavia.com/developers/sdk/js/hushavia-0.3.1.tgz"
+npm install "https://hushavia.com/developers/sdk/js/hushavia-0.4.0.tgz"
 ```
 
 ```js
@@ -123,3 +123,35 @@ async function start(remind) {
 ```
 
 Example of a stable send ID: `await bot.send(chat, 'Ready', { clientId: 'order-42-ready' })`.
+
+## New in 0.4.0
+
+Run `npx hushavia init menu` or `npx hushavia init echo` in your project. Set HUSHAVIA_KEY in the environment and run `node bot.cjs`. The CLI never overwrites bot.cjs.
+
+```js
+const { Menu, I18n, Router, TestBot } = require('hushavia');
+function welcome() {
+  const tr = new I18n({ en: { welcome: 'Hello {name}' } });
+  return new Router().command('start', msg => {
+    const menu = new Menu(2).add('Help', 'help').add('Site', { link: 'https://hushavia.com' });
+    return msg.reply(tr.t('en', 'welcome', { name: msg.author.name }), { buttons: menu.build() });
+  });
+}
+async function test() {
+  const bot = new TestBot().plugin(welcome);
+  await bot.feed('/start');
+  require('node:assert/strict').equal(bot.calls[0][0], 'message.send');
+}
+```
+
+Use `bot.plugin(welcome)` on a real Bot too. Factories return a fresh Router. Menu.build(page, size, prefix) uses zero-based pages and emits callbacks like page:1. Validate the page in your button handler. I18n tries the requested locale, base language and default catalog. TestBot accepts a mapping of method names to fixture responses.
+
+Group helpers include admins, conversationSize, ban, unban, mute (0 lifts the mute), answerJoin, promote, demote and leave. Promotion replaces permissions. Only explicitly enabled rights are granted. Check the caller's authority before invoking moderation actions.
+
+```js
+await bot.promote(chat, user, { invite_users: true });
+await bot.sendAlbum(chat, [{ type: 'photo', file: 'cover.jpg' },
+                           { type: 'video', media: videoId }]);
+```
+
+Send 2–10 photos/videos or an audio-only album. Use file for a trusted local path or a Buffer with filename, media for an existing ID. Use sendVoice, sendAudio, sendVideo and replaceMedia for individual items. New server methods require the corresponding Hushavia API update.

@@ -1,5 +1,5 @@
 // Types for the hushavia Node.js library.
-export type ButtonSpec = [label: string, data: string] | { label: string; data?: string; link?: string; app?: string; copy?: string; inline?: string };
+export type ButtonSpec = [label: string, data: string] | { label: string; data?: string; link?: string; app?: string; copy?: string; inline?: string; current_chat?: boolean };
 export type Buttons = ButtonSpec[][] | ButtonSpec[];
 export interface SendOptions { clientId?: string; buttons?: Buttons; keyboard?: (string | { label: string; share_location?: boolean })[][]; keyboardOnce?: boolean; keyboardHint?: string; hideKeyboard?: boolean; replyTo?: number; topic?: number; silent?: boolean }
 export class APIError extends Error { status: number; code: string; retryAfter: number | null }
@@ -7,7 +7,7 @@ export class Person { id: number; name: string; username: string | null; isBot: 
 export class Conversation { id: number; kind: 'direct' | 'group' | 'channel'; title: string }
 export class Message {
   id: number; conversation: Conversation; author: Person; text: string; command: string | null; args: string;
-  replyTo: number | null; topic: number | null; attachment: { kind: string; file_id: string; size?: number; mime?: string; name?: string | null } | null;
+  album: string | null; replyTo: number | null; topic: number | null; attachment: { kind: string; file_id: string; size?: number; mime?: string; name?: string | null } | null;
   readonly chatId: number; raw: any; readonly state: StateContext; [extra: string]: any;
   reply(text: string, options?: SendOptions): Promise<any>;
   answer(text: string, options?: SendOptions): Promise<any>;
@@ -65,7 +65,26 @@ export class Router {
   appData(...args: [...FilterLike<AppData>[], H<AppData>]): this;
   on(kind: string, ...args: [...FilterLike[], H<any>]): this;
 }
+import { Methods } from './methods';
+export { Rights } from './methods';
+export type MediaOptions = Pick<SendOptions, 'buttons' | 'clientId' | 'silent' | 'topic' | 'replyTo'> & {filename?: string; duration?: number};
+export type MediaItem = {type: 'photo' | 'video' | 'audio' | 'voice' | 'document'; caption?: string; duration?: number} &
+  ({media: string; file?: never} | {file: string | Buffer; filename?: string; media?: never});
+export interface Bot extends Methods {}
 export class Bot extends Router {
+  plugin<T>(factory: (options: T) => Router, options: T): this;
+  plugin(factory: () => Router): this;
+  updateProfile(options: { name?: string; description?: string; appUrl?: string }): Promise<boolean>;
+  pollEvents(options?: {after?: number; wait?: number; max?: number; allowed_updates?: string[]}): Promise<any>;
+  editButtons(to: number, message: number, rows: Buttons): Promise<any>;
+  answerButton(press: string, notice?: string, options?: {alert?: boolean; link?: string}): Promise<any>;
+  answerInline(search: string, results: object[]): Promise<any>;
+  sendVideo(to: number, file: string | Buffer, text?: string, options?: MediaOptions): Promise<any>;
+  sendVoice(to: number, file: string | Buffer, text?: string, options?: MediaOptions): Promise<any>;
+  sendAudio(to: number, file: string | Buffer, text?: string, options?: MediaOptions): Promise<any>;
+  sendAlbum(to: number, items: MediaItem[], options?: MediaOptions): Promise<any[]>;
+  replaceMedia(to: number, message: number, item: MediaItem, options?: {buttons?: Buttons}): Promise<any>;
+
   constructor(key?: string, options?: { base?: string; concurrency?: number; retries?: number; storage?: Storage });
   me: { id: number; username: string; name: string } | null;
   call(method: string, params?: Record<string, any>): Promise<any>;
@@ -107,3 +126,17 @@ export function buttons(rows: Buttons): any;
 export function verifyHook(rawBody: Buffer | string, header: string, secret: string): boolean;
 export function miniLogin(initData: string, key: string, consume: (id: string, expiresUnix: number) => boolean | Promise<boolean>): Promise<any | null>;
 export const version: string;
+export class Menu {
+  constructor(columns?: number);
+  add(label: string, action: string | {data: string} | {link: string} | {app: string} | {inline: string} | {copy: string}): this;
+  build(page?: number, size?: number, prefix?: string): ButtonSpec[][];
+}
+export class I18n {
+  constructor(catalogs: Record<string, Record<string, string>>, fallback?: string);
+  t(locale: string, key: string, values?: Record<string, unknown>): string;
+}
+export class TestBot extends Bot {
+  constructor(fixtures?: Record<string, any>, options?: ConstructorParameters<typeof Bot>[1]);
+  calls: [string, Record<string, any>, unknown][];
+  feed(text: string, chat?: number, user?: number): Promise<boolean>;
+}

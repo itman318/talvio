@@ -23,7 +23,9 @@ log = logging.getLogger("hushavia")
 _KEY = re.compile(r"(?:hsv|tlv)_[0-9]+_[A-Za-z0-9_]+")
 
 
-class Bot(Router):
+from .methods import Methods
+
+class Bot(Methods, Router):
     """A Hushavia bot. It is also a Router: handlers go on it directly or in included routers.
 
     >>> bot = Bot()                      # the key from HUSHAVIA_KEY (or Bot("hsv_…"))
@@ -76,16 +78,77 @@ class Bot(Router):
                                keyboard_once=keyboard_once, keyboard_hint=keyboard_hint, hide_keyboard=hide_keyboard,
                                reply_to=reply_to, topic=topic, silent=silent, client_id=client_id)
 
-    async def _upload(self, method, to, file, text=None, buttons=None, **extra):
+    def plugin(self, factory, **options):
+        self.include(factory(**options))
+        return self
+
+    async def update_profile(self, *, name=None, description=None, app_url=None):
+        return await self.call("profile.update", name=name, description=description, app_url=app_url)
+
+    async def poll_events(self, **options):
+        return await self.call("events.poll", **options)
+
+    async def edit_buttons(self, to, message, buttons):
+        return await self.call("message.buttons", to=to, message=message, buttons=_buttons(buttons))
+
+    async def answer_button(self, press, notice=None, **options):
+        return await self.call("button.reply", press=press, notice=notice, **options)
+
+    async def answer_inline(self, search, results):
+        return await self.call("inline.reply", search=search, results=results)
+
+    async def send_video(self, to, file, text=None, **options):
+        return await self._upload("message.video", to, file, text, **options)
+
+    async def send_audio(self, to, file, text=None, **options):
+        return await self._upload("message.audio", to, file, text, **options)
+
+    async def send_voice(self, to, file, text=None, **options):
+        return await self._upload("message.voice", to, file, text, **options)
+
+    def _media(self, items, album):
+        files, media = {}, []
+        if album and not 2 <= len(items) <= 10:
+            raise ValueError("Expected 2–10 items")
+        allowed = ("audio",) if items[0]["type"] == "audio" else ("photo", "video")
+        for i, item in enumerate(items):
+            part = dict(item)
+            if album and part["type"] not in allowed:
+                raise ValueError("Use photos/videos or audio only")
+            if "file" in part:
+                if "media" in part:
+                    raise ValueError("Supply file or media")
+                key = f"part{i}" if album else "file"
+                files[key] = self._part(part.pop("file"), part.pop("filename", "file"))
+                part["media"] = "attach://" + key
+            elif not part.get("media"):
+                raise ValueError("Missing media")
+            media.append(part)
+        return media, files or None
+
+    async def send_album(self, to, items, **options):
+        media, files = self._media(items, True)
+        return await self.call("message.album", to=to, media=media, _files=files, **options)
+
+    async def replace_media(self, to, message, item, **options):
+        media, files = self._media([item], False)
+        return await self.call("message.replace", to=to, message=message, media=media[0], _files=files, **options)
+
+    @staticmethod
+    def _part(file, filename):
         if isinstance(file, (str, Path)):
             p = Path(file)
             data, name = p, p.name
         elif isinstance(file, (bytes, bytearray)):
-            data, name = bytes(file), extra.pop("filename", "file")
+            data, name = bytes(file), filename
         else:  # (name, bytes)
             name, data = file
         mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
-        return await self.call(method, to=to, text=text, buttons=_buttons(buttons), _files={"file": (name, data, mime)}, **extra)
+        return name, data, mime
+
+    async def _upload(self, method, to, file, text=None, buttons=None, **extra):
+        part = self._part(file, extra.pop("filename", "file"))
+        return await self.call(method, to=to, text=text, buttons=_buttons(buttons), _files={"file": part}, **extra)
 
     async def send_photo(self, to, photo, text=None, *, buttons=None, **extra):
         """A photo from a path, bytes or (name, bytes)."""

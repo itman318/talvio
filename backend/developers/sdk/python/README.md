@@ -3,7 +3,7 @@
 The official library for bots on [Hushavia](https://hushavia.com). Async, no dependencies, Python 3.9+.
 
 ```bash
-pip install https://hushavia.com/developers/sdk/python/hushavia-0.3.1-py3-none-any.whl
+pip install https://hushavia.com/developers/sdk/python/hushavia-0.4.0-py3-none-any.whl
 ```
 
 ```python
@@ -160,3 +160,37 @@ async def start(remind):
 ```
 
 Example of a stable send ID: `await bot.send(chat, "Ready", client_id="order-42-ready")`.
+
+## New in 0.4.0
+
+In an empty directory run `python -m hushavia init menu` or `python -m hushavia init echo`. Set HUSHAVIA_KEY in your environment and run `python bot.py`. The CLI never overwrites bot.py.
+
+```python
+from hushavia import Menu, I18n, Router, TestBot
+
+def welcome():
+    router = Router()
+    tr = I18n({"en": {"welcome": "Hello {name}"}})
+    @router.command("start")
+    async def start(msg):
+        menu = Menu(2).add("Help", "help").add("Site", link="https://hushavia.com")
+        await msg.reply(tr.t("en", "welcome", name=msg.author.name), buttons=menu.build())
+    return router
+
+async def test():
+    bot = TestBot().plugin(welcome)
+    assert await bot.feed("/start")
+    assert bot.calls[0][0] == "message.send"
+```
+
+Use `bot.plugin(welcome)` on a real Bot too. Factories return a fresh Router. Menu.build(page, size, prefix) uses zero-based pages and emits callbacks like page:1. Pass a validated page to the builder in your button handler. I18n tries the requested locale, base language and default catalog. TestBot accepts a mapping of method names to fixture responses.
+
+Group helpers include `admins`, `conversation_size`, `ban`, `unban`, `mute` (0 lifts the mute), `answer_join`, `promote`, `demote` and `leave`. Promotion replaces permissions. Only explicitly enabled rights are granted. Check the caller's authority before invoking moderation actions.
+
+```python
+await bot.promote(chat, user, {"invite_users": True})
+await bot.send_album(chat, [{"type": "photo", "file": "cover.jpg"},
+                            {"type": "video", "media": video_id}])
+```
+
+Send 2–10 photos/videos or an audio-only album. Use file for a trusted local path or (filename, bytes), media for an existing ID. Use send_voice, send_audio, send_video and replace_media for individual items. New server methods require the corresponding Hushavia API update.

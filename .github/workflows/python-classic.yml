@@ -89,3 +89,31 @@ jobs:
         run: |
           mkdir -p /tmp/w && cd /tmp/w && python3 -m zipfile -e $GITHUB_WORKSPACE/backend/developers/sdk/python/hushavia-*.whl .
           diff -r /tmp/w/hushavia $GITHUB_WORKSPACE/backend/developers/sdk/python/hushavia -x __pycache__ && echo "wheel is current"
+
+  sdk-redis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check generated methods, declarations and Redis delivery under load
+        working-directory: backend
+        env:
+          SDK_REDIS_TEST: '1'
+        run: |
+          python3 developers/sdk/generate.py
+          git diff --exit-code -- developers/sdk
+          python3 -m venv /tmp/redis-sdk
+          /tmp/redis-sdk/bin/pip install -q redis==5.2.1
+          npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/sdk-tools redis@4.7.0 typescript@5.8.3 @types/node@22
+          /tmp/sdk-tools/node_modules/.bin/tsc --noEmit --target es2022 --module node16 --typeRoots /tmp/sdk-tools/node_modules/@types developers/sdk/js/index.d.ts
+          /tmp/redis-sdk/bin/python test/e2e/sdk_phase5.py
+          NODE_PATH=/tmp/sdk-tools/node_modules node test/e2e/sdk_phase5.cjs
