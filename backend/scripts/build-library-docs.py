@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "developers" / "library"
-VERSION = "0.4"
+VERSION = "0.5"
 _ids = {}
 
 
@@ -119,8 +119,8 @@ bot.run();
     ["Structure", "Routers to split a bot into files, middleware around handlers, plugins"],
     ["Conversations", "Step-by-step questions per person, kept in memory, a file or Redis"],
     ["Scheduling", "Every few minutes, every day at a time in any time zone, once later, named timers that survive restarts"],
-    ["Sending", "Text, buttons, keyboards, photos, files, video, audio, voice, albums, polls, places, contacts"],
-    ["Groups", "Admins, members, mute, remove, promote, join requests"],
+    ["Sending", "Text, buttons, keyboards, photos, files, video, audio, voice, round videos, albums, polls, live locations, dice, contacts"],
+    ["Groups", "Admins, members, mute, remove, promote, join requests, invite links, photo, title, what members may send"],
     ["Payments and login", "Coin invoices and refunds, Login with Hushavia, mini app launch checks"],
     ["Running", "Long polling or signed webhooks, ordered per chat, at-least-once delivery, clean shutdown"],
     ["Tools", "Menus with pages, translations, a test bot that needs no server, a starter project command"],
@@ -307,7 +307,7 @@ bot.catch((error, event) => console.error('failed:', event.kind, error));
 </section>"""
 
 
-@page("sending", "Sending messages", "Guides", "send photo file video audio voice album poll place contact typing edit delete pin forward react buttons keyboard menu")
+@page("sending", "Sending messages", "Guides", "send photo file video audio voice album poll place contact typing edit delete pin forward react buttons keyboard menu live location dice round video")
 def _():
     return f"""
 <section>
@@ -398,6 +398,26 @@ await bot.sendPoll(chat, '2 + 2?', ['3', '4'], { quiz: { correct: 1, explanation
 await bot.sendPlace(chat, 24.8607, 67.0011, 'Karachi office');
 await bot.sendContact(chat, 'Support', { phone: '+92 300 0000000' });
 await bot.typing(chat);                       // "typing…" while you work; also 'photo', 'file', 'voice'
+''')}
+{h2("Live location, dice and round videos", "live")}
+{tabs('''
+live = await bot.send_place(chat, 24.86, 67.00, "Rider", live_minutes=60)   # 15, 60 or 480
+await bot.update_place(chat, live["id"], 24.87, 67.01, heading=90)          # move it as often as you need
+await bot.stop_place(chat, live["id"])
+
+roll = await bot.send_dice(chat)            # 🎲; also 🎯 🎳 🏀 ⚽ 🎰
+print(roll["dice"]["value"])                # Hushavia picks it: nobody can choose the result
+
+await bot.send_round_video(chat, "hello.mp4")   # up to 60 seconds, square looks best
+''', '''
+const live = await bot.sendPlace(chat, 24.86, 67.00, 'Rider', { liveMinutes: 60 }); // 15, 60 or 480
+await bot.updatePlace(chat, live.id, 24.87, 67.01, { heading: 90 });               // move it as often as you need
+await bot.stopPlace(chat, live.id);
+
+const roll = await bot.sendDice(chat);      // 🎲; also 🎯 🎳 🏀 ⚽ 🎰
+console.log(roll.dice.value);               // Hushavia picks it: nobody can choose the result
+
+await bot.sendRoundVideo(chat, 'hello.mp4'); // up to 60 seconds, square looks best
 ''')}
 {h2("Changing messages", "change")}
 {tabs('''
@@ -791,7 +811,7 @@ app.listen(8080);
 </section>"""
 
 
-@page("groups", "Groups and channels", "Guides", "admin ban mute promote demote join request members leave")
+@page("groups", "Groups and channels", "Guides", "admin ban mute promote demote join request members leave invite link photo title permissions")
 def _():
     return f"""
 <section>
@@ -824,6 +844,51 @@ await bot.leave(group);
 ''')}
 <p>Rights for {c("promote")}: {c("change_info")}, {c("delete_messages")}, {c("ban_users")}, {c("invite_users")}, {c("pin_messages")}, {c("post_messages")}, {c("manage_voice_chats")}, {c("add_admins")}. Only the rights you set to true are given, and the bot can only give rights it has.</p>
 {warn("Check who asked before you moderate. A /ban command should first make sure the person sending it is an admin.")}
+{h2("Name, photo and what members may send", "settings")}
+<p>These need the <code>change_info</code> right.</p>
+{tabs('''
+await bot.set_title(group, "Gold Signals VIP")
+await bot.set_description(group, "Daily XAUUSD levels")
+await bot.set_photo(group, "logo.png")                 # a path or bytes; remove_photo(group) removes it
+
+perms = await bot.set_permissions(group, links=False, media=False)
+# {"media": False, "voice": True, "polls": True, "stickers": True, "links": False}
+''', '''
+await bot.setTitle(group, 'Gold Signals VIP');
+await bot.setDescription(group, 'Daily XAUUSD levels');
+await bot.setPhoto(group, 'logo.png');                 // a path or a Buffer; removePhoto(group) removes it
+
+const perms = await bot.setPermissions(group, { links: false, media: false });
+// { media: false, voice: true, polls: true, stickers: true, links: false }
+''')}
+{table(["Switch", "When it is off, members can't send"], [
+    ["media", "Photos, videos and files"],
+    ["voice", "Voice messages and round videos"],
+    ["polls", "Polls"],
+    ["stickers", "Stickers and GIFs"],
+    ["links", "Messages with links"],
+])}
+<p>Only the switches you pass change. Admins can always send everything.</p>
+{h2("Invite links", "invites")}
+<p>These need the <code>invite_users</code> right. Give each place you share the group its own link, so you can see where people came from.</p>
+{tabs('''
+link = await bot.create_invite(group, name="Facebook ad", expire_hours=48, limit=100)
+print(link["link"])                       # https://hushavia.com/i/…
+
+for l in (await bot.invites(group))["links"]:
+    print(l["name"], l["joined"], "joined", "(ended)" if l["expired"] else "")
+
+await bot.revoke_invite(group, link["link"])   # stops it working
+await bot.new_primary_invite(group)            # a new main link; the old one stops working
+''', '''
+const link = await bot.createInvite(group, { name: 'Facebook ad', expireHours: 48, limit: 100 });
+console.log(link.link);                         // https://hushavia.com/i/…
+
+for (const l of (await bot.invites(group)).links) console.log(l.name, l.joined, 'joined', l.expired ? '(ended)' : '');
+
+await bot.revokeInvite(group, link.link);       // stops it working
+await bot.newPrimaryInvite(group);              // a new main link; the old one stops working
+''')}
 {h2("Join requests", "join")}
 {tabs('''
 @bot.on("join_request")
@@ -1021,7 +1086,10 @@ REFERENCE = [
     ("replace_media(to, message, item)", "replaceMedia(to, message, item)", "message.replace", "Swap the photo, video or file of a sent message"),
     ("send_poll(to, question, options, …)", "sendPoll(to, question, options, {...})", "poll.send", "A poll or quiz"),
     ("stop_poll(to, message)", "stopPoll(to, message)", "poll.stop", "Close a poll"),
-    ("send_place(to, lat, lng, title)", "sendPlace(to, lat, lng, title)", "place.send", "A place on the map"),
+    ("send_place(to, lat, lng, title, live_minutes=)", "sendPlace(to, lat, lng, title, { liveMinutes })", "place.send", "A place on the map, or a live location"),
+    ("update_place(to, message, lat, lng) · stop_place(to, message)", "updatePlace(to, message, lat, lng) · stopPlace(to, message)", "place.update · place.stop", "Move or stop a live location"),
+    ("send_dice(to, emoji)", "sendDice(to, emoji)", "dice.send", "A dice or game emoji with a random value"),
+    ("send_round_video(to, file)", "sendRoundVideo(to, file)", "message.round_video", "A round video message"),
     ("send_contact(to, name, phone=, email=)", "sendContact(to, name, { phone, email })", "contact.send", "A contact card"),
     ("typing(to, activity)", "typing(to, activity)", "activity.show", "\"typing…\" and similar"),
     ("edit(to, message, text, buttons=)", "edit(to, message, text, { buttons })", "message.edit", "Change a message's text"),
@@ -1044,6 +1112,11 @@ REFERENCE = [
     ("promote(to, person, rights) · demote(to, person)", "promote(to, person, rights) · demote(to, person)", "member.promote · member.demote", "Make or unmake an admin"),
     ("answer_join(to, person, approve)", "answerJoin(to, person, approve)", "join.answer", "Accept or decline a join request"),
     ("leave(to)", "leave(to)", "conversation.leave", "The bot leaves"),
+    ("set_title(to, title) · set_description(to, text)", "setTitle(to, title) · setDescription(to, text)", "conversation.title · conversation.description", "Rename, describe"),
+    ("set_photo(to, photo) · remove_photo(to)", "setPhoto(to, photo) · removePhoto(to)", "conversation.photo", "The group photo"),
+    ("set_permissions(to, **switches)", "setPermissions(to, switches)", "conversation.permissions", "What members may send"),
+    ("create_invite(to, name=, expire_hours=, limit=)", "createInvite(to, { name, expireHours, limit })", "invite.create", "A new invite link"),
+    ("invites(to) · revoke_invite(to, link) · new_primary_invite(to)", "invites(to) · revokeInvite(to, link) · newPrimaryInvite(to)", "invite.list · invite.revoke · invite.primary", "Manage invite links"),
     ("Coins and login", None, None, None),
     ("create_invoice(to, title, amount, reference)", "createInvoice(to, title, amount, reference)", "invoice.create", "A coin invoice"),
     ("get_invoice(reference)", "getInvoice(reference)", "invoice.get", "Its status"),

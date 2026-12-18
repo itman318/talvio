@@ -481,6 +481,11 @@ async function toBotMessage(m, chatRow, extra = {}, sender = null) {
     const poll = (await require('./message.service').loadPolls(null, [m.id])).get(m.id);
     if (poll) out.poll = classicPoll(poll);
   }
+  if (m.media_id && m.type === 'video_note') {
+    const md = await db.one('SELECT id, size_bytes, width, duration_sec FROM media WHERE id = $1', [m.media_id]);
+    if (md) out.video_note = { file_id: String(md.id), file_size: Number(md.size_bytes), length: md.width || 0, duration: md.duration_sec || 0 };
+  }
+  if (m.meta?.dice) out.dice = { emoji: m.meta.dice.emoji, value: m.meta.dice.value };
   if (m.media_id && ['image', 'video', 'voice', 'file'].includes(m.type)) {
     const md = await db.one('SELECT id, mime, size_bytes, original_name, width, height, duration_sec FROM media WHERE id = $1', [m.media_id]);
     if (md) {
@@ -490,7 +495,14 @@ async function toBotMessage(m, chatRow, extra = {}, sender = null) {
       out[audio ? 'audio' : { image: 'photo', video: 'video', voice: 'voice', file: 'document' }[m.type]] = file;
     }
   }
-  if (m.type === 'location' && m.meta && m.meta.location) out.location = { latitude: m.meta.location.lat, longitude: m.meta.location.lng };
+  if (m.type === 'location' && m.meta && m.meta.location) {
+    out.location = { latitude: m.meta.location.lat, longitude: m.meta.location.lng };
+    if (m.meta.live) {
+      out.location.live_period = Math.max(0, Math.round((new Date(m.meta.live.until) - new Date(m.created_at)) / 1000));
+      if (m.meta.live.heading != null) out.location.heading = m.meta.live.heading;
+      if (m.meta.live.accuracy != null) out.location.horizontal_accuracy = m.meta.live.accuracy;
+    }
+  }
   if (m.type === 'contact' && m.meta && m.meta.contact) {
     const c = m.meta.contact;
     // the sender's own card (a "share my phone number" button): the number comes from their account,
@@ -799,10 +811,42 @@ async function sendPoll(bot, p) {
   return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
 }
 
+// a game emoji and how many values it has (Telegram's sizes, so Classic bots work unchanged)
+const DICE = { '🎲': 6, '🎯': 6, '🎳': 6, '🏀': 5, '⚽': 5, '🎰': 64 };
+
+const inviteLink = (code) => `${require('../config').publicUrl}/i/${code}`; // eslint-disable-line global-require
+/** A link or a bare code → the code. */
+function inviteCodeOf(x) {
+  const s = String(x || '').trim();
+  const code = s.includes('/') ? s.slice(s.lastIndexOf('/') + 1) : s;
+  if (!/^[A-Za-z0-9_-]{8,32}$/.test(code)) throw badRequest('invalid_input', 'invite_link: the link or its code');
+  return code;
+}
+function inviteOut(r) {
+  const expired = !!(r.revoked || (r.expires_at && new Date(r.expires_at) <= new Date()) || (r.usage_limit != null && r.usage_count >= r.usage_limit));
+  return {
+    invite_link: inviteLink(r.code), name: r.name || undefined, is_revoked: !!r.revoked, is_expired: expired,
+    expire_date: r.expires_at ? Math.floor(new Date(r.expires_at).getTime() / 1000) : undefined,
+    member_limit: r.usage_limit ?? undefined, joined: r.usage_count || 0,
+  };
+}
+/** What ordinary members may send (everything unless an admin turned it off). */
+function memberPerms(p) {
+  const x = p || {};
+  return { media: x.media !== false, links: x.links !== false, polls: x.polls !== false, stickers: x.stickers !== false, voice: x.voice !== false };
+}
+
 async function sendLocation(bot, p) {
   const messageService = require('./message.service');
   const chat = await botChat(bot, p.chat_id);
   const body = { type: 'location', topic_id: p.message_thread_id, silent: bool(p.disable_notification), location: { lat: Number(p.latitude), lng: Number(p.longitude), title: p.title || '' } };
+  // live: Hushavia shares for 15 minutes, 1 hour or 8 hours; Classic's live_period (seconds) is rounded up to one of them
+  const live = p.live_minutes ?? (p.live_period != null ? Math.ceil(Number(p.live_period) / 60) : null);
+  if (live != null && live !== '') {
+    const want = Number(live);
+    if (!(want > 0)) throw badRequest('invalid_input', 'live_minutes: 15, 60 or 480');
+    body.location.live_minutes = [15, 60, 480].find((m) => m >= want) || 480;
+  }
   if (p.client_id) body.client_id = sha256(`${chat.id}:${String(p.client_id)}`);
   if (p.reply_to_message_id) body.reply_to_id = p.reply_to_message_id;
   const msg = await messageService.sendMessage(bot.user_id, chat.id, body, { replyMarkup: parseReplyMarkup(p.reply_markup, bot.username) });
@@ -1215,7 +1259,9 @@ async function callMethod(token, method, params = {}, file = null) {
       return setProfile(bot, params);
     case 'chats.get': {
       const chat = await botChat(bot, params.chat_id);
-      return { id: chat.id, type: chat.type, is_forum: !!chat.is_forum, title: chat.title || undefined, description: chat.description || undefined };
+      return { id: chat.id, type: chat.type, is_forum: !!chat.is_forum, title: chat.title || undefined, description: chat.description || undefined,
+        ...(chat.type === 'group' ? { permissions: memberPerms(chat.member_perms) } : {}),
+        ...(chatService.ADMIN_ROLES.includes(chat.my_role) && chat.invite_code ? { invite_link: inviteLink(chat.invite_code) } : {}) };
     }
     // ---- group management (the bot needs to be an admin with the right to do it, like a person)
     case 'chats.ban': {
@@ -1237,6 +1283,87 @@ async function callMethod(token, method, params = {}, file = null) {
       const minutes = want === 0 ? 0 : [60, 1440, 10080, 525600].find((m) => m >= want) || 525600;
       await chatService.restrictMember(bot.user_id, chat.id, params.user_id, minutes);
       return true;
+    }
+    // ---- invite links (needs the right to invite people)
+    case 'chats.invite.create': {
+      const chat = await botChat(bot, params.chat_id);
+      let hours = params.expire_hours;
+      if (params.expire_date != null && hours == null) { // Classic: a unix time
+        const left = Number(params.expire_date) * 1000 - Date.now();
+        if (!(left > 0)) throw badRequest('invalid_input', 'expire_date must be in the future');
+        hours = Math.max(1, Math.ceil(left / 3600000));
+      }
+      const row = await chatService.createInvite(bot.user_id, chat.id, { name: params.name, expire_hours: hours, usage_limit: params.member_limit ?? params.usage_limit });
+      return inviteOut(row);
+    }
+    case 'chats.invite.list': {
+      const chat = await botChat(bot, params.chat_id);
+      const r = await chatService.listInvites(bot.user_id, chat.id);
+      return { primary: r.primary ? inviteLink(r.primary) : null, links: r.links.map(inviteOut) };
+    }
+    case 'chats.invite.revoke': {
+      const chat = await botChat(bot, params.chat_id);
+      const code = inviteCodeOf(params.invite_link ?? params.code);
+      const row = await db.one('SELECT * FROM chat_invites WHERE chat_id = $1 AND code = $2', [chat.id, code]);
+      if (!row) throw badRequest('invite_not_found', 'Invite link not found');
+      await chatService.revokeInvite(bot.user_id, chat.id, code);
+      return inviteOut({ ...row, revoked: true });
+    }
+    case 'chats.invite.primary': {
+      const chat = await botChat(bot, params.chat_id);
+      return inviteLink((await chatService.regenerateInvite(bot.user_id, chat.id)).invite_code);
+    }
+    // ---- group settings (needs the right to change the group's info)
+    case 'chats.photo': {
+      const chat = await botChat(bot, params.chat_id);
+      if (params.remove === true || params.remove === 'true') {
+        await chatService.setGroupAvatar(bot.user_id, chat.id, null);
+        return true;
+      }
+      if (!file) throw badRequest('file_required', 'upload the photo as multipart field "photo"');
+      if (!/^image\/(jpeg|png|webp)$/i.test(file.mimetype || '')) throw badRequest('invalid_media', 'The group photo must be a JPEG, PNG or WebP image');
+      chatService.requireRight(chat, 'change_info'); // before the upload is kept
+      const media = await require('./media.service').registerUpload(bot.user_id, file, { kind: 'image' });
+      await chatService.setGroupAvatar(bot.user_id, chat.id, media.id);
+      return true;
+    }
+    case 'chats.permissions': {
+      const chat = await botChat(bot, params.chat_id);
+      let perms = params.permissions;
+      if (typeof perms === 'string') perms = JSON.parse(perms);
+      if (!perms || typeof perms !== 'object' || Array.isArray(perms)) throw badRequest('invalid_input', 'permissions: an object such as {"media": false, "links": false}');
+      const known = ['media', 'links', 'polls', 'stickers', 'voice'];
+      const unknown = Object.keys(perms).filter((k) => !known.includes(k));
+      if (unknown.length) throw badRequest('invalid_input', `Unknown permission: ${unknown.join(', ')} (use ${known.join(', ')})`);
+      const current = (await db.one('SELECT member_perms FROM chats WHERE id = $1', [chat.id])).member_perms || {};
+      await chatService.updateGroup(bot.user_id, chat.id, { member_perms: { ...current, ...perms } });
+      return memberPerms((await db.one('SELECT member_perms FROM chats WHERE id = $1', [chat.id])).member_perms);
+    }
+    // ---- live location
+    case 'locations.live.edit':
+    case 'locations.live.stop': {
+      const { m } = await botMessage(bot, params);
+      const stop = method === 'locations.live.stop';
+      const r = await require('./message.service').updateLiveLocation(bot.user_id, m.id, stop ? { stop: true } // eslint-disable-line global-require
+        : { lat: params.latitude, lng: params.longitude, heading: params.heading, accuracy: params.horizontal_accuracy });
+      if (r.ended && !stop) throw badRequest('live_location_ended', 'This live location has ended');
+      const chat = await botChat(bot, params.chat_id);
+      return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [m.id]), chat);
+    }
+    // ---- a dice or another game emoji with a random value the bot can't choose
+    case 'dice.send': {
+      const chat = await botChat(bot, params.chat_id);
+      const emoji = params.emoji || '🎲';
+      const sides = DICE[emoji];
+      if (!sides) throw badRequest('invalid_input', `emoji: one of ${Object.keys(DICE).join(' ')}`);
+      const value = crypto.randomInt(1, sides + 1);
+      const body = { type: 'text', text: `${emoji} ${value}`, topic_id: params.message_thread_id, silent: bool(params.disable_notification) };
+      if (params.client_id) body.client_id = sha256(`${chat.id}:${String(params.client_id)}`);
+      if (params.reply_to_message_id) body.reply_to_id = params.reply_to_message_id;
+      const msg = await require('./message.service').sendMessage(bot.user_id, chat.id, body, { // eslint-disable-line global-require
+        meta: { dice: { emoji, value } }, replyMarkup: parseReplyMarkup(params.reply_markup, bot.username),
+      });
+      return toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
     }
     case 'chats.leave': {
       const chat = await botChat(bot, params.chat_id);

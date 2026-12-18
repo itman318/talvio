@@ -96,7 +96,20 @@ export class Bot extends Router {
   delete(to: number, message: number): Promise<any>; pin(to: number, message: number): Promise<any>; unpin(to: number, message: number): Promise<any>;
   forward(to: number, from: number, message: number): Promise<any>; react(to: number, message: number, emoji: string): Promise<any>;
   sendPoll(to: number, question: string, options: string[], o?: { anonymous?: boolean; multiple?: boolean; quiz?: { correct: number; explanation?: string }; closesIn?: number }): Promise<any>;
-  sendPlace(to: number, lat: number, lng: number, title?: string): Promise<any>;
+  sendPlace(to: number, lat: number, lng: number, title?: string, o?: { liveMinutes?: 15 | 60 | 480; buttons?: any; clientId?: string }): Promise<any>;
+  updatePlace(to: number, message: number, lat: number, lng: number, o?: { heading?: number; accuracy?: number }): Promise<any>;
+  stopPlace(to: number, message: number): Promise<any>;
+  sendDice(to: number, emoji?: '🎲' | '🎯' | '🎳' | '🏀' | '⚽' | '🎰', o?: { buttons?: any; clientId?: string }): Promise<any>;
+  sendRoundVideo(to: number, file: string | Buffer, o?: { filename?: string; buttons?: any; clientId?: string; silent?: boolean; replyTo?: number; topic?: number; duration?: number }): Promise<any>;
+  setTitle(to: number, title: string): Promise<boolean>;
+  setDescription(to: number, description: string): Promise<boolean>;
+  setPhoto(to: number, photo: string | Buffer, o?: { filename?: string }): Promise<boolean>;
+  removePhoto(to: number): Promise<boolean>;
+  setPermissions(to: number, switches: Partial<MemberPermissions>): Promise<MemberPermissions>;
+  createInvite(to: number, o?: { name?: string; expireHours?: number; limit?: number }): Promise<InviteLink>;
+  invites(to: number): Promise<{ primary: string | null; links: InviteLink[] }>;
+  revokeInvite(to: number, link: string): Promise<InviteLink>;
+  newPrimaryInvite(to: number): Promise<{ link: string }>;
   sendContact(to: number, name: string, o?: { phone?: string; email?: string }): Promise<any>;
   typing(to: number, activity?: 'typing' | 'photo' | 'video' | 'file' | 'voice' | 'sticker'): Promise<any>;
   setCommands(cmds: Record<string, string> | { name: string; about: string }[]): Promise<any>;
@@ -140,3 +153,5 @@ export class TestBot extends Bot {
   calls: [string, Record<string, any>, unknown][];
   feed(text: string, chat?: number, user?: number): Promise<boolean>;
 }
+export interface MemberPermissions { media: boolean; voice: boolean; polls: boolean; stickers: boolean; links: boolean }
+export interface InviteLink { link: string; name: string | null; joined: number; limit: number | null; expires_at: string | null; revoked: boolean; expired: boolean }

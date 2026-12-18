@@ -123,6 +123,15 @@ async def main():
                                         {"type": "photo", "media": sent["attachment"]["file_id"]}])
     assert album[0]["album"] and album[0]["album"] == album[1]["album"]
 
+    # live location, dice
+    live = await bot.send_place(CHAT, 24.86, 67.0, "Office", live_minutes=15)
+    assert live["place"]["live_until"]
+    moved = await bot.update_place(CHAT, live["id"], 24.9, 67.1)
+    assert moved["place"]["lat"] == 24.9
+    await bot.stop_place(CHAT, live["id"])
+    dice = await bot.send_dice(CHAT, "🎯")
+    assert dice["dice"]["emoji"] == "🎯" and 1 <= dice["dice"]["value"] <= 6
+
     # direct calls and errors
     size = await bot.call("conversation.size", to=CHAT)
     assert size["members"] == 2

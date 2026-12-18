@@ -602,6 +602,121 @@ test('Classic profiles and native v2 agree on the bot identity', async () => {
   assert.deepEqual(await classic.call(TOKEN, 'getMyDescription'), before);
 });
 
+test('Bots manage invite links, group photo and member permissions (native and Classic)', async () => {
+  const native = require('../src/services/botv2.service');
+  const key = classic.toHushaviaToken(TOKEN);
+  const g = (await chats.createGroup(OWNER.id, { title: 'Links', member_ids: [U.id, BOT_ID] })).chat;
+  const call = (method, args = {}, file = null) => native.call(key, method, { to: g.id, ...args }, file);
+  // not an admin yet: refused
+  await assert.rejects(call('invite.create', { name: 'promo' }), { status: 403 });
+  await assert.rejects(call('conversation.permissions', { permissions: { links: false } }), { status: 403 });
+  await chats.setMemberRole(OWNER.id, g.id, BOT_ID, 'admin', { rights: { invite_users: true, change_info: true } });
+
+  const link = await call('invite.create', { name: 'promo', expire_hours: 24, limit: 2 });
+  assert.match(link.link, /\/i\/[A-Za-z0-9_-]{8,32}$/);
+  assert.equal(link.name, 'promo');
+  assert.equal(link.limit, 2);
+  assert.equal(link.joined, 0);
+  assert.ok(new Date(link.expires_at) > new Date());
+  const list = await call('invite.list');
+  assert.ok(list.links.some((l) => l.link === link.link));
+  // someone joins with it
+  const C = await signup('+923290000071', 'Linker');
+  await chats.joinByInvite(C.id, link.link.split('/').pop());
+  assert.equal((await call('invite.list')).links.find((l) => l.link === link.link).joined, 1);
+  const revoked = await call('invite.revoke', { link: link.link });
+  assert.equal(revoked.revoked, true);
+  await assert.rejects(chats.joinByInvite((await signup('+923290000072', 'Late')).id, link.link.split('/').pop()), /invalid or expired/);
+  await assert.rejects(call('invite.revoke', { link: 'nope' }), { status: 400 });
+  const primary = await call('invite.primary');
+  assert.equal((await call('conversation.get')).invite_link, primary.link);
+
+  // what members may send
+  const perms = await call('conversation.permissions', { permissions: { links: false, media: false } });
+  assert.deepEqual(perms, { media: false, links: false, polls: true, stickers: true, voice: true });
+  await assert.rejects(call('conversation.permissions', { permissions: { dance: false } }), { status: 400 });
+  await assert.rejects(messages.sendMessage(C.id, g.id, { type: 'text', text: 'see https://example.com' }), /links/i);
+  assert.equal((await call('conversation.get')).permissions.links, false);
+
+  // title, description, photo
+  await call('conversation.title', { title: 'Links HQ' });
+  await call('conversation.description', { description: 'Daily levels' });
+  const dir = path.join(config.uploadDir, 'test');
+  fs.mkdirSync(dir, { recursive: true });
+  const png = path.join(dir, `gp-${Date.now()}.png`);
+  fs.writeFileSync(png, Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ff1f0003030200ef9a4f1e0000000049454e44ae426082', 'hex'));
+  await call('conversation.photo', {}, { path: png, size: 70, mimetype: 'image/png', originalname: 'g.png' });
+  let row = await db.one('SELECT title, description, avatar_media_id FROM chats WHERE id = $1', [g.id]);
+  assert.equal(row.title, 'Links HQ');
+  assert.equal(row.description, 'Daily levels');
+  assert.ok(row.avatar_media_id);
+  const txt = path.join(dir, `gp-${Date.now()}.txt`);
+  fs.writeFileSync(txt, 'hello');
+  await assert.rejects(call('conversation.photo', {}, { path: txt, size: 5, mimetype: 'text/plain', originalname: 'g.txt' }), { status: 400 });
+  await call('conversation.photo', { remove: true });
+  row = await db.one('SELECT avatar_media_id FROM chats WHERE id = $1', [g.id]);
+  assert.equal(row.avatar_media_id, null);
+
+  // Classic names for the same things
+  const chat_id = classic.toGroupId(g.id);
+  const created = await classic.call(TOKEN, 'createChatInviteLink', { chat_id, name: 'tg', member_limit: 5, expire_date: Math.floor(Date.now() / 1000) + 7200 });
+  assert.equal(created.member_limit, 5);
+  assert.equal(created.creator.id, BOT_ID);
+  assert.ok(created.expire_date > Date.now() / 1000);
+  assert.equal((await classic.call(TOKEN, 'revokeChatInviteLink', { chat_id, invite_link: created.invite_link })).is_revoked, true);
+  assert.match(await classic.call(TOKEN, 'exportChatInviteLink', { chat_id }), /\/i\//);
+  await classic.call(TOKEN, 'setChatPermissions', { chat_id, permissions: JSON.stringify({ can_send_polls: false, can_add_web_page_previews: true }) });
+  assert.deepEqual((await call('conversation.get')).permissions, { media: false, links: true, polls: false, stickers: true, voice: true });
+  await classic.call(TOKEN, 'deleteChatPhoto', { chat_id });
+});
+
+test('Bots share and move a live location, roll a dice and send a round video', async () => {
+  const native = require('../src/services/botv2.service');
+  const key = classic.toHushaviaToken(TOKEN);
+  const live = await native.call(key, 'place.send', { to: U.id, lat: 24.86, lng: 67.0, live_minutes: 20 });
+  assert.ok(live.place.live_until);
+  assert.ok(new Date(live.place.live_until) - Date.now() > 59 * 60 * 1000, 'rounded up to an hour');
+  const moved = await native.call(key, 'place.update', { to: U.id, message: live.id, lat: 24.9, lng: 67.1, heading: 90 });
+  assert.equal(moved.place.lat, 24.9);
+  const stopped = await native.call(key, 'place.stop', { to: U.id, message: live.id });
+  assert.ok(new Date(stopped.place.live_until) <= new Date(Date.now() + 1000));
+  await assert.rejects(native.call(key, 'place.update', { to: U.id, message: live.id, lat: 1, lng: 1 }), { status: 400 });
+  // a place that isn't live can't be moved
+  const still = await native.call(key, 'place.send', { to: U.id, lat: 1, lng: 1 });
+  await assert.rejects(native.call(key, 'place.update', { to: U.id, message: still.id, lat: 2, lng: 2 }), { status: 404 });
+  // Classic
+  const tg = await classic.call(TOKEN, 'sendLocation', { chat_id: U.id, latitude: 1, longitude: 2, live_period: 900 });
+  assert.equal(tg.location.live_period, 900);
+  const tgMoved = await classic.call(TOKEN, 'editMessageLiveLocation', { chat_id: U.id, message_id: tg.message_id, latitude: 3, longitude: 4 });
+  assert.equal(tgMoved.location.latitude, 3);
+  await classic.call(TOKEN, 'stopMessageLiveLocation', { chat_id: U.id, message_id: tg.message_id });
+
+  const seen = new Set();
+  for (let i = 0; i < 12; i += 1) { // under the 30 a minute a bot may send in one chat
+    const d = await native.call(key, 'dice.send', { to: U.id });
+    assert.equal(d.dice.emoji, '🎲');
+    assert.ok(d.dice.value >= 1 && d.dice.value <= 6);
+    assert.equal(d.text, `🎲 ${d.dice.value}`);
+    seen.add(d.dice.value);
+  }
+  assert.ok(seen.size >= 2, 'values vary');
+  const ball = await classic.call(TOKEN, 'sendDice', { chat_id: U.id, emoji: '⚽' });
+  assert.ok(ball.dice.value >= 1 && ball.dice.value <= 5);
+  await assert.rejects(native.call(key, 'dice.send', { to: U.id, emoji: '🍕' }), { status: 400 });
+
+  const dir = path.join(config.uploadDir, 'bot-media');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `round-${Date.now()}.mp4`);
+  fs.writeFileSync(file, 'test');
+  const round = await native.call(key, 'message.round_video', { to: U.id }, { path: file, originalname: 'r.mp4', mimetype: 'video/mp4', size: 4 });
+  assert.equal(round.attachment.kind, 'round_video');
+  assert.equal((await db.one('SELECT type FROM messages WHERE id = $1', [round.id])).type, 'video_note');
+  const file2 = path.join(dir, `round2-${Date.now()}.mp4`);
+  fs.writeFileSync(file2, 'test');
+  const tgRound = await classic.call(TOKEN, 'sendVideoNote', { chat_id: U.id, length: 240 }, { video_note: { path: file2, originalname: 'r.mp4', mimetype: 'video/mp4', size: 4 } });
+  assert.ok(tgRound.video_note.file_id);
+});
+
 test('Classic forum lifecycle, scoped promotion, admin flags and poll ownership', async () => {
   const g = (await chats.createGroup(OWNER.id, { title: 'Forum', member_ids: [U.id, BOT_ID] })).chat;
   await chats.updateGroup(OWNER.id, g.id, { is_forum: true });

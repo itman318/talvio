@@ -180,7 +180,7 @@ class Bot extends require('./methods') {
     const safe = ['profile.get', 'commands.get', 'hook.status', 'file.get', 'invoice.get', 'message.send',
       'message.photo', 'message.file', 'invoice.create', 'invoice.refund'].includes(method);
     for (let attempt = 1; ; attempt += 1) {
-      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.4.0' };
+      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.5.0' };
       if (file) body = await multipart(clean, file, headers);
       else { body = JSON.stringify(clean); headers['Content-Type'] = 'application/json'; }
       let r;
@@ -265,7 +265,28 @@ class Bot extends require('./methods') {
   forward(to, from, message) { return this.call('message.forward', { to, from, message }); }
   react(to, message, emoji) { return this.call('message.react', { to, message, emoji }); }
   sendPoll(to, question, options, o = {}) { return this.call('poll.send', { to, question, options, anonymous: o.anonymous, multiple: o.multiple, quiz: o.quiz, closes_in: o.closesIn }); }
-  sendPlace(to, lat, lng, title) { return this.call('place.send', { to, lat, lng, title }); }
+  /** A place on the map. { liveMinutes: 15 | 60 | 480 } shares a live location you can move with updatePlace. */
+  sendPlace(to, lat, lng, title, o = {}) { return this.call('place.send', { to, lat, lng, title, live_minutes: o.liveMinutes, buttons: buttons(o.buttons), client_id: o.clientId }); }
+  updatePlace(to, message, lat, lng, o = {}) { return this.call('place.update', { to, message, lat, lng, heading: o.heading, accuracy: o.accuracy }); }
+  stopPlace(to, message) { return this.call('place.stop', { to, message }); }
+  /** 🎲 🎯 🎳 (1–6), 🏀 ⚽ (1–5) or 🎰 (1–64). Hushavia picks the value: message.dice.value */
+  sendDice(to, emoji = '🎲', o = {}) { return this.call('dice.send', { to, emoji, buttons: buttons(o.buttons), client_id: o.clientId }); }
+  /** A round video message, up to 60 seconds; a square video looks best. */
+  sendRoundVideo(to, file, o = {}) { return this.call('message.round_video', { to, ...this._mediaOptions(o) }, this._file(file, o.filename || 'round.mp4')); }
+  // group settings and invite links
+  setTitle(to, title) { return this.call('conversation.title', { to, title }); }
+  setDescription(to, description) { return this.call('conversation.description', { to, description }); }
+  /** A JPEG, PNG or WebP from a path or a Buffer. */
+  setPhoto(to, photo, o = {}) { return this.call('conversation.photo', { to }, this._file(photo, o.filename || 'photo.jpg')); }
+  removePhoto(to) { return this.call('conversation.photo', { to, remove: true }); }
+  /** { media, voice, polls, stickers, links }: true / false. Returns all five. */
+  setPermissions(to, switches) { return this.call('conversation.permissions', { to, permissions: switches }); }
+  /** A new invite link: { link, name, joined, limit, expires_at, revoked, expired } */
+  createInvite(to, o = {}) { return this.call('invite.create', { to, name: o.name, expire_hours: o.expireHours, limit: o.limit }); }
+  invites(to) { return this.call('invite.list', { to }); }
+  revokeInvite(to, link) { return this.call('invite.revoke', { to, link }); }
+  /** A new main link; the old one stops working. */
+  newPrimaryInvite(to) { return this.call('invite.primary', { to }); }
   sendContact(to, name, { phone, email } = {}) { return this.call('contact.send', { to, name, phone, email }); }
   typing(to, activity = 'typing') { return this.call('activity.show', { to, activity }); }
   /** { start: 'Begin', help: 'How it works' } or [{ name, about }] */
@@ -535,5 +556,5 @@ module.exports = {
   TestBot, ...require("./tools"),
   Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin,
   Router: R.Router, F: R.F, Filter: R.Filter, and: R.and, or: R.or, not: R.not, states: R.states,
-  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.4.0',
+  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.5.0',
 };

@@ -179,8 +179,59 @@ class Bot(Methods, Router):
         return await self.call("poll.send", to=to, question=question, options=options, anonymous=anonymous,
                                multiple=multiple, quiz=quiz, closes_in=closes_in)
 
-    async def send_place(self, to, lat, lng, title=None):
-        return await self.call("place.send", to=to, lat=lat, lng=lng, title=title)
+    async def send_place(self, to, lat, lng, title=None, *, live_minutes=None, buttons=None, client_id=None):
+        """A place on the map. live_minutes=15, 60 or 480 shares a live location you can move with update_place."""
+        return await self.call("place.send", to=to, lat=lat, lng=lng, title=title, live_minutes=live_minutes,
+                               buttons=_buttons(buttons), client_id=client_id)
+
+    async def update_place(self, to, message, lat, lng, *, heading=None, accuracy=None):
+        """Moves a live location the bot is sharing."""
+        return await self.call("place.update", to=to, message=message, lat=lat, lng=lng, heading=heading, accuracy=accuracy)
+
+    async def stop_place(self, to, message):
+        """Stops sharing a live location."""
+        return await self.call("place.stop", to=to, message=message)
+
+    async def send_dice(self, to, emoji="🎲", *, buttons=None, client_id=None):
+        """🎲 🎯 🎳 (1–6), 🏀 ⚽ (1–5) or 🎰 (1–64). Hushavia picks the value: message["dice"]["value"]."""
+        return await self.call("dice.send", to=to, emoji=emoji, buttons=_buttons(buttons), client_id=client_id)
+
+    async def send_round_video(self, to, file, **options):
+        """A round video message, up to 60 seconds; a square video looks best."""
+        return await self._upload("message.round_video", to, file, None, **options)
+
+    # ------------------------------------------------------------------ group settings and invite links
+    async def set_title(self, to, title):
+        return await self.call("conversation.title", to=to, title=title)
+
+    async def set_description(self, to, description):
+        return await self.call("conversation.description", to=to, description=description)
+
+    async def set_photo(self, to, photo, filename="photo.jpg"):
+        """A JPEG, PNG or WebP from a path or bytes."""
+        return await self.call("conversation.photo", to=to, _files={"file": self._part(photo, filename)})
+
+    async def remove_photo(self, to):
+        return await self.call("conversation.photo", to=to, remove=True)
+
+    async def set_permissions(self, to, **switches):
+        """What members may send: media, voice, polls, stickers, links (True / False). Returns all five."""
+        return await self.call("conversation.permissions", to=to, permissions=switches)
+
+    async def create_invite(self, to, *, name=None, expire_hours=None, limit=None):
+        """A new invite link: {link, name, joined, limit, expires_at, revoked, expired}."""
+        return await self.call("invite.create", to=to, name=name, expire_hours=expire_hours, limit=limit)
+
+    async def invites(self, to):
+        """{primary, links}"""
+        return await self.call("invite.list", to=to)
+
+    async def revoke_invite(self, to, link):
+        return await self.call("invite.revoke", to=to, link=link)
+
+    async def new_primary_invite(self, to):
+        """A new main link; the old one stops working. Returns {link}."""
+        return await self.call("invite.primary", to=to)
 
     async def send_contact(self, to, name, phone=None, email=None):
         return await self.call("contact.send", to=to, name=name, phone=phone, email=email)

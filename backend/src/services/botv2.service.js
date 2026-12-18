@@ -50,11 +50,14 @@ function conversation(c) {
 }
 
 const iso = (unixSec) => (unixSec ? new Date(unixSec * 1000).toISOString() : null);
+/** An invite link as native v2 shows it. */
+const invite = (r) => ({ link: r.invite_link, name: r.name || null, joined: r.joined, limit: r.member_limit ?? null,
+  expires_at: iso(r.expire_date), revoked: r.is_revoked, expired: r.is_expired });
 
 function message(m) {
   if (!m || typeof m !== 'object') return m;
-  const file = m.photo || m.video || m.voice || m.audio || m.document;
-  const kind = m.photo ? 'photo' : m.video ? 'video' : m.voice ? 'voice' : m.audio ? 'audio' : m.document ? 'file' : null;
+  const file = m.photo || m.video || m.voice || m.audio || m.document || m.video_note;
+  const kind = m.photo ? 'photo' : m.video ? 'video' : m.voice ? 'voice' : m.audio ? 'audio' : m.document ? 'file' : m.video_note ? 'round_video' : null;
   return {
     id: m.message_id,
     conversation: conversation(m.chat),
@@ -66,7 +69,9 @@ function message(m) {
     ...(m.poll ? { poll: m.poll } : {}),
     album: m.media_group_id || null,
     attachment: file ? { kind, file_id: file.file_id, size: file.file_size, mime: file.mime_type, name: file.file_name || null } : null,
-    place: m.location ? { lat: m.location.latitude, lng: m.location.longitude } : null,
+    place: m.location ? { lat: m.location.latitude, lng: m.location.longitude,
+      ...(m.location.live_period != null ? { live_until: iso(m.date + m.location.live_period) } : {}) } : null,
+    ...(m.dice ? { dice: { emoji: m.dice.emoji, value: m.dice.value } } : {}),
   };
 }
 
@@ -231,7 +236,29 @@ function translate(method, p) {
       }, msg];
     }
     case 'place.send':
-      return ['locations.send', { message_thread_id: p.topic, disable_notification: yes(p.silent), chat_id: p.to, latitude: p.lat, longitude: p.lng, title: p.title, reply_to_message_id: p.reply_to, reply_markup: markup(p) }, msg];
+      return ['locations.send', { message_thread_id: p.topic, disable_notification: yes(p.silent), chat_id: p.to, latitude: p.lat, longitude: p.lng, title: p.title, live_minutes: p.live_minutes, reply_to_message_id: p.reply_to, reply_markup: markup(p), client_id: p.client_id }, msg];
+    case 'place.update':
+      return ['locations.live.edit', { chat_id: p.to, message_id: p.message, latitude: p.lat, longitude: p.lng, heading: p.heading, horizontal_accuracy: p.accuracy }, msg];
+    case 'place.stop':
+      return ['locations.live.stop', { chat_id: p.to, message_id: p.message }, msg];
+    case 'dice.send':
+      return ['dice.send', { chat_id: p.to, emoji: p.emoji, message_thread_id: p.topic, disable_notification: yes(p.silent), reply_to_message_id: p.reply_to, reply_markup: markup(p), client_id: p.client_id }, msg];
+    case 'conversation.title':
+      return ['chats.title', { chat_id: p.to, title: p.title }, () => true];
+    case 'conversation.description':
+      return ['chats.description', { chat_id: p.to, description: p.description }, () => true];
+    case 'conversation.photo':
+      return ['chats.photo', { chat_id: p.to, remove: yes(p.remove) }, () => true];
+    case 'conversation.permissions':
+      return ['chats.permissions', { chat_id: p.to, permissions: parseJson(p.permissions) }, (r) => r];
+    case 'invite.create':
+      return ['chats.invite.create', { chat_id: p.to, name: p.name, expire_hours: p.expire_hours, usage_limit: p.limit }, invite];
+    case 'invite.list':
+      return ['chats.invite.list', { chat_id: p.to }, (r) => ({ primary: r.primary, links: r.links.map(invite) })];
+    case 'invite.revoke':
+      return ['chats.invite.revoke', { chat_id: p.to, invite_link: p.link }, invite];
+    case 'invite.primary':
+      return ['chats.invite.primary', { chat_id: p.to }, (link) => ({ link })];
     case 'activity.show':
       return ['chat.action', { chat_id: p.to, action: ACTIVITIES[p.activity] || 'typing' }, () => true];
     case 'button.reply':
@@ -320,8 +347,8 @@ async function call(key, method, params = {}, file = null) {
     await botService.callMethod(key, 'webhook.set', { url: params.url, secret_token: secret, allowed_updates: params.allowed_updates, drop_pending_updates: yes(params.drop_pending), api_version: 'v2' });
     return { url: params.url || null, secret };
   }
-  if (['message.video', 'message.audio', 'message.voice', 'message.album', 'message.replace'].includes(method)) {
-    const field = method.slice(8);
+  if (['message.video', 'message.audio', 'message.voice', 'message.album', 'message.replace', 'message.round_video'].includes(method)) {
+    const field = method === 'message.round_video' ? 'video_note' : method.slice(8);
     const { publish } = require('./botclassic.service');
     const p = {
       chat_id: params.to, message_id: params.message, caption: params.text, duration: params.duration,

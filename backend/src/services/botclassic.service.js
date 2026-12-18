@@ -114,6 +114,24 @@ async function fileFields(f) {
   return { ...f, file_unique_id: uniq(f.file_id), width: (row && row.width) || 0, height: (row && row.height) || 0, duration: (row && row.duration_sec) || 0 };
 }
 
+/** Hushavia's five member switches in Telegram's ChatPermissions fields. */
+function classicPerms(x) {
+  return {
+    can_send_messages: true, can_send_audios: x.media, can_send_documents: x.media, can_send_photos: x.media, can_send_videos: x.media,
+    can_send_video_notes: x.voice, can_send_voice_notes: x.voice, can_send_polls: x.polls, can_send_other_messages: x.stickers,
+    can_add_web_page_previews: x.links, can_change_info: false, can_invite_users: true, can_pin_messages: false, can_manage_topics: false,
+  };
+}
+
+async function inviteShape(t, r) {
+  const me = await bot.callMethod(t, 'me', {});
+  return {
+    invite_link: r.invite_link, creator: { id: me.id, is_bot: true, first_name: me.first_name, username: me.username },
+    creates_join_request: false, is_primary: false, is_revoked: r.is_revoked, name: r.name,
+    expire_date: r.expire_date, member_limit: r.member_limit,
+  };
+}
+
 async function message(m) {
   if (!m || typeof m !== 'object') return m;
   const out = { ...m };
@@ -129,6 +147,7 @@ async function message(m) {
     const f = await fileFields(out.photo);
     out.photo = [{ file_id: f.file_id, file_unique_id: f.file_unique_id, width: f.width, height: f.height, file_size: f.file_size }];
   }
+  if (out.video_note) out.video_note = { ...out.video_note, file_unique_id: uniq(out.video_note.file_id) };
   for (const k of ['document', 'video', 'voice', 'audio']) {
     if (out[k]) {
       const f = await fileFields(out[k]);
@@ -296,7 +315,7 @@ async function update(u, botId) {
 // ------------------------------------------------------------------ methods
 const kinds = new Map([
   ['photo', 'image'], ['video', 'video'], ['voice', 'voice'], ['audio', 'file'],
-  ['document', 'file'], ['animation', 'file'], ['sticker', 'image'],
+  ['document', 'file'], ['animation', 'file'], ['sticker', 'image'], ['video_note', 'video_note'],
 ]);
 
 async function resolvePart(owner, part, files, direct, cache) {
@@ -315,7 +334,8 @@ async function resolvePart(owner, part, files, direct, cache) {
         if (!upload) await fs.promises.unlink(f.path).catch(() => {});
         throw badRequest('invalid_audio', 'Expected an audio file');
       }
-      md = await media.registerUpload(owner, f, { kind: type, duration: part.duration, width: part.width, height: part.height });
+      // a round video is stored as a video; only the message is a "video_note"
+      md = await media.registerUpload(owner, f, { kind: type === 'video_note' ? 'video' : type, duration: part.duration, width: part.width ?? part.length, height: part.height ?? part.length });
       if (upload) {
         upload.registered = true;
         cache.set(upload, md);
@@ -476,12 +496,39 @@ const MAP = {
     return message(await bot.callMethod(t, 'polls.send', { ...p, correct_option_id: correct?.[0] ?? p.correct_option_id, options: options.map(o => typeof o === 'string' ? o : o?.text || '') }));
   },
   sendLocation: async (t, p) => message(await bot.callMethod(t, 'locations.send', p)),
+  editMessageLiveLocation: async (t, p) => message(await bot.callMethod(t, 'locations.live.edit', p)),
+  stopMessageLiveLocation: async (t, p) => message(await bot.callMethod(t, 'locations.live.stop', p)),
+  sendDice: async (t, p) => message(await bot.callMethod(t, 'dice.send', p)),
+  sendVideoNote: (t, p, f) => publish(t, p, f, 'video_note'),
+  // invite links
+  createChatInviteLink: async (t, p) => inviteShape(t, await bot.callMethod(t, 'chats.invite.create', p)),
+  revokeChatInviteLink: async (t, p) => inviteShape(t, await bot.callMethod(t, 'chats.invite.revoke', p)),
+  exportChatInviteLink: (t, p) => bot.callMethod(t, 'chats.invite.primary', p),
+  // group settings
+  setChatPhoto: (t, p, f) => bot.callMethod(t, 'chats.photo', p, f.photo),
+  deleteChatPhoto: (t, p) => bot.callMethod(t, 'chats.photo', { ...p, remove: true }),
+  setChatPermissions: async (t, p) => {
+    // Hushavia's switches: media, voice, polls, stickers, links. Each one follows the Classic fields that belong to it
+    const c = json(p.permissions) || {};
+    const pick = (...keys) => { const given = keys.filter((k) => typeof c[k] === 'boolean'); return given.length ? given.every((k) => c[k]) : undefined; };
+    const perms = {
+      media: pick('can_send_photos', 'can_send_videos', 'can_send_documents', 'can_send_audios', 'can_send_media_messages'),
+      voice: pick('can_send_voice_notes', 'can_send_video_notes', 'can_send_media_messages'),
+      polls: pick('can_send_polls'),
+      stickers: pick('can_send_other_messages'),
+      links: pick('can_add_web_page_previews'),
+    };
+    for (const k of Object.keys(perms)) if (perms[k] === undefined) delete perms[k];
+    await bot.callMethod(t, 'chats.permissions', { chat_id: p.chat_id, permissions: perms });
+    return true;
+  },
   forwardMessage: async (t, p) => message(await bot.callMethod(t, 'messages.forward', p)),
   copyMessage: (t, p) => bot.callMethod(t, 'messages.copy', p),
   pinChatMessage: (t, p) => bot.callMethod(t, 'messages.pin', p),
   unpinChatMessage: (t, p) => bot.callMethod(t, 'messages.unpin', p),
   getChat: async (t, p) => ({
-    ...(await bot.callMethod(t, 'chats.get', p).then(async (c) => (c.type === 'private' ? { ...c, ...(await classicChat(c, botIdOf(t), new Map())) } : { ...c, id: toGroupId(c.id), type: c.type === 'group' ? 'supergroup' : c.type }))),
+    ...(await bot.callMethod(t, 'chats.get', p).then(async (c) => (c.type === 'private' ? { ...c, ...(await classicChat(c, botIdOf(t), new Map())) }
+      : { ...c, id: toGroupId(c.id), type: c.type === 'group' ? 'supergroup' : c.type, permissions: c.permissions ? classicPerms(c.permissions) : undefined }))),
     accent_color_id: 0,
     max_reaction_count: 11,
     accepted_gift_types: { unlimited_gifts: false, limited_gifts: false, unique_gifts: false, premium_subscription: false, gifts_from_channels: false },

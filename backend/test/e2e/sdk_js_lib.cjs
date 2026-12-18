@@ -68,6 +68,12 @@ async function waitFor(check, what, ms = 12000) {
   const album = await bot.sendAlbum(CHAT, [{ type: "photo", file: png, filename: "dot.png" },
     { type: "photo", media: sent.attachment.file_id }]);
   assert.ok(album[0].album && album[0].album === album[1].album);
+  const live = await bot.sendPlace(CHAT, 24.86, 67.0, 'Office', { liveMinutes: 15 });
+  assert.ok(live.place.live_until);
+  assert.equal((await bot.updatePlace(CHAT, live.id, 24.9, 67.1)).place.lat, 24.9);
+  await bot.stopPlace(CHAT, live.id);
+  const dice = await bot.sendDice(CHAT, '🎯');
+  assert.ok(dice.dice.emoji === '🎯' && dice.dice.value >= 1 && dice.dice.value <= 6);
   assert.equal((await bot.call('conversation.size', { to: CHAT })).members, 2);
   await assert.rejects(bot.call('message.send', { to: CHAT }), (e) => e instanceof hushavia.APIError && e.status === 400);
 
