@@ -5,7 +5,6 @@
  *   {base}/bot<token>/<method>  and  {base}/file/bot<token>/<file_path>,  base = /api/classic
  * Accepts JSON, urlencoded and multipart (files in any field).
  */
-const fs = require('fs');
 const multer = require('multer');
 const config = require('../config');
 const settings = require('../services/settings.service');
@@ -45,9 +44,7 @@ async function method(req, res) {
     botlog.done('classic', req.params[1], status, body && body.error_code, body && body.description);
     res.status(status).json(body);
   } finally {
-    for (const f of req.files || []) {
-      if (!f.registered) fs.promises.unlink(f.path).catch(() => {});
-    }
+    guard.dropFiles(req.files);
   }
 }
 

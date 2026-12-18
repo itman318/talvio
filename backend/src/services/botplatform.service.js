@@ -113,7 +113,9 @@ async function invoice(bot, method, p) {
   }
   if (!bot.is_verified || !bot.accept_coins) throw forbidden('payments_off','Enable payments on a verified bot first');
   const title = v.str(p.title,{field:'title',required:true,min:1,max:100});
-  if (!Number.isInteger(p.amount) || p.amount<1 || p.amount>100000) throw badRequest('invalid_amount','Use 1 to 100000 whole coins');
+  // a form or multipart request sends the amount as text ("500")
+  const amount = typeof p.amount === 'string' && /^\d{1,6}$/.test(p.amount.trim()) ? Number(p.amount.trim()) : p.amount;
+  if (!Number.isInteger(amount) || amount<1 || amount>100000) throw badRequest('invalid_amount','Use 1 to 100000 whole coins');
   const buyer = await db.one(`SELECT m.user_id FROM chats c JOIN chat_members m ON m.chat_id=c.id
     JOIN users u ON u.id=m.user_id WHERE c.id=$1 AND c.type='private' AND NOT u.is_bot AND u.status='active'
     AND EXISTS (SELECT 1 FROM chat_members WHERE chat_id=c.id AND user_id=$2)`, [v.id(p.to,'to'),bot.user_id]);
@@ -122,7 +124,7 @@ async function invoice(bot, method, p) {
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(bot_id,bot_version,reference)
     DO UPDATE SET reference=excluded.reference WHERE bot_invoices.amount=excluded.amount
       AND bot_invoices.title=excluded.title AND bot_invoices.buyer_id=excluded.buyer_id RETURNING *`,
-  [randomUUID(),bot.user_id,bot.owner_id,bot.ownership_version,buyer.user_id,ref,title,p.amount]);
+  [randomUUID(),bot.user_id,bot.owner_id,bot.ownership_version,buyer.user_id,ref,title,amount]);
   if (!r) throw conflict('reference_reused','Choose a new reference for a different order');
   return receipt(r);
 }

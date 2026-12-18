@@ -76,9 +76,9 @@ function newToken(botId) {
 
 async function createBot(ownerId, body = {}) {
   await settings.requireFeature('feature_bots', 'Bots');
-  const name = v.str(body.name, { field: 'name', min: 1, max: 64, required: true });
+  const name = v.name(body.name, { field: 'name', min: 1, max: 64, required: true }); // no look-alike verified marks
   const username = String(body.username || '').trim().replace(/^@/, '');
-  if (!USERNAME_RE.test(username)) throw badRequest('invalid_username', 'Bot username must be 3–32 letters/numbers and end with "bot", e.g. weather_bot');
+  if (!USERNAME_RE.test(username)) throw badRequest('invalid_username', 'Bot username must be 5–32 letters, numbers or _, start with a letter and end with "bot", e.g. weather_bot');
   await chatService.assertNotReserved(username);
   if (await chatService.usernameTaken(username)) throw conflict('username_taken', 'This username is taken');
   const max = await settings.get('max_bots_per_user');
@@ -209,13 +209,14 @@ function parseHttpsUrl(raw, field) {
 
 async function updateBot(ownerId, botIdRaw, body = {}) {
   const bot = await ownedBot(ownerId, botIdRaw);
-  if (body.name !== undefined) {
-    await db.query('UPDATE users SET first_name = $2, updated_at = now() WHERE id = $1', [bot.user_id, v.str(body.name, { field: 'name', min: 1, max: 64 })]);
-  }
+  const name = body.name === undefined ? undefined : v.name(body.name, { field: 'name', min: 1, max: 64 });
   const about = body.about === undefined ? null : v.str(body.about, { field: 'about', max: 512 }) || '';
   const commands = body.commands === undefined ? null : JSON.stringify(parseCommands(body.commands));
   const menu = body.menu_url === undefined ? undefined : parseHttpsUrl(body.menu_url, 'menu_url');
   const privacy = body.group_privacy === undefined ? null : v.bool(body.group_privacy, 'group_privacy');
+  if (name !== undefined) {
+    await db.query('UPDATE users SET first_name = $2, updated_at = now() WHERE id = $1', [bot.user_id, name]);
+  }
   if (body.inline_placeholder !== undefined) {
     // null / '' = inline mode off
     const ph = body.inline_placeholder === null ? null : v.str(String(body.inline_placeholder), { field: 'inline_placeholder', max: 64 }) || null;
@@ -947,6 +948,8 @@ async function getChatMember(bot, p) {
 }
 
 async function setProfile(bot, p) {
+  // checked before anything is saved, so a bad name doesn't leave half the profile changed
+  const name = p.name === undefined ? undefined : v.name(String(p.name), { field: 'name', min: 1, max: 64 });
   const sets = [];
   const vals = [bot.user_id];
   if (p.description !== undefined) {
@@ -962,8 +965,7 @@ async function setProfile(bot, p) {
     sets.push(`menu_url = $${vals.length}`);
   }
   if (sets.length) await db.query(`UPDATE bots SET ${sets.join(', ')} WHERE user_id = $1`, vals);
-  if (p.name !== undefined) {
-    const name = v.str(String(p.name), { field: 'name', min: 1, max: 64 });
+  if (name !== undefined) {
     await db.query('UPDATE users SET first_name = $2 WHERE id = $1', [bot.user_id, name]);
   }
   bus.emit('user:updated', { userId: bot.user_id });
@@ -1044,10 +1046,13 @@ async function editMessageText(bot, p, caption = false) {
   if (!caption && p.inline_message_id) return editInline(bot, p, false);
   const { chat, m } = await botMessage(bot, p);
   if (caption && !m.media_id) throw badRequest('no_media', 'Message has no media caption');
+  // only a text message has text to change: a dice's value, a poll, a place or a contact card stays as sent
+  if (!caption && (m.type !== 'text' || m.meta?.dice)) throw badRequest('no_text', 'there is no text in the message to edit');
   const text = caption
     ? v.str(p.text ?? '', { field: 'caption', max: 4096 })
     : v.str(p.text, { field: 'text', min: 1, max: 4096, required: true });
   const markup = p.reply_markup === undefined ? m.reply_markup : parseReplyMarkup(p.reply_markup, bot.username);
+  if (p.reply_markup !== undefined && markup && !markup.inline_keyboard) throw badRequest('invalid_markup', 'Only buttons under the message can be edited');
   const r = await db.one('UPDATE messages SET text = $2, reply_markup = $3, edited_at = now() WHERE id = $1 RETURNING *', [
     m.id,
     text,
@@ -1061,6 +1066,7 @@ async function editMessageReplyMarkup(bot, p) {
   if (p.inline_message_id) return editInline(bot, p, true);
   const { chat, m } = await botMessage(bot, p);
   const markup = parseReplyMarkup(p.reply_markup, bot.username);
+  if (markup && !markup.inline_keyboard) throw badRequest('invalid_markup', 'Only buttons under the message can be edited');
   const r = await db.one('UPDATE messages SET reply_markup = $2 WHERE id = $1 RETURNING *', [m.id, markup ? JSON.stringify(markup) : null]);
   await emitEdited(chat, m.id);
   return toBotMessage(r, chat);
@@ -1162,7 +1168,7 @@ async function callMethod(token, method, params = {}, file = null) {
       return true;
     case 'chats.title':
     case 'chats.description': {
-      const patch = method === 'chats.title' ? { title: v.str(params.title, { field: 'title', min: 1, max: 128, required: true }) }
+      const patch = method === 'chats.title' ? { title: v.name(params.title, { field: 'title', min: 1, max: 128, required: true }) }
         : { description: params.description || '' };
       await chatService.updateGroup(bot.user_id, params.chat_id, patch);
       return true;

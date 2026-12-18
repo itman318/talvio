@@ -369,7 +369,7 @@ class MessageBubble extends StatelessWidget {
           MessageText(m.text, style: TextStyle(fontFamily: Brand.textFont, fontSize: 16, height: 1.35, color: textColor), onCommand: onCommand),
       if (m.linkPreview != null && m.type == 'text') LinkPreviewCard(data: m.linkPreview!, accent: accent),
       ReactionChips(message: m),
-      if (m.inlineKeyboard.isNotEmpty) InlineKeyboard(message: m, botId: m.senderId, botName: m.sender?.name ?? chat.title),
+      if (m.inlineKeyboard.isNotEmpty) InlineKeyboard(message: m, botId: m.viaBotId ?? m.senderId, botName: m.viaBot != null ? '@${m.viaBot}' : m.sender?.name ?? chat.title),
       if (!mediaOnly && !inlineMeta) const SizedBox(height: 2),
       if (!mediaOnly && _asChannel)
         // channel post footer: who wrote it on the left; views, edited and time on the right

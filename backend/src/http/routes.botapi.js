@@ -45,13 +45,14 @@ async function botApi(req, res) {
     res.json({ ok: true, data });
   } catch (err) {
     guard.noteFailure(req, err);
-    guard.dropFiles(file);
-    const status = err instanceof AppError ? err.status : err.code === 'LIMIT_FILE_SIZE' ? 413 : 500;
+    const status = guard.statusOf(err);
     if (status === 500) console.error('bot api error', err); // eslint-disable-line no-console
-    const error = { code: status === 500 ? 'internal_error' : err.code || 'bad_request', message: status === 500 ? 'Internal Server Error' : err.message };
+    const error = { code: status === 500 ? 'internal_error' : (err instanceof AppError && err.code) || (status === 413 ? 'file_too_large' : 'bad_request'), message: guard.messageOf(err, status) };
     if (err.extra && err.extra.retry_after) error.retry_after = err.extra.retry_after;
     botlog.done('v1', req.params.method, status, error.code, error.message);
     res.status(status).json({ ok: false, error });
+  } finally {
+    guard.dropFiles(Object.values(req.files || {}).flat()); // uploads the method didn't keep
   }
 }
 module.exports = (req, res) => botlog.track(() => botApi(req, res));

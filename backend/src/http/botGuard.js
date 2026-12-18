@@ -9,7 +9,7 @@
  */
 const fs = require('fs');
 const rateLimit = require('../utils/rateLimit');
-const { tooMany } = require('../utils/errors');
+const { AppError, tooMany } = require('../utils/errors');
 
 const LIMIT = 30;
 const key = (req) => `botauth:${req.ip}`;
@@ -22,8 +22,28 @@ function noteFailure(req, err) {
   if (err && (err.code === 'invalid_token' || err.status === 401)) rateLimit.hit(key(req), LIMIT, 60 * 1000);
 }
 
+/** Deletes uploads that no media row took (a method that failed, or one that doesn't use a file). */
 function dropFiles(files) {
-  for (const f of [].concat(files || [])) if (f && f.path) fs.promises.unlink(f.path).catch(() => {});
+  for (const f of [].concat(files || [])) if (f && f.path && !f.registered) fs.promises.unlink(f.path).catch(() => {});
 }
 
-module.exports = { checkIp, noteFailure, dropFiles };
+/**
+ * HTTP status for an error from a bot method. A request the bot got wrong (JSON that doesn't parse,
+ * a file in a field the method doesn't take) is 400, not a server error.
+ */
+function statusOf(err) {
+  if (err instanceof AppError) return err.status;
+  if (err && err.code === 'LIMIT_FILE_SIZE') return 413;
+  if (err && (err.name === 'MulterError' || err instanceof SyntaxError)) return 400;
+  return 500;
+}
+
+/** The message a bot sees for an error that isn't an AppError. */
+function messageOf(err, status) {
+  if (status === 500) return 'Internal Server Error';
+  if (err instanceof SyntaxError) return 'A parameter that should be JSON could not be read';
+  if (err && err.name === 'MulterError' && err.code === 'LIMIT_UNEXPECTED_FILE') return `This method doesn’t take a file in the field "${err.field}"`;
+  return err.message;
+}
+
+module.exports = { checkIp, noteFailure, dropFiles, statusOf, messageOf };

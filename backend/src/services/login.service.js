@@ -104,11 +104,17 @@ async function exchange(bot, p = {}) {
   rateLimit.enforce(`login:exchange:${bot.user_id}`, 120, 60 * 1000, 'Too many requests — slow down');
   const code = String(p.code || '');
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(code)) throw badRequest('invalid_code', 'This login code is not valid');
+  // the code was stored with the address written the standard way ("https://shop.com" → "https://shop.com/"),
+  // so the site's own spelling of the same address is written that way too before comparing
+  let redirectUri = String(p.redirect_uri || '');
+  try {
+    redirectUri = new URL(redirectUri).href;
+  } catch (_) { /* not an address: it can't match */ }
   const row = await db.one(
     `UPDATE login_codes SET used_at = now()
       WHERE code_hash = $1 AND bot_id = $2 AND redirect_uri = $3 AND used_at IS NULL AND expires_at > now()
       RETURNING user_id`,
-    [sha256(code), bot.user_id, String(p.redirect_uri || '')],
+    [sha256(code), bot.user_id, redirectUri],
   );
   if (!row) throw badRequest('invalid_code', 'This login code is not valid, was used already or expired');
   const u = await db.one(`SELECT id, first_name, last_name, username, avatar_media_id FROM users WHERE id = $1 AND status = 'active'`, [row.user_id]);

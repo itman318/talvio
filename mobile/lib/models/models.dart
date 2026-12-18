@@ -340,6 +340,7 @@ class Message {
   final String? authorSignature;
   final Map<String, dynamic>? senderBadge; // groups: {kind: owner|admin|tag, text}
   final String? viaBot; // sent with a bot's inline mode: its @username
+  final int? viaBotId; // … and its id (its buttons and mini apps belong to it, not to the sender)
   final PollInfo? poll;
   List<ReactionCount> reactions;
   String? myReaction;
@@ -384,6 +385,7 @@ class Message {
     this.authorSignature,
     this.senderBadge,
     this.viaBot,
+    this.viaBotId,
     this.poll,
     List<ReactionCount>? reactions,
     this.myReaction,
@@ -436,6 +438,7 @@ class Message {
       authorSignature: j['author_signature'] as String?,
       senderBadge: j['sender_badge'] is Map ? Map<String, dynamic>.from(j['sender_badge'] as Map) : null,
       viaBot: j['via_bot'] is Map ? (j['via_bot'] as Map)['username'] as String? : null,
+      viaBotId: j['via_bot'] is Map ? _intOrNull((j['via_bot'] as Map)['id']) : null,
       poll: j['poll'] == null ? null : PollInfo.fromJson(Map<String, dynamic>.from(j['poll'] as Map)),
       reactions: ReactionCount.listFrom(j['reactions']),
       myReaction: j['my_reaction'] as String?,

@@ -103,11 +103,12 @@ async function registerUpload(userId, file, body) {
         kind === 'avatar' || kind === 'sticker',
       ],
     );
+    file.registered = true; // the file now belongs to a media row: request handlers must not delete it
     if (kind === 'image') await addPhotoInfo(row);
     if (kind === 'video') await addVideoInfo(row);
     return serialize(row);
   } catch (err) {
-    removeFile(file);
+    if (!file.registered) removeFile(file);
     throw err;
   }
 }

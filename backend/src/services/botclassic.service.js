@@ -54,7 +54,8 @@ function fromHtml(s) {
     .replace(/<\/?(i|em)(\s[^>]*)?>/gi, '_')
     .replace(/<\/?(u|ins)(\s[^>]*)?>/gi, '++')
     .replace(/<\/?(s|strike|del)(\s[^>]*)?>/gi, '~')
-    .replace(/<tg-spoiler>|<\/tg-spoiler>|<span\s+class=["']tg-spoiler["']>/gi, '||')
+    .replace(/<span\s+class=["']tg-spoiler["']\s*>([\s\S]*?)<\/span>/gi, '||$1||') // both ends, or the spoiler never closes
+    .replace(/<tg-spoiler>|<\/tg-spoiler>/gi, '||')
     .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, q) => `${q.trim().split('\n').map((l) => `> ${l}`).join('\n')}\n`)
     .replace(/<pre[^>]*>\s*(?:<code[^>]*>)?([\s\S]*?)(?:<\/code>)?\s*<\/pre>/gi, (_, c) => `\n\`\`\`\n${c.replace(/^\n+|\n+$/g, '')}\n\`\`\`\n`)
     .replace(/<code[^>]*>([^<\n]*)<\/code>/gi, '`$1`')
@@ -659,9 +660,10 @@ async function fileFor(rawToken, filePath) {
 
 /** Error → classic error body. */
 function errorBody(err) {
-  const status = err instanceof AppError ? err.status : err.code === 'LIMIT_FILE_SIZE' ? 413 : 500;
+  const guard = require('../http/botGuard'); // eslint-disable-line global-require
+  const status = guard.statusOf(err); // JSON that doesn't parse or an unexpected file field: 400
   const label = { 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 409: 'Conflict', 413: 'Request Entity Too Large', 429: 'Too Many Requests' }[status] || 'Internal Server Error';
-  const msg = status === 500 ? 'Internal Server Error' : `${label}: ${err.message}`;
+  const msg = status === 500 ? 'Internal Server Error' : `${label}: ${guard.messageOf(err, status)}`;
   const body = { ok: false, error_code: status, description: msg };
   if (err.extra && err.extra.retry_after) body.parameters = { retry_after: err.extra.retry_after };
   return { status, body };

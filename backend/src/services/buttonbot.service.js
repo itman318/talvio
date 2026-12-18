@@ -204,13 +204,17 @@ async function preview(userId, chatId, s) {
   return controls(chatId, s);
 }
 
-/** Channels and groups where this person may post (owner / admin). */
-async function placesFor(userId) {
+/**
+ * Channels and groups where this person may post (owner / admin): the first 20 for the picker,
+ * or just the one asked about (so someone who runs more than 20 can still post to and manage the rest).
+ */
+async function placesFor(userId, onlyChatId = null) {
   return db.many(
     `SELECT c.id, c.title, c.type FROM chats c JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = $1
      WHERE c.type IN ('channel', 'group') AND cm.role IN ('owner', 'admin') AND NOT COALESCE(c.is_suspended, FALSE)
+       AND ($2::bigint IS NULL OR c.id = $2)
      ORDER BY c.type DESC, c.title LIMIT 20`,
-    [userId],
+    [userId, onlyChatId],
   );
 }
 
@@ -225,7 +229,7 @@ async function askPlace(userId, chatId, s, when) {
 }
 
 async function publish(userId, chatId, s, targetId) {
-  const place = (await placesFor(userId)).find((p) => Number(p.id) === targetId);
+  const place = (await placesFor(userId, targetId)).find((p) => Number(p.id) === targetId);
   if (!place) return say(chatId, 'You can’t post there any more.');
   const when = s.when ? new Date(s.when) : null;
   if (when && when.getTime() < Date.now() + 60 * 1000) {
@@ -271,7 +275,7 @@ async function ownPost(userId, postId) {
   );
   if (!p) return null;
   // still allowed to manage that chat?
-  const ok = (await placesFor(userId)).some((x) => Number(x.id) === Number(p.chat_id));
+  const ok = (await placesFor(userId, Number(p.chat_id))).some((x) => Number(x.id) === Number(p.chat_id));
   return ok ? p : null;
 }
 
