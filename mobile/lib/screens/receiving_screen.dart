@@ -31,6 +31,12 @@ class ReceivingScreen extends StatefulWidget {
 class _ReceivingScreenState extends State<ReceivingScreen> {
   String? _xpub;
   final _dest = TextEditingController();
+
+  @override
+  void dispose() {
+    _dest.dispose();
+    super.dispose();
+  }
   bool _busy = false;
   final List<String> _log = [];
 

@@ -185,6 +185,18 @@ class _NewAdScreenState extends State<_NewAdScreen> {
   late final _cpm = TextEditingController(text: '${widget.meta['min_cpm']}');
   late final _budget = TextEditingController(text: '${widget.meta['min_budget']}');
   final _cap = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _text.dispose();
+    _button.dispose();
+    _url.dispose();
+    _cpm.dispose();
+    _budget.dispose();
+    _cap.dispose();
+    super.dispose();
+  }
   final Set<String> _cats = {};
   final Set<String> _ctry = {};
   bool _busy = false;

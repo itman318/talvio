@@ -28,6 +28,16 @@ class _CreatePollScreenState extends State<CreatePollScreen> {
   final _question = TextEditingController();
   final _explanation = TextEditingController();
   final List<TextEditingController> _options = [TextEditingController(), TextEditingController()];
+
+  @override
+  void dispose() {
+    _question.dispose();
+    _explanation.dispose();
+    for (final c in _options) {
+      c.dispose();
+    }
+    super.dispose();
+  }
   bool _anonymous = true;
   bool _multiple = false;
   bool _quiz = false;
@@ -527,6 +537,14 @@ class _NewChannelScreenState extends State<NewChannelScreen> {
   final _title = TextEditingController();
   final _desc = TextEditingController();
   final _username = TextEditingController();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _desc.dispose();
+    _username.dispose();
+    super.dispose();
+  }
   bool _public = false;
   String? _avatar;
   bool _busy = false;
