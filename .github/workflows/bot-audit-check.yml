@@ -1,0 +1,107 @@
+name: Bot audit regression tests
+
+on:
+  push:
+    branches: ['fix/bot-audit-sticker-integrity']
+    paths: ['backend/**', '.github/workflows/bot-audit-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: chat
+          POSTGRES_PASSWORD: chat
+          POSTGRES_DB: chatapp
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U chat" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      PGPASSWORD: chat
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install
+        run: |
+          # a download that hangs is stopped and tried again (it used to block the whole run)
+          command -v ffmpeg >/dev/null || timeout 240 sudo sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg >/dev/null' || echo "ffmpeg not installed"
+          for i in 1 2 3; do
+            timeout 200 npm install --no-audit --no-fund 2>&1 | tail -5
+            [ "${PIPESTATUS[0]}" = "0" ] && break
+            echo "npm install: try $i did not finish"; [ "$i" = "3" ] && exit 1
+          done
+
+      - name: Syntax check
+        run: for f in $(git ls-files 'src/*.js' 'src/**/*.js' 'scripts/*.js' 'web-client/*.js' 'admin-panel/*.js'); do node --check "$f" || exit 1; done
+
+      - name: Known holes in the packages we use
+        continue-on-error: true
+        run: |
+          mkdir -p ../ci-backend
+          npm audit --omit=dev > ../ci-backend/audit.txt 2>&1 || true
+          tail -30 ../ci-backend/audit.txt
+
+      - name: Unit tests
+        id: unit
+        continue-on-error: true
+        run: |
+          mkdir -p ../ci-backend
+          psql -h localhost -U chat -d chatapp -c 'CREATE DATABASE chatapp_test' >/dev/null
+          set -o pipefail
+          TEST_DATABASE_URL=postgres://chat:chat@localhost:5432/chatapp_test timeout 900 npm test > ../ci-backend/unit-full.txt 2>&1; rc=$?
+          tail -150 ../ci-backend/unit-full.txt > ../ci-backend/unit.txt
+          # every failing test with its error, so it can be read without the full log
+          grep -n -A40 '^not ok' ../ci-backend/unit-full.txt > ../ci-backend/unit-failures.txt || true
+          cat ../ci-backend/unit.txt
+          cat ../ci-backend/unit-failures.txt
+          exit $rc
+
+      - name: Start server
+        env:
+          DATABASE_URL: postgres://chat:chat@localhost:5432/chatapp
+          OTP_DEV_MODE: 'true'
+          JWT_SECRET: e2e-user-secret-0123456789abcdef
+          ADMIN_JWT_SECRET: e2e-admin-secret-0123456789abcdef
+          OTP_SECRET: e2e-otp-secret-0123456789abcdef
+          PUBLIC_URL: http://localhost:4000
+          PORT: '4000'
+        run: |
+          node scripts/migrate.js
+          node scripts/create-admin.js boss@example.com 'SuperSecret123' 'Boss'
+          nohup node src/server.js > ../ci-backend/server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:4000/health && break; sleep 1; done
+          curl -sf localhost:4000/health
+
+      - name: End-to-end API + socket test
+        id: e2e
+        continue-on-error: true
+        env:
+          BASE: http://localhost:4000
+          ADMIN_EMAIL: boss@example.com
+          ADMIN_PASSWORD: SuperSecret123
+          E2E_OUT: ../ci-backend/e2e.txt
+        run: node test/e2e/api.e2e.js
+
+      - name: Save diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-audit-test-results
+          path: ci-backend/
+          retention-days: 7
+      - name: Fail if tests failed
+        if: steps.unit.outcome != 'success' || steps.e2e.outcome != 'success'
+        run: exit 1

@@ -1336,11 +1336,10 @@ async function callMethod(token, method, params = {}, file = null) {
       if (params.name != null) {
         slug = String(params.name).toLowerCase();
         if (!/^[a-z0-9_]{1,64}$/.test(slug)) throw badRequest('invalid_input', 'name: letters, digits and _ (up to 64)');
-        if (await db.one('SELECT 1 AS x FROM sticker_packs WHERE slug = $1', [slug])) throw badRequest('name_taken', 'A sticker pack with this name already exists');
       }
-      const pack = await sticker.createPack(bot.user_id, { title: params.title, is_public: true });
-      if (slug) await db.query('UPDATE sticker_packs SET slug = $2 WHERE id = $1', [pack.id, slug]);
-      return stickerPackOut(bot, pack.id);
+      // An array is supplied only by the Classic adapter, never by request JSON.
+      const id = await sticker.createBotPack(bot.user_id, params.title, slug, Array.isArray(file) ? file : []);
+      return stickerPackOut(bot, id);
     }
     case 'stickers.pack.get':
       return stickerPackOut(bot, (await botPack(bot, params.pack, false)).id);
@@ -1351,10 +1350,11 @@ async function callMethod(token, method, params = {}, file = null) {
     }
     case 'stickers.add': {
       const p = await botPack(bot, params.pack);
-      if (!file) throw badRequest('file_required', 'upload the sticker image as multipart field "file"');
-      if (!/^image\/(png|webp|gif)$/i.test(file.mimetype || '')) throw badRequest('invalid_media', 'A sticker is a PNG, WebP or GIF image up to 1 MB');
+      const sticker = require('./sticker.service'); // eslint-disable-line global-require
+      sticker.checkStickerUpload(file);
       const media = await require('./media.service').registerUpload(bot.user_id, file, { kind: 'sticker' }); // eslint-disable-line global-require
-      const st = await require('./sticker.service').addSticker(bot.user_id, p.id, { media_id: media.id, emoji: params.emoji }); // eslint-disable-line global-require
+      const st = await sticker.addSticker(bot.user_id, p.id, { media_id: media.id, emoji: params.emoji });
+      file.registered = true;
       return { sticker: `sticker:${st.id}`, emoji: st.emoji, url: st.url };
     }
     case 'stickers.remove': {
@@ -1430,6 +1430,7 @@ async function callMethod(token, method, params = {}, file = null) {
       chatService.requireRight(chat, 'change_info'); // before the upload is kept
       const media = await require('./media.service').registerUpload(bot.user_id, file, { kind: 'image' });
       await chatService.setGroupAvatar(bot.user_id, chat.id, media.id);
+      file.registered = true;
       return true;
     }
     case 'chats.permissions': {

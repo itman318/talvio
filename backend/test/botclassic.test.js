@@ -648,7 +648,9 @@ test('Bots manage invite links, group photo and member permissions (native and C
   fs.mkdirSync(dir, { recursive: true });
   const png = path.join(dir, `gp-${Date.now()}.png`);
   fs.writeFileSync(png, Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ff1f0003030200ef9a4f1e0000000049454e44ae426082', 'hex'));
-  await call('conversation.photo', {}, { path: png, size: 70, mimetype: 'image/png', originalname: 'g.png' });
+  const groupUpload = { path: png, size: 70, mimetype: 'image/png', originalname: 'g.png' };
+  await call('conversation.photo', {}, groupUpload);
+  assert.equal(groupUpload.registered, true, 'successful Classic group photo must survive multipart cleanup');
   let row = await db.one('SELECT title, description, avatar_media_id FROM chats WHERE id = $1', [g.id]);
   assert.equal(row.title, 'Links HQ');
   assert.equal(row.description, 'Daily levels');
@@ -729,6 +731,30 @@ test('Bots limit one member, make sticker packs and read profile photos', async 
   // someone else's pack can't be changed
   const other = await require('../src/services/sticker.service').createPack(U.id, { title: 'Mine' });
   await assert.rejects(native.call(key, 'sticker.add', { pack: other.id }, png()), { status: 400 });
+  // A bad second sticker must not reserve a name or keep part of the pack.
+  const retryArgs = { user_id: U.id, name: 'tg_retry_by_xau_signals_bot', title: 'Retry pack',
+    stickers: JSON.stringify([{ sticker: 'attach://a' }, { sticker: 'attach://b' }]) };
+  const firstUpload = png();
+  await assert.rejects(classic.call(TOKEN, 'createNewStickerSet', retryArgs, { a: firstUpload }), { status: 400 });
+  await assert.rejects(classic.call(TOKEN, 'createNewStickerSet', retryArgs, {
+    a: firstUpload, b: { ...png(), mimetype: 'text/plain' },
+  }), { status: 400 });
+  const outside = { ...png(), path: path.resolve(config.uploadDir, '..', 'outside-upload.png') };
+  await assert.rejects(classic.call(TOKEN, 'createNewStickerSet', retryArgs, { a: firstUpload, b: outside }), /outside upload dir/);
+  assert.equal(firstUpload.registered, undefined, 'failed transaction must not retain its files');
+  await assert.rejects(classic.call(TOKEN, 'getStickerSet', { name: retryArgs.name }), { status: 400 });
+  const secondUpload = png();
+  assert.equal(await classic.call(TOKEN, 'createNewStickerSet', retryArgs, { a: firstUpload, b: secondUpload }), true);
+  assert.equal((await classic.call(TOKEN, 'getStickerSet', { name: retryArgs.name })).stickers.length, 2);
+  for (const upload of [firstUpload, secondUpload]) {
+    assert.equal(upload.registered, true, 'Classic multipart cleanup must preserve committed stickers');
+    assert.equal(fs.existsSync(upload.path), true);
+  }
+  const addUpload = png();
+  await classic.call(TOKEN, 'addStickerToSet', { name: retryArgs.name, sticker: JSON.stringify({ sticker: 'attach://c' }) }, { c: addUpload });
+  assert.equal(addUpload.registered, true);
+  await classic.call(TOKEN, 'deleteStickerSet', { name: retryArgs.name });
+
   // Classic names
   await classic.call(TOKEN, 'createNewStickerSet', { user_id: U.id, name: 'tg_set_by_xau_signals_bot', title: 'TG set', stickers: JSON.stringify([{ sticker: 'attach://a', emoji_list: ['😀'] }]) }, { a: png() });
   const set = await classic.call(TOKEN, 'getStickerSet', { name: 'tg_set_by_xau_signals_bot' });
@@ -755,6 +781,35 @@ test('Bots limit one member, make sticker packs and read profile photos', async 
   const tgPhotos = await classic.call(TOKEN, 'getUserProfilePhotos', { user_id: U.id });
   assert.equal(tgPhotos.total_count, 1);
   assert.equal(tgPhotos.photos[0][0].file_id, String(avatar.id));
+  const nextPage = await classic.call(TOKEN, 'getUserProfilePhotos', { user_id: U.id, offset: '1', limit: '1' });
+  assert.deepEqual(nextPage, { total_count: 1, photos: [] });
+  await assert.rejects(classic.call(TOKEN, 'getUserProfilePhotos', { user_id: U.id, limit: 0 }), { status: 400 });
+});
+
+test('Classic multipart keeps a successfully uploaded sticker after request cleanup', async () => {
+  fs.mkdirSync(config.uploadDir, { recursive: true });
+  const { createApp } = require('../src/app');
+  const server = createApp().listen(0, '127.0.0.1');
+  try {
+    await new Promise((res, rej) => { server.once('listening', res); server.once('error', rej); });
+    const token = 'bot' + TOKEN;
+    const form = new FormData();
+    form.set('name', 'tg_http_by_xau_signals_bot');
+    form.set('title', 'HTTP stickers');
+    form.set('stickers', JSON.stringify([{ sticker: 'attach://pic', emoji_list: ['😀'] }]));
+    const pixel = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ff1f0003030200ef9a4f1e0000000049454e44ae426082', 'hex');
+    form.set('pic', new Blob([pixel], { type: 'image/png' }), 'pixel.png');
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/classic/${token}/createNewStickerSet`, { method: 'POST', body: form });
+    assert.deepEqual(await response.json(), { ok: true, result: true });
+    const row = await db.one(`SELECT m.storage_path FROM media m JOIN stickers s ON s.media_id=m.id
+      JOIN sticker_packs p ON p.id=s.pack_id WHERE p.slug=$1`, ['tg_http_by_xau_signals_bot']);
+    assert.ok(row);
+    const saved = path.join(config.uploadDir, row.storage_path);
+    await flush(50); // allow the HTTP finally block to finish its asynchronous cleanup
+    assert.deepEqual(fs.readFileSync(saved), pixel);
+  } finally {
+    await new Promise((res) => server.close(res));
+  }
 });
 
 test('Bots share and move a live location, roll a dice and send a round video', async () => {

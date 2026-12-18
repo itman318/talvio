@@ -64,7 +64,7 @@ function removeFile(file) {
  * Registers a file that multer already wrote to disk.
  * `file` = multer file ({ path, size, mimetype, originalname }), `body` = form fields.
  */
-async function registerUpload(userId, file, body) {
+async function registerUpload(userId, file, body, client = db) {
   if (!file) throw badRequest('file_required', 'No file uploaded (form field name must be "file")');
   try {
     rateLimit.enforce(`upload:${userId}`, 60, 10 * 60 * 1000, 'Too many uploads, please wait a bit');
@@ -87,7 +87,7 @@ async function registerUpload(userId, file, body) {
     const rel = path.relative(config.uploadDir, file.path);
     if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Upload stored outside upload dir');
     const name = String(file.originalname || '').replace(/[\r\n"\\/]/g, '_').slice(0, 255);
-    const row = await db.one(
+    const { rows: [row] } = await client.query(
       `INSERT INTO media (uploader_id, kind, mime, size_bytes, storage_path, original_name, duration_sec, width, height, is_public)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
       [
