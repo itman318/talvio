@@ -35,12 +35,12 @@ async function waitFor(check, what, ms = 12000) {
 (async () => {
   assert.throws(() => new hushavia.Bot('nope'));
   const bot = new hushavia.Bot(KEY);
-  let errors = 0;
+  let errors = 0, recovered = false;
   bot.command('start', (msg) => { assert.equal(msg.args, 'from-js'); return msg.reply('Hello from Node', { buttons: [[['Signals', 'js:signals'], ['Item 3', 'js-item:3']]] }); });
   bot.button('js:signals', async (p) => { await p.answer('Loading'); await p.edit('Node edit: Gold Sell 3711'); });
   bot.button({ prefix: 'js-item:' }, (p) => p.send('Node picked ' + p.data.split(':')[1]));
   bot.message(/\bmarco\b/i, async (m) => { await bot.typing(m.chatId); await m.answer('polo'); });
-  bot.message(() => { throw new Error('a bad handler must not stop the bot'); });
+  bot.message(() => { if (!errors) throw new Error('retry a temporary handler failure'); recovered = true; });
   bot.catch(() => { errors += 1; });
 
   const me = await bot.getMe();
@@ -59,7 +59,7 @@ async function waitFor(check, what, ms = 12000) {
   await app('POST', `/chats/${CHAT}/messages`, { text: 'Marco?' });
   await waitFor(async () => (await botMessages()).some((m) => m.text === 'polo'), 'polo');
   await app('POST', `/chats/${CHAT}/messages`, { text: 'anything' });
-  await waitFor(async () => errors >= 1, 'the error handler');
+  await waitFor(async () => recovered && errors === 1, 'the error handler');
 
   const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c40000000049454e44ae426082', 'hex');
   const sent = await bot.sendPhoto(CHAT, png, 'A photo from Node', { filename: 'dot.png' });

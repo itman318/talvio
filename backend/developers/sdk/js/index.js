@@ -10,6 +10,7 @@
  */
 const crypto = require('crypto');
 const fs = require('fs');
+const { AsyncLocalStorage } = require('node:async_hooks');
 const http = require('http');
 const path = require('path');
 const R = require('./router');
@@ -17,6 +18,27 @@ const R = require('./router');
 const DEFAULT_BASE = 'https://hushavia.com';
 const KEY = /^(?:hsv|tlv)_[0-9]+_[A-Za-z0-9_]+$|^hcap_/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function multipart(fields, file, headers) {
+  const boundary = 'hushavia' + crypto.randomBytes(18).toString('hex');
+  const safe = name => String(name).replace(/[\r\n"]/g, '');
+  let head = '';
+  for (const [key, value] of Object.entries(fields)) {
+    head += `--${boundary}\r\nContent-Disposition: form-data; name="${safe(key)}"\r\n\r\n`;
+    head += (typeof value === 'object' ? JSON.stringify(value) : String(value)) + '\r\n';
+  }
+  head += `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safe(file.name)}"\r\nContent-Type: ${safe(file.mime)}\r\n\r\n`;
+  const tail = `\r\n--${boundary}--\r\n`;
+  const stat = await fs.promises.stat(file.path);
+  if (!stat.isFile()) throw new Error('Expected a regular file');
+  headers['Content-Type'] = 'multipart/form-data; boundary=' + boundary;
+  headers['Content-Length'] = String(Buffer.byteLength(head) + stat.size + Buffer.byteLength(tail));
+  return (async function* upload() {
+    yield Buffer.from(head);
+    yield* fs.createReadStream(file.path);
+    yield Buffer.from(tail);
+  })();
+}
 
 class APIError extends Error {
   constructor(status, error) {
@@ -125,6 +147,9 @@ class Bot extends R.Router {
     this.key = key;
     this.base = String(base || process.env.HUSHAVIA_API_BASE || DEFAULT_BASE).replace(/\/+$/, '');
     if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(this.base)) throw new Error('The API address must be https');
+    if (!Number.isSafeInteger(concurrency) || concurrency < 0) throw new TypeError('Invalid concurrency');
+    this.delivery = new AsyncLocalStorage();
+    this.registered = new Set();
     this.retries = retries; this.concurrency = concurrency; this.running = 0; this.queue = []; this.chains = new Map(); this.completed = new Set();
     this.errorH = null; this.me = null; this.stopped = false;
     this.storage = storage || new R.MemoryStorage(); // conversation steps; new FileStorage('states.json') keeps them
@@ -135,26 +160,31 @@ class Bot extends R.Router {
   /** Any Bot API v2 method: await bot.call('conversation.size', { to }). */
   async call(method, params = {}, file) {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null));
-    if (['message.send', 'message.photo', 'message.file'].includes(method) && !clean.client_id) clean.client_id = crypto.randomUUID();
+    if (['message.send', 'message.photo', 'message.file'].includes(method)) {
+      const ctx = this.delivery.getStore();
+      if (ctx) ctx.index++;
+      if (!clean.client_id) clean.client_id = ctx ? `sdk:${ctx.id}:${ctx.index}` : crypto.randomUUID();
+    }
     const safe = ['profile.get', 'commands.get', 'hook.status', 'file.get', 'invoice.get', 'message.send',
       'message.photo', 'message.file', 'invoice.create', 'invoice.refund'].includes(method);
     for (let attempt = 1; ; attempt += 1) {
-      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.2.1' };
-      if (file) {
+      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.3.0' };
+      if (file?.path) body = await multipart(clean, file, headers);
+      else if (file) {
         body = new FormData();
         for (const [k, v] of Object.entries(clean)) body.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
         body.append('file', new Blob([file.data], { type: file.mime }), file.name);
       } else { body = JSON.stringify(clean); headers['Content-Type'] = 'application/json'; }
       let r;
       try {
-        r = await fetch(`${this.base}/api/bots/v2/${method}`, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.timeout(70000) });
+        r = await fetch(`${this.base}/api/bots/v2/${method}`, { method: 'POST', headers, body, duplex: 'half', redirect: 'error', signal: AbortSignal.timeout(70000) });
       } catch (e) {
         if (attempt <= this.retries && safe) { await sleep(Math.min(2 ** attempt, 10) * 1000); continue; }
         throw new APIError(0, { code: 'network_error', message: e.message });
       }
       const data = await r.json().catch(() => ({}));
-      if (r.ok && data.ok === true) return data.data;
-      const err = new APIError(r.status, data.error);
+      if (r.ok && data?.ok === true) return data.data;
+      const err = new APIError(r.status, data?.error);
       if (err.retryAfter == null && /^\d+$/.test(r.headers.get('retry-after') || '')) err.retryAfter = Number(r.headers.get('retry-after'));
       if (r.status === 429 && attempt <= this.retries) { await sleep(Math.max(err.retryAfter || 1, 0) * 1000); continue; }
       if (safe && [502, 503, 504].includes(r.status) && attempt <= this.retries) { await sleep(Math.min(2 ** attempt, 10) * 1000); continue; }
@@ -170,7 +200,7 @@ class Bot extends R.Router {
       keyboard_hint: o.keyboardHint, hide_keyboard: o.hideKeyboard, reply_to: o.replyTo, topic: o.topic, silent: o.silent, client_id: o.clientId });
   }
   _file(file, name) {
-    if (typeof file === 'string') return { data: fs.readFileSync(file), name: path.basename(file), mime: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' };
+    if (typeof file === 'string') return { path: file, name: path.basename(file), mime: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' };
     const n = name || 'file';
     return { data: file, name: n, mime: MIME[path.extname(n).toLowerCase()] || 'application/octet-stream' };
   }
@@ -241,6 +271,34 @@ class Bot extends R.Router {
     return this.jobs.add(new R.Job(fn.name || 'daily', fn, [], R.dailyPlan(+m[1], +m[2], tz, days)));
   }
   /** Runs fn(...args) once, `seconds` from now (while the bot runs). Returns the job (job.cancel()). */
+  async schedule(name, seconds, fn, { repeat = false } = {}) {
+    if (typeof name !== 'string' || !name.trim() || this.registered.has(name)) throw new TypeError('Give each job a unique name');
+    if (!Number.isFinite(seconds) || seconds < 0 || (repeat && seconds < 1)) throw new RangeError('Invalid job interval');
+    const key = 'job:' + name;
+    this.registered.add(name);
+    let data;
+    try {
+      const [status, saved] = await this.storage.get(key);
+      if (status === 'done') return;
+      data = status == null ? { at: Date.now()/1000 + seconds, interval: repeat ? seconds : 0 } : saved;
+      if (status == null) await this.storage.put(key, 'scheduled', data);
+    } catch (e) { this.registered.delete(name); throw e; }
+    const arm = () => this.later(Math.max(0, data.at-Date.now()/1000), run);
+    const run = async () => {
+      try {
+        await fn();
+        if (!data.interval) { await this.storage.put(key, 'done', {}); return; }
+        data.at = Date.now()/1000 + data.interval;
+        await this.storage.put(key, 'scheduled', data);
+      } catch (e) { this.later(30, run); throw e; }
+      arm();
+    };
+    arm();
+  }
+  async drain() {
+    while (this.pending) await sleep(10);
+  }
+
   later(seconds, fn, ...args) { return this.jobs.add(new R.Job(fn.name || 'later', fn, args, R.oncePlan(Number(seconds) * 1000))); }
   /** Starts the scheduled jobs (run() and runWebhook() do this; call it yourself with your own server). */
   startJobs() { this.jobs.start(); return this; }
@@ -255,7 +313,7 @@ class Bot extends R.Router {
   }
 
   /** Runs the right handler for one event (from polling or your own webhook route). */
-  async process(event, strict = false) {
+  async process(event) {
     const kind = event.kind;
     const obj = this._wrap(kind, event);
     const handle = async () => {
@@ -268,7 +326,7 @@ class Bot extends R.Router {
       }
       return done;
     };
-    try { return await R.runMiddlewares(this.middlewares, obj, handle); } catch (e) { await this._failed(e, event); if (strict) throw e; return false; }
+    try { return await R.runMiddlewares(this.middlewares, obj, handle); } catch (e) { await this._failed(e, event); if (this.delivery.getStore()) throw e; return false; }
   }
 
   async _dispatch(kind, obj) {
@@ -308,10 +366,13 @@ class Bot extends R.Router {
     const previous = this.chains.get(key) || Promise.resolve();
     const task = previous.then(async () => {
       if (this.completed.has(id)) return;
+      const slot = 'event:' + (id % 4096);
+      if ((await this.storage.get(slot))[0] === String(id)) return;
       if (this.running >= (this.concurrency || 256)) await new Promise(resolve => this.queue.push(resolve));
       else this.running++;
       try {
-        await this.process(event, true);
+        await this.delivery.run({ id, index: 0 }, () => this.process(event));
+        await this.storage.put(slot, String(id), {});
         this.completed.add(id);
         if (this.completed.size > 4096) this.completed.delete(this.completed.values().next().value);
       } finally {
@@ -329,6 +390,7 @@ class Bot extends R.Router {
   async startPolling({ after = 0, wait = 30 } = {}) {
     if (!this.me) await this.getMe();
     this.stopped = false;
+    let failures = 0;
     this.startJobs();
     try {
       while (!this.stopped) {
@@ -336,25 +398,32 @@ class Bot extends R.Router {
         try { got = await this.call('events.poll', { after, wait, max: 100 }); }
         catch (e) {
           if (!(e instanceof APIError) || (e.status >= 400 && e.status < 500 && ![408,429].includes(e.status))) throw e;
-          await sleep((e.retryAfter || 3) * 1000);
+          await new Promise(resolve => {
+            const timer = setTimeout(resolve, (e.retryAfter || 3) * 1000);
+            this.wake = () => { clearTimeout(timer); resolve(); };
+          });
+          this.wake = null;
           continue;
         }
         const batch = got.events || [];
         const results = await Promise.allSettled(batch.map(ev => this._schedule(ev)));
-        if (results.some(r => r.status === 'rejected')) {
+        const failed = results.find(r => r.status === 'rejected');
+        if (failed) {
+          if (++failures >= 3) throw failed.reason;
           if (!this.stopped) await sleep(1000);
           continue;
         }
+        failures = 0;
         after = Math.max(after, ...batch.map(ev => Number(ev.event_id)));
       }
     } finally { this.jobs.stop(); }
   }
-  stop() { this.stopped = true; this.jobs.stop(); }
+  stop() { this.stopped = true; this.wake?.(); this.jobs.stop(); }
   /** Starts polling; Ctrl+C stops it. */
   run(opts) {
     const quit = () => this.stop();
     process.once('SIGINT', quit); process.once('SIGTERM', quit);
-    return this.startPolling(opts).catch((e) => { console.error('[hushavia]', e.message); process.exitCode = 1; }); // eslint-disable-line no-console
+    return this.startPolling(opts).catch((e) => { console.error('[hushavia]', e.message); process.exitCode = 1; }).finally(() => { process.off('SIGINT', quit); process.off('SIGTERM', quit); }); // eslint-disable-line no-console
   }
 
   // ---------------------------------------------------------------- webhook
@@ -378,6 +447,18 @@ class Bot extends R.Router {
       });
     });
     this.startJobs();
+    const close = () => {
+      server.close();
+      server.closeIdleConnections?.();
+      this.stop();
+    };
+    process.once('SIGINT', close);
+    process.once('SIGTERM', close);
+    server.once('close', () => {
+      process.off('SIGINT', close);
+      process.off('SIGTERM', close);
+      this.stop();
+    });
     return server.listen(port, host);
   }
 }
@@ -385,5 +466,5 @@ class Bot extends R.Router {
 module.exports = {
   Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin,
   Router: R.Router, F: R.F, Filter: R.Filter, and: R.and, or: R.or, not: R.not, states: R.states,
-  MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.2.1',
+  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.3.0',
 };

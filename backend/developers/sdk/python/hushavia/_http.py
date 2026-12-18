@@ -1,8 +1,10 @@
 """HTTP for the Hushavia Bot API v2 (standard library only)."""
 import json
 import os
+from pathlib import Path
 import random
 import time
+from http.client import IncompleteRead
 import uuid
 from urllib.parse import urlsplit
 from urllib import request as _rq
@@ -22,9 +24,25 @@ class APIError(Exception):
         super().__init__(error.get("message", "Unexpected API response"))
 
 
+class _Parts:
+    def __init__(self, parts):
+        self.parts = parts
+        self.length = sum(p.stat().st_size if isinstance(p, Path) else len(p) for p in parts)
+
+    def __iter__(self):
+        for part in self.parts:
+            if isinstance(part, Path):
+                with part.open("rb") as f:
+                    while chunk := f.read(65536):
+                        yield chunk
+            else:
+                yield part
+
+
 def _multipart(fields, files):
     boundary = "hushavia" + uuid.uuid4().hex
     out = bytearray()
+    parts = []
     for k, v in fields.items():
         if v is None:
             continue
@@ -34,9 +52,10 @@ def _multipart(fields, files):
     for k, (name, data, mime) in files.items():
         safe = name.replace('"', "").replace("\r", "").replace("\n", "")
         out += f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"; filename="{safe}"\r\nContent-Type: {mime}\r\n\r\n'.encode()
-        out += data + b"\r\n"
+        parts.extend([bytes(out), data, b"\r\n"])
+        out.clear()
     out += f"--{boundary}--\r\n".encode()
-    return bytes(out), "multipart/form-data; boundary=" + boundary
+    return _Parts(parts + [bytes(out)]), "multipart/form-data; boundary=" + boundary
 
 
 class _NoRedirect(_rq.HTTPRedirectHandler):
@@ -72,11 +91,18 @@ class Http:
         while True:
             attempt += 1
             req = _rq.Request(url, data=body, method="POST", headers={
-                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.2.1",
+                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.3.0",
             })
+            if files:
+                req.add_header("Content-Length", str(body.length))
             try:
                 with _rq.build_opener(_NoRedirect).open(req, timeout=self.timeout) as r:
-                    data = json.loads(r.read() or b"{}")
+                    try:
+                        data = json.loads(r.read() or b"{}")
+                    except ValueError:
+                        raise APIError(r.status) from None
+                    if not isinstance(data, dict):
+                        raise APIError(r.status)
                     if data.get("ok") is True:
                         return data.get("data")
                     raise APIError(r.status, data.get("error"))
@@ -95,7 +121,7 @@ class Http:
                     time.sleep(min(2 ** attempt, 10) + random.random())
                     continue
                 raise err from None
-            except (URLError, TimeoutError, ConnectionError) as e:
+            except (URLError, TimeoutError, ConnectionError, IncompleteRead) as e:
                 if attempt <= self.retries and safe:
                     time.sleep(min(2 ** attempt, 10) + random.random())
                     continue
@@ -104,6 +130,6 @@ class Http:
     def download(self, url):
         if not url.startswith(self.base + "/"):
             raise ValueError("Files are downloaded from the Hushavia server only")  # never send the key elsewhere
-        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.2.1"})
+        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.3.0"})
         with _rq.build_opener(_NoRedirect).open(req, timeout=self.timeout) as r:
             return r.read()

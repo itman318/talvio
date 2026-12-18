@@ -103,6 +103,7 @@ class Scheduler:
         while True:
             delay = plan(dt.datetime.now(dt.timezone.utc))
             if delay is None:
+                self._plans.remove((job, plan))
                 return
             # long waits in short steps, so a changed clock (sleep, NTP) can't delay a daily job by hours
             end = asyncio.get_running_loop().time() + max(0.0, delay)

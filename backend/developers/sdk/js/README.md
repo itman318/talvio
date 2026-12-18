@@ -3,7 +3,7 @@
 The official library for bots on [Hushavia](https://hushavia.com). Node 18+, no dependencies, with types.
 
 ```bash
-npm install "https://hushavia.com/developers/sdk/js/hushavia-0.2.1.tgz"
+npm install "https://hushavia.com/developers/sdk/js/hushavia-0.3.0.tgz"
 ```
 
 ```js
@@ -96,3 +96,30 @@ Jobs run while the bot runs (`run()`, `runWebhook()`; with your own web server c
 A failing job goes to `bot.catch(...)` and runs again next time.
 
 Docs: https://developers.hushavia.com
+
+## Delivery and restart recovery in 0.3.0
+
+Polling handles up to 100 events per batch and preserves arrival order within each chat. It only moves the cursor after all handlers finish. Three consecutive failed batches stop the poller with the error. Fix the handler and restart. Permanent API errors such as an active webhook stop polling immediately.
+
+Use a distinct storage file or Redis prefix for each bot. The default memory store lasts for one process. The SDK remembers completed event IDs in a bounded cache, with 4096 storage slots across restarts. A later event can reuse a slot. This is at-least-once delivery. Use unique order IDs and database constraints for external actions. Route each chat to one worker. Redis shares state and does not serialize concurrent writers across machines.
+
+For webhooks, pass the original signed bytes. Return 401 for a false signature result, 2xx after successful processing and 503 on exceptions or overload. The built-in server does this automatically. The queue allows 256 outstanding deliveries. Use one polling process per bot. Call stop() and await the polling task on shutdown. With your own webhook server, stop accepting requests first, then await bot.drain().
+
+Uploads from file paths stream from disk. Keep the file unchanged until the call finishes. Text, photo and file sends reuse the same client ID for HTTP retries. In a handler the default ID uses the event ID and send order. For parallel or conditional sends, provide a stable, distinct ID per action.
+
+## Named timers
+
+Register the same job name on every startup, before starting jobs or polling. The store keeps the deadline and completion status. The application supplies the callback and arguments. Overdue jobs run once at startup. Failed callbacks retry after 30 seconds. Use one scheduler per prefix and make the callback safe to repeat if the process stops before completion is saved. Use a fresh name for a new one-time reminder.
+
+```js
+const { Bot, FileStorage, RedisStorage } = require('hushavia');
+async function start(remind) {
+  const bot = new Bot(process.env.HUSHAVIA_KEY, { storage: new FileStorage('orders.json') });
+  // Or pass new RedisStorage(connectedRedisClient, 'mybot:prod')
+  await bot.schedule('reminder-42', 60, remind);
+  await bot.schedule('daily-scan', 86400, remind, { repeat: true });
+  await bot.startPolling();
+}
+```
+
+Example of a stable send ID: `await bot.send(chat, 'Ready', { clientId: 'order-42-ready' })`.

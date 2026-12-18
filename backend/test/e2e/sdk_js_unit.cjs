@@ -143,5 +143,42 @@ const texts = (bot) => bot.sent.filter(([m]) => m === 'message.send').map(([, p]
   assert.deepEqual(once, ['done']);
   assert.ok(fails.filter((f) => f === 'broken').length >= 2, String(fails));
   assert.equal(job.done, true);
+  const db = new Map();
+  const redis = { get: async k => db.get(k), set: async (k,v) => db.set(k,v), del: async k => db.delete(k) };
+  const store = () => new lib.RedisStorage(redis, 'example');
+  const queue = new FakeBot({ storage: store(), concurrency: 2 });
+  queue.me = { username: 'test' };
+  const done = [];
+  queue.message(async m => { await sleep(2); done.push(Number(m.text)); });
+  const ids = Array.from({ length: 20 }, (_,i) => i+1);
+  queue.call = async (method, { after }) => {
+    if (!after) return { events: ids.map(i => ({ ...msg(String(i)), event_id: i })) };
+    assert.equal(after,20);
+    assert.deepEqual(done,ids);
+    queue.stop();
+    return {};
+  };
+  await queue.startPolling();
+  const fired = [];
+  await queue.schedule('order-1', .01, () => fired.push('original'));
+  await queue.state(CHAT, USER).update({ city:'Sydney' });
+  const again = new FakeBot({ storage: store() });
+  assert.equal((await again.state(CHAT, USER).data()).city,'Sydney');
+  await again.schedule('order-1', 90, () => fired.push('restored'));
+  again.startJobs();
+  await sleep(100);
+  again.stop();
+  assert.deepEqual(fired,['restored']);
+  again.message(async m => { await sleep(5); fired.push(m.text); });
+  const hook = num => {
+    const raw = Buffer.from(JSON.stringify({ ...msg(String(num)),event_id:num }));
+    const sig = 'sha256=' + require('node:crypto').createHmac('sha256','secret').update(raw).digest('hex');
+    return again.handleWebhook(raw,sig,'secret');
+  };
+  await hook(20);
+  await Promise.all([hook(21),hook(21)]);
+  assert.deepEqual(fired,['restored','21']);
+  console.log('PASS Node ordered polling, restart, timer and duplicate hooks');
   console.log('PASS hushavia (node library) routers, middleware, filters, steps, jobs');
 })().catch((e) => { console.error(e); process.exit(1); });
+

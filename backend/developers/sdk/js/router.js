@@ -103,7 +103,7 @@ class FileStorage extends MemoryStorage {
   async put(key, state, data) {
     await super.put(key, state, data);
     const tmp = path.join(path.dirname(path.resolve(this.file)), `.hushavia-${process.pid}-${Date.now()}`);
-    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.map)));
+    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.map)), { mode: 0o600 });
     fs.renameSync(tmp, this.file);
   }
 }
@@ -277,7 +277,9 @@ class Scheduler {
   }
   _waitUntil(job, at) {
     const left = at - Date.now();
-    if (left > 300000 && job.plan.replan) { // long waits in steps, so a changed clock can't delay a daily job
+    if (left > 300000 && !job.plan.replan) {
+      job.timer = setTimeout(() => this._waitUntil(job, at), 300000);
+    } else if (left > 300000 && job.plan.replan) { // long waits in steps, so a changed clock can't delay a daily job
       job.timer = setTimeout(() => this._waitUntil(job, Date.now() + job.plan(Date.now())), 300000);
     } else {
       job.timer = setTimeout(() => this._run(job), Math.max(0, left));
@@ -286,7 +288,7 @@ class Scheduler {
   async _run(job) {
     if (job.cancelled || !this.running) return;
     try { await job.fn(...job.args); } catch (e) { await this.onError(e, { kind: 'job', job: job.name }); }
-    if (job.plan.once) { job.done = true; return; }
+    if (job.plan.once) { job.done = true; this.jobs = this.jobs.filter(x => x !== job); return; }
     this._arm(job);
   }
 }
@@ -299,3 +301,20 @@ module.exports = {
   Filter, F, asFilter, and, or, not, states, MemoryStorage, FileStorage, StateContext, Router, runMiddlewares, matches,
   Job, Scheduler, parseDays, nextDaily, everyPlan, dailyPlan, oncePlan,
 };
+
+class RedisStorage {
+  constructor(client, prefix) {
+    if (typeof prefix !== 'string' || !prefix.trim()) throw new TypeError('Give each bot its own Redis prefix');
+    this.client = client;
+    this.prefix = prefix + ':';
+  }
+  async get(key) {
+    const raw = await this.client.get(this.prefix + key);
+    return raw == null ? [null, {}] : JSON.parse(raw);
+  }
+  async put(key, state, data) {
+    if (state == null && !Object.keys(data).length) await this.client.del(this.prefix + key);
+    else await this.client.set(this.prefix + key, JSON.stringify([state, data]));
+  }
+}
+module.exports.RedisStorage = RedisStorage;

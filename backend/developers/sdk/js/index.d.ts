@@ -43,6 +43,9 @@ export function not(f: FilterLike): Filter;
 export function states<K extends string>(group: string, names: K[]): Readonly<Record<K, string>>;
 export interface Storage { get(key: string): Promise<[string | null, Record<string, any>]>; put(key: string, state: string | null, data: Record<string, any>): Promise<void> }
 export class MemoryStorage implements Storage { get(key: string): Promise<[string | null, Record<string, any>]>; put(key: string, state: string | null, data: Record<string, any>): Promise<void> }
+export class RedisStorage extends MemoryStorage {
+  constructor(client: { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<any>; del(key: string): Promise<any> }, prefix: string)
+}
 export class FileStorage extends MemoryStorage { constructor(file?: string) }
 export class StateContext {
   get(): Promise<string | null>; set(step: string | null): Promise<void>; data(): Promise<Record<string, any>>;
@@ -90,6 +93,8 @@ export class Bot extends Router {
   daily(time: string, fn: () => any): Job;
   daily(time: string, o: { tz?: string; days?: string | (string | number)[] }, fn: () => any): Job;
   later(seconds: number, fn: (...a: any[]) => any, ...args: any[]): Job;
+  schedule(name: string, seconds: number, fn: () => any, options?: { repeat?: boolean }): Promise<void>;
+  drain(): Promise<void>;
   startJobs(): this;
   process(event: any): Promise<boolean>;
   startPolling(o?: { after?: number; wait?: number }): Promise<void>; stop(): void; run(o?: { after?: number; wait?: number }): Promise<void>;

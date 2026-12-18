@@ -449,3 +449,25 @@ async def run_middlewares(middlewares, event, last):
             return await step(i + 1)
         return await middlewares[i](event, nxt)
     return await step(0)
+
+
+class RedisStorage:
+    """Pass a connected redis.asyncio client and one unique prefix per bot."""
+    def __init__(self, client, prefix):
+        if not isinstance(prefix, str) or not prefix.strip():
+            raise ValueError("Give each bot its own Redis prefix")
+        self.client = client
+        self.prefix = prefix + ":"
+
+    async def get(self, key):
+        value = await self.client.get(self.prefix + key)
+        if value is None:
+            return None, {}
+        state, data = json.loads(value)
+        return state, data
+
+    async def put(self, key, state, data):
+        if state is None and not data:
+            await self.client.delete(self.prefix + key)
+        else:
+            await self.client.set(self.prefix + key, json.dumps([state, data]))

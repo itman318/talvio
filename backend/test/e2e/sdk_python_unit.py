@@ -260,7 +260,71 @@ async def main():
     assert once == ["done"], once
     assert "broken" in fails and len(fails) >= 2, fails  # it keeps running after failing
     assert job.task.done()
+    # A slow chat must finish in order before the next poll acknowledges anything.
+    from hushavia import RedisStorage
+    import hmac
+    import json
+    class RedisDouble:
+        def __init__(self):
+            self.d = {}
+
+        async def get(self, k):
+            return self.d.get(k)
+
+        async def set(self, k, value):
+            self.d[k] = value.encode()
+
+        async def delete(self, k):
+            self.d.pop(k, None)
+
+    redis = RedisDouble()
+    durable = RedisStorage(redis, "example")
+    queue = FakeBot(storage=durable, concurrency=2)
+    queue.me = {"username": "test"}
+    done = []
+
+    @queue.message()
+    async def process_one(message):
+        await asyncio.sleep(.002)
+        done.append(int(message.text))
+
+    async def poll(method, **args):
+        if args["after"] == 0:
+            return {"events": [dict(msg(str(i)), event_id=i) for i in range(1,21)]}
+        assert args["after"] == 20 and done == list(range(1,21))
+        queue.stop()
+        return {}
+
+    queue.call = poll
+    await asyncio.wait_for(queue.start_polling(), 4)
+    fired = []
+    await queue.schedule("order-1", .01, lambda: fired.append("original"))
+    await queue.state(CHAT, USER).update(city="Sydney")
+    again = FakeBot(storage=RedisStorage(redis, "example"))
+    assert (await again.state(CHAT, USER).data())["city"] == "Sydney"
+    await again.schedule("order-1", 90, lambda: fired.append("restored"))
+    again.start_jobs()
+    await asyncio.sleep(.1)
+    again.stop()
+    assert fired == ["restored"]
+
+    @again.message()
+    async def once(message):
+        await asyncio.sleep(.005)
+        fired.append(message.text)
+
+    def hook(num):
+        raw = json.dumps(dict(msg(str(num)), event_id=num)).encode()
+        sig = "sha256=" + hmac.digest(b"secret",raw,"sha256").hex()
+        return again.handle_webhook(raw, sig, "secret")
+
+    await hook(20)
+    await asyncio.gather(hook(21), hook(21))
+    assert fired == ["restored", "21"]
+    print("PASS Python ordered polling, restart, timer and duplicate hooks")
+
     print("PASS hushavia (python library) routers, middleware, filters, steps, jobs")
 
 
 asyncio.run(main())
+

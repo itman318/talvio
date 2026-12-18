@@ -1,6 +1,10 @@
 """The bot: Hushavia Bot API v2 methods + handlers + polling/webhook."""
 import asyncio
 import hashlib
+import time
+import math
+import inspect
+from contextvars import ContextVar
 import hmac
 import json
 import logging
@@ -40,6 +44,10 @@ class Bot(Router):
         self._jobs = Scheduler(self._failed)
         self._concurrency = concurrency
         self._sem = None  # made inside the running loop
+        if not isinstance(concurrency, int) or concurrency < 0:
+            raise ValueError("concurrency must be a non-negative integer")
+        self._registered = set()
+        self._delivery = ContextVar("delivery", default=None)
         self._completed = {}
         self._locks = {}
         self._pending = 0
@@ -49,6 +57,11 @@ class Bot(Router):
     # ------------------------------------------------------------------ calling the API
     async def call(self, method, **params):
         """Any Bot API v2 method: ``await bot.call("conversation.size", to=chat_id)``."""
+        context = self._delivery.get()
+        if context and method in ("message.send", "message.photo", "message.file"):
+            context[1] += 1
+            if not params.get("client_id"):
+                params["client_id"] = f"sdk:{context[0]}:{context[1]}"
         files = params.pop("_files", None)
         return await asyncio.to_thread(self._http.call, method, params, files)
 
@@ -66,7 +79,7 @@ class Bot(Router):
     async def _upload(self, method, to, file, text=None, buttons=None, **extra):
         if isinstance(file, (str, Path)):
             p = Path(file)
-            data, name = p.read_bytes(), p.name
+            data, name = p, p.name
         elif isinstance(file, (bytes, bytearray)):
             data, name = bytes(file), extra.pop("filename", "file")
         else:  # (name, bytes)
@@ -199,6 +212,46 @@ class Bot(Router):
             return fn
         return deco
 
+    async def schedule(self, name, seconds, fn, *args, repeat=False):
+        """Register a named timer. Re-register the same name and callback on restart."""
+        if not isinstance(name, str) or not name.strip() or name in self._registered:
+            raise ValueError("Give each scheduled job a unique name")
+        if not math.isfinite(seconds) or seconds < 0 or (repeat and seconds < 1):
+            raise ValueError("Invalid job interval")
+        key = "job:" + name
+        self._registered.add(name)
+        try:
+            status, data = await self._storage.get(key)
+            if status == "done":
+                return
+            if status is None:
+                data = {"at": time.time() + seconds, "interval": seconds if repeat else 0}
+                await self._storage.put(key, "scheduled", data)
+        except BaseException:
+            self._registered.discard(name)
+            raise
+
+        async def run():
+            try:
+                result = fn(*args)
+                if inspect.isawaitable(result):
+                    await result
+                if not data["interval"]:
+                    await self._storage.put(key, "done", {})
+                    return
+                data["at"] = time.time() + data["interval"]
+                await self._storage.put(key, "scheduled", data)
+            except Exception:
+                self.later(30, run)
+                raise
+            self.later(max(0, data["at"] - time.time()), run)
+        self.later(max(0, data["at"] - time.time()), run)
+
+    async def drain(self):
+        """Wait for accepted delivery handlers, including queued work."""
+        while self._pending:
+            await asyncio.sleep(0.01)
+
     def later(self, seconds, fn, *args):
         """Runs fn(*args) once, ``seconds`` from now (while the bot runs). Returns the job (``job.cancel()``)."""
         return self._jobs.add(Job(getattr(fn, "__name__", "later"), fn, args), once_plan(float(seconds)))
@@ -219,7 +272,7 @@ class Bot(Router):
             return AppData(self, event.get("app_data"))
         return event
 
-    async def process(self, event, *, _strict=False):
+    async def process(self, event):
         """Runs the right handler for one event (from polling or your own webhook endpoint)."""
         kind = event.get("kind")
         obj = self._wrap(kind, event)
@@ -243,7 +296,7 @@ class Bot(Router):
             return await run_middlewares(self._middlewares, obj, handle)
         except Exception as e:  # noqa: BLE001 — one bad event must not stop the bot
             await self._failed(e, event)
-            if _strict:
+            if self._delivery.get() is not None:
                 raise
             return False
 
@@ -296,10 +349,18 @@ class Bot(Router):
             async with entry[0]:
                 if eid in self._completed:
                     return
+                slot = f"event:{eid % 4096}"
+                if (await self._storage.get(slot))[0] == str(eid):
+                    return
                 if self._sem is None:
                     self._sem = asyncio.Semaphore(self._concurrency or 256)
                 async with self._sem:
-                    await self.process(event, _strict=True)
+                    token = self._delivery.set([eid, 0])
+                    try:
+                        await self.process(event)
+                    finally:
+                        self._delivery.reset(token)
+                    await self._storage.put(slot, str(eid), {})
                 self._completed[eid] = True
                 if len(self._completed) > 4096:
                     del self._completed[next(iter(self._completed))]
@@ -314,6 +375,7 @@ class Bot(Router):
         if self.me is None:
             await self.get_me()
         self._stop = asyncio.Event()
+        failures = 0
         self.start_jobs()
         try:
             while not self._stop.is_set():
@@ -322,7 +384,10 @@ class Bot(Router):
                 except APIError as e:
                     if 400 <= e.status < 500 and e.status not in (408, 429):
                         raise
-                    await asyncio.sleep(float(e.retry_after or 3))
+                    try:
+                        await asyncio.wait_for(self._stop.wait(), float(e.retry_after or 3))
+                    except asyncio.TimeoutError:
+                        pass
                     continue
                 batch = got.get("events", [])
                 groups = {}
@@ -335,10 +400,15 @@ class Bot(Router):
                         await self._guarded(event)
 
                 results = await asyncio.gather(*(deliver(g) for g in groups.values()), return_exceptions=True)
-                if any(isinstance(r, BaseException) for r in results):
+                failure = next((r for r in results if isinstance(r, BaseException)), None)
+                if failure is not None:
+                    failures += 1
+                    if failures >= 3:
+                        raise failure
                     if not self._stop.is_set():
                         await asyncio.sleep(1)
                     continue
+                failures = 0
                 if batch:
                     after = max(after, max(int(ev["event_id"]) for ev in batch))
         finally:
@@ -412,8 +482,17 @@ class Bot(Router):
             server = await asyncio.start_server(handle, host, port)
             self.start_jobs()
             log.info("webhook listening on %s:%s%s", host, port, path)
+            closing = asyncio.Event()
+            loop = asyncio.get_running_loop()
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                try:
+                    loop.add_signal_handler(sig, closing.set)
+                except (NotImplementedError, RuntimeError):
+                    pass
             async with server:
-                await server.serve_forever()
+                await closing.wait()
+            self.stop()
+            await self.drain()
         try:
             asyncio.run(main())
         except KeyboardInterrupt:

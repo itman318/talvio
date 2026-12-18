@@ -81,7 +81,9 @@ async def main():
 
     @bot.message()
     async def boom(msg):
-        raise RuntimeError("handler error must not stop the bot")
+        if not seen["errors"]:
+            raise RuntimeError("retry a temporary handler failure")
+        seen["recovered"] = True
 
     @bot.error
     async def on_error(e, event):
@@ -108,7 +110,7 @@ async def main():
     await wait_for(lambda: any(m["text"] == "pong" for m in bot_messages()), "pong")
 
     await asyncio.to_thread(app, "POST", f"/chats/{CHAT}/messages", {"text": "something else"})
-    await wait_for(lambda: seen["errors"] >= 1, "the error handler")
+    await wait_for(lambda: seen.get("recovered") and seen["errors"] == 1, "the error handler")
 
     # files: a tiny PNG out, then its details and bytes back
     png = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"

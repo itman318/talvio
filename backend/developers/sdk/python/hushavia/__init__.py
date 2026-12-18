@@ -20,10 +20,10 @@ Docs: https://developers.hushavia.com
 from ._http import APIError
 from .bot import Bot, verify_hook
 from .miniapp import mini_login
-from .router import F, FileStorage, Filter, MemoryStorage, Router, State, StateContext, States
+from .router import F, RedisStorage, FileStorage, Filter, MemoryStorage, Router, State, StateContext, States
 from .types import AppData, Conversation, Message, Person, Press, Search, buttons
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 __all__ = ["Bot", "APIError", "Message", "Press", "Search", "AppData", "Person", "Conversation",
            "buttons", "verify_hook", "mini_login", "Router", "F", "Filter", "State", "States", "StateContext",
-           "MemoryStorage", "FileStorage"]
+           "MemoryStorage", "FileStorage", "RedisStorage"]
