@@ -47,6 +47,9 @@ async def main():
         poll = await bot.send_poll(chat, 'Test?', options=[InputPollOption(text='Yes'), InputPollOption(text='No')])
         assert poll.poll.question == 'Test?'
         assert (await bot.stop_poll(chat, poll.message_id)).is_closed
+        # Both Classic clients have now verified the referral event. Acknowledge
+        # the observed batch before the native SDK reuses this same test bot.
+        await bot.get_updates(offset=max(u.update_id for u in updates) + 1, timeout=0)
         print('PASS aiogram', version('aiogram'))
     apihelper.API_URL = base + '/bot{0}/{1}'
     client = telebot.TeleBot(token, threaded=False)
