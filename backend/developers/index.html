@@ -197,8 +197,8 @@ def done(code: str, state: str):
   <p>Use a separate <code>FileStorage</code> file or <code>RedisStorage</code> prefix per bot. Register named timers with <code>await bot.schedule("reminder-42", 60, remind)</code> at every startup. Completed one-time timers stay complete. Redis shares state across restarts. Use one polling worker per bot and one scheduler per prefix.</p>
   <p>For retries of the same order use <code>client_id</code> in Python or <code>clientId</code> in Node.js. Verify webhook signatures and return a retryable error if processing fails. Keep external side effects idempotent.</p>
   <p>The <code>hushavia</code> library for Python 3.9+ and Node.js 18+ gives you handlers, buttons, polling and webhooks without any other packages. Both libraries work the same way.</p>
-  <div class="code"><div class="bar"><span>Install</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="bash">pip install https://hushavia.com/developers/sdk/python/hushavia-0.3.1-py3-none-any.whl
-npm install https://hushavia.com/developers/sdk/js/hushavia-0.3.1.tgz</code></pre></div>
+  <div class="code"><div class="bar"><span>Install</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="bash">pip install hushavia
+npm install hushavia</code></pre></div>
   <div class="code"><div class="bar"><span>Python · commands and buttons</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="python">from hushavia import Bot
 
 bot = Bot()  # reads HUSHAVIA_KEY
