@@ -91,6 +91,42 @@ async function createPack(userId, body = {}) {
   return packJson(p, [], true);
 }
 
+/** Create and publish a named bot pack and its initial stickers together. */
+async function createBotPack(userId, titleRaw, slug, uploads) {
+  await settings.requireFeature('feature_stickers', 'Stickers');
+  const title = v.str(titleRaw, { field: 'title', min: 1, max: 64, required: true });
+  const items = uploads.map(({ file, emoji }) => {
+    checkStickerUpload(file);
+    return { file, emoji: v.str(emoji, { field: 'emoji', max: 16 }) || '🙂' };
+  });
+  const result = await db.tx(async (c) => {
+    const { rows: [count] } = await c.query('SELECT count(*)::int AS n FROM sticker_packs WHERE owner_id = $1', [userId]);
+    if (count.n >= MAX_OWN_PACKS) throw forbidden('too_many_packs', `You can make up to ${MAX_OWN_PACKS} sticker packs`);
+    const { rows: [pack] } = await c.query(
+      'INSERT INTO sticker_packs (title, slug, owner_id, is_public) VALUES ($1, $2, $3, TRUE) ON CONFLICT DO NOTHING RETURNING *',
+      [title, slug, userId],
+    );
+    if (!pack) throw badRequest('name_taken', 'A sticker pack with this name already exists');
+    await c.query('INSERT INTO user_sticker_packs (user_id, pack_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [userId, pack.id]);
+    const mediaService = require('./media.service'); // lazy to avoid circular imports
+    for (const [position, item] of items.entries()) {
+      rateLimit.enforce(`sticker:add:${userId}`, 60, 10 * 60 * 1000, 'Slow down');
+      const media = await mediaService.registerUpload(userId, item.file, { kind: 'sticker' }, c);
+      await c.query('INSERT INTO stickers (pack_id, media_id, emoji, position) VALUES ($1, $2, $3, $4)', [pack.id, media.id, item.emoji, position]);
+    }
+    return pack.id;
+  });
+  // The multipart route discards the files after a rollback, not after a commit.
+  for (const item of items) item.file.registered = true;
+  return result;
+}
+
+function checkStickerUpload(file) {
+  if (!file) throw badRequest('file_required', 'upload the sticker image as multipart field "file"');
+  if (!/^image\/(png|webp|gif)$/i.test(file.mimetype || '')) throw badRequest('invalid_media', 'A sticker is a PNG, WebP or GIF image up to 1 MB');
+  if (file.size > 1024 * 1024) throw badRequest('file_too_large', 'A sticker must be smaller than 1 MB');
+}
+
 async function ownPack(userId, idRaw) {
   const p = await db.one('SELECT * FROM sticker_packs WHERE id = $1', [v.id(idRaw, 'pack_id')]);
   if (!p) throw notFound('pack_not_found', 'Sticker pack not found');
@@ -227,6 +263,6 @@ function validateGif(raw = {}) {
 }
 
 module.exports = {
-  myPacks, getPack, searchPacks, createPack, addSticker, removeSticker, installPack, uninstallPack, deletePack,
+  myPacks, getPack, searchPacks, createPack, createBotPack, checkStickerUpload, addSticker, removeSticker, installPack, uninstallPack, deletePack,
   stickerForSend, ensureOfficialPacks, gifs, validateGif,
 };

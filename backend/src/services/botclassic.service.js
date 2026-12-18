@@ -138,13 +138,13 @@ function classicPerms(x) {
 }
 
 /** One InputSticker: the image from an upload (attach://name or the field "sticker") and its first emoji. */
-async function addClassicSticker(t, pack, s, files) {
+function classicStickerUpload(s, files) {
   if (!s || typeof s !== 'object') throw badRequest('invalid_input', 'sticker: {sticker, emoji_list}');
   const ref = typeof s.sticker === 'string' && s.sticker.startsWith('attach://') ? s.sticker.slice(9) : 'sticker';
   const upload = files[ref];
   if (!upload) throw badRequest('invalid_input', 'Upload the sticker image (a file_id or URL is not supported yet)');
   const emoji = Array.isArray(s.emoji_list) && s.emoji_list[0] ? s.emoji_list[0] : '🙂';
-  return bot.callMethod(t, 'stickers.add', { pack, emoji }, upload);
+  return { file: upload, emoji };
 }
 
 async function inviteShape(t, r) {
@@ -501,12 +501,13 @@ const MAP = {
   createNewStickerSet: async (t, p, f) => {
     const list = json(p.stickers);
     if (!Array.isArray(list) || !list.length || list.length > 50) throw badRequest('invalid_input', 'stickers: 1 to 50 stickers');
-    const pack = await bot.callMethod(t, 'stickers.pack.create', { title: p.title, name: p.name });
-    for (const s of list) await addClassicSticker(t, pack.pack, s, f);
+    const uploads = list.map((s) => classicStickerUpload(s, f));
+    await bot.callMethod(t, 'stickers.pack.create', { title: p.title, name: p.name }, uploads);
     return true;
   },
   addStickerToSet: async (t, p, f) => {
-    await addClassicSticker(t, p.name, json(p.sticker), f);
+    const { file, emoji } = classicStickerUpload(json(p.sticker), f);
+    await bot.callMethod(t, 'stickers.add', { pack: p.name, emoji }, file);
     return true;
   },
   deleteStickerFromSet: (t, p) => bot.callMethod(t, 'stickers.remove', { sticker: p.sticker }),
