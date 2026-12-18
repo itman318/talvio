@@ -7,6 +7,16 @@ const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:4000';
 const OUT = process.env.OUT || '.';
 
+/** Polls a check in the page with page.evaluate: waitForFunction needs eval, which the pages' CSP refuses. */
+async function waitUntil(page, fn, timeout = 15000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (await page.evaluate(fn).catch(() => false)) return;
+    if (Date.now() > end) throw new Error(`timed out after ${timeout} ms waiting for ${fn.toString().slice(0, 80)}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
 async function call(method, path, body, token) {
   const res = await fetch(BASE + '/api' + path, {
     method,
@@ -47,7 +57,7 @@ async function login(phone, first) {
   });
 
   await page.goto(BASE + '/web/');
-  await page.waitForFunction(() => document.querySelector('.qr-status')?.textContent.includes('Scan'), null, { timeout: 20000 });
+  await waitUntil(page, () => !!document.querySelector('.qr-status')?.textContent.includes('Scan'), 20000);
   await page.screenshot({ path: `${OUT}/web-1-login.png` });
   if (!qrToken) throw new Error('QR token not captured');
   await call('POST', '/auth/qr/scan', { token: qrToken }, me.token);
@@ -78,7 +88,7 @@ async function login(phone, first) {
   await page.waitForSelector('.bubble img.tali[title="love"]', { timeout: 15000 });
   await page.waitForSelector('.loc:has-text("Live location")', { timeout: 15000 });
   await page.waitForSelector('.sys:has-text("disappearing messages (24 hours)")', { timeout: 15000 });
-  await page.waitForFunction(() => { const i = document.querySelector('img.sticker'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
+  await waitUntil(page, () => { const i = document.querySelector('img.sticker'); return !!(i && i.complete && i.naturalWidth > 0); }, 15000);
   await page.screenshot({ path: `${OUT}/web-2-chat.png` });
 
   // a stranger's message waits in "Message requests"
@@ -187,7 +197,7 @@ async function login(phone, first) {
   await p2.click('.tabs button:has-text("Email")');
   await p2.fill('input[type=email]', 'web.mail@hushavia.test');
   await p2.click('button:visible:has-text("Send code")');
-  await p2.waitForFunction(() => /code: \d{6}/.test(document.body.innerText), null, { timeout: 15000 });
+  await waitUntil(p2, () => /code: \d{6}/.test(document.body.innerText), 15000);
   const devCode = (await p2.evaluate(() => document.body.innerText.match(/code: (\d{6})/)[1]));
   await p2.fill('input[inputmode=numeric]:visible', devCode);
   await p2.click('button:visible:has-text("Log in")');
