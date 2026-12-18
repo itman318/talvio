@@ -11,6 +11,8 @@ on:
       - 'backend/test/e2e/classic_python.py'
       - 'backend/test/e2e/sdk_*'
       - 'backend/developers/sdk/**'
+      - 'backend/developers/library/**'
+      - 'backend/scripts/build-library-docs.py'
       - 'backend/src/services/login.service.js'
       - '.github/workflows/python-classic.yml'
 permissions:
@@ -76,6 +78,9 @@ jobs:
           # and their routers, middleware, filters, conversation steps and jobs
           python3 test/e2e/sdk_python_unit.py
           node test/e2e/sdk_js_unit.cjs
+          # the library guide: pages built from their source, main examples run in both languages
+          python3 scripts/build-library-docs.py --check
+          python3 test/e2e/library_docs_examples.py
       - name: The Node library's download matches its source
         run: |
           cd developers/sdk/js && mkdir -p /tmp/pk && npm pack --silent --pack-destination /tmp/pk >/dev/null

@@ -1,0 +1,10 @@
+/* Library guide pages: on top of docs.css */
+main>section>h1{font-size:clamp(28px,3.6vw,38px);line-height:1.15;letter-spacing:-.02em;font-weight:800;margin:30px 0 10px;color:var(--ink)}
+main>section>h1+p{font-size:17px;color:var(--ink2)}
+.pager{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:48px 0 0}
+.pager .btn.ghost{color:var(--brand);border:1px solid var(--line);background:var(--panel)}
+.pager .btn.ghost:hover{background:var(--tint)}
+.tbl th[colspan]{background:var(--soft);color:var(--ink);text-align:left}
+.side a[hidden],.side h4[hidden]{display:none}
+.ref td:nth-child(1),.ref td:nth-child(2){width:31%}
+.ref td code{white-space:normal;overflow-wrap:anywhere}

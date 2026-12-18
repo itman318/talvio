@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your first bot · Hushavia library</title>
+<meta name="description" content="The official Hushavia library for Python and Node.js: your first bot.">
+<meta name="theme-color" content="#6d4aff">
+<link rel="icon" href="/web/icon.svg">
+<link rel="preload" href="/web/fonts/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/developers/docs.css?v=2">
+<link rel="stylesheet" href="/developers/library/library.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <button class="iconbtn menu" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="/developers/library/"><img src="/web/icon.svg" alt=""> Hushavia <span class="tag">Library</span></a>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Find a page" autocomplete="off" aria-label="Find a page"><kbd>/</kbd></label>
+    <button class="iconbtn" id="theme" type="button" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  </div>
+</header>
+<div class="layout">
+<nav class="side" id="side" aria-label="Pages"><h4>Start</h4><a href="/developers/library/index.html" data-k="install quick start first bot">Introduction</a><a href="/developers/library/first-bot.html" class="on" aria-current="page" data-k="key console create token environment">Your first bot</a><h4>Guides</h4><a href="/developers/library/handlers.html" data-k="command message button press inline app_data on member joined">Handlers and events</a><a href="/developers/library/sending.html" data-k="send photo file video audio voice album poll place contact typing edit delete pin forward react buttons keyboard menu">Sending messages</a><a href="/developers/library/filters.html" data-k="F and or not regexp startswith attachment">Filters</a><a href="/developers/library/routers.html" data-k="router include middleware use plugin structure files">Routers, middleware and plugins</a><a href="/developers/library/conversations.html" data-k="state steps fsm storage file redis cancel">Conversations</a><a href="/developers/library/jobs.html" data-k="every daily later schedule timer cron time zone">Scheduled jobs</a><a href="/developers/library/running.html" data-k="run polling webhook server deploy shutdown drain fastapi express">Polling and webhooks</a><a href="/developers/library/groups.html" data-k="admin ban mute promote demote join request members leave">Groups and channels</a><a href="/developers/library/payments.html" data-k="invoice coins pay refund fee">Payments with coins</a><a href="/developers/library/login.html" data-k="login with hushavia website oauth mini app init data">Login and mini apps</a><a href="/developers/library/tools.html" data-k="test testbot i18n translate errors apierror retry limits cli">Testing, translations and errors</a><h4>Reference</h4><a href="/developers/library/reference.html" data-k="methods list all functions api">Library reference</a><h4>More</h4><a href="/developers/" data-k="api methods events hooks">Bot API reference</a><a href="/developers/console/" data-k="keys logs">Developer Console</a><a href="https://pypi.org/project/hushavia/" data-k="python">Python package</a><a href="https://www.npmjs.com/package/hushavia" data-k="node npm">Node.js package</a></nav>
+<main>
+<section>
+<h1>Your first bot</h1>
+<p>In ten minutes you will have a bot that answers commands and buttons.</p>
+<h2 id="key">1. Create the bot and get its key<a class="anchor" href="#key" aria-label="Link to this section">#</a></h2>
+<p>Open the <a href="/developers/console/">Developer Console</a> or, in the Hushavia app, <b>@BotForge → New bot</b>. Choose a name and a username ending in <code>bot</code>. You get a key that starts with <code>hsv_</code>.</p>
+<div class="warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18h.01"/></svg><p>The key controls your bot. Keep it on your server and never put it in an app, a web page or a public repository. If it leaks, make a new key in the console. The old one stops working at once.</p></div>
+<h2 id="env">2. Put the key in the environment<a class="anchor" href="#env" aria-label="Link to this section">#</a></h2>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre><code data-lang="bash">export HUSHAVIA_KEY="hsv_..."     # Linux and macOS
+setx HUSHAVIA_KEY "hsv_..."       # Windows (open a new terminal afterwards)</code></pre></div>
+<p>You can also pass it directly: <code>Bot("hsv_...")</code> or <code>new Bot('hsv_...')</code>. Reading it from the environment keeps it out of your code.</p>
+<h2 id="init">3. Start from a template<a class="anchor" href="#init" aria-label="Link to this section">#</a></h2>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex1-0" id="ex1-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex1-1" id="ex1-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex1-0" aria-labelledby="ex1-t0"><div class="code"><pre><code data-lang="bash"># in an empty folder
+python -m hushavia init menu      # or: init echo
+python bot.py</code></pre></div></div><div role="tabpanel" id="ex1-1" aria-labelledby="ex1-t1" hidden><div class="code"><pre><code data-lang="bash"># in an empty folder
+npx hushavia init menu            # or: init echo
+node bot.cjs</code></pre></div></div></div>
+<p>The command writes one file and never overwrites an existing one. Open the chat with your bot in Hushavia and send <code>/start</code>.</p>
+<h2 id="handlers">4. Add your own handlers<a class="anchor" href="#handlers" aria-label="Link to this section">#</a></h2>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex2-0" id="ex2-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex2-1" id="ex2-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex2-0" aria-labelledby="ex2-t0"><div class="code"><pre><code data-lang="python">from hushavia import Bot
+
+bot = Bot()
+
+@bot.command("start")
+async def start(msg):
+    await msg.reply(f"Hello {msg.author.name}!")
+
+@bot.command("price")
+async def price(msg):
+    # /price gold → msg.args == "gold"
+    await msg.answer(f"Looking up {msg.args or 'everything'}…")
+
+@bot.message()
+async def everything_else(msg):
+    await msg.answer("Send /price to start")
+
+bot.run()</code></pre></div></div><div role="tabpanel" id="ex2-1" aria-labelledby="ex2-t1" hidden><div class="code"><pre><code data-lang="js">const { Bot } = require('hushavia');
+const bot = new Bot();
+
+bot.command('start', (msg) =&gt; msg.reply(`Hello ${msg.author.name}!`));
+
+bot.command('price', (msg) =&gt;
+  // /price gold → msg.args === 'gold'
+  msg.answer(`Looking up ${msg.args || 'everything'}…`));
+
+bot.message((msg) =&gt; msg.answer('Send /price to start'));
+
+bot.run();</code></pre></div></div></div>
+<p><code>reply</code> answers as a reply to the message. <code>answer</code> sends a new message to the same chat. Command handlers run before general message handlers, whatever order you write them in.</p>
+<h2 id="commands">5. Show the commands in the app<a class="anchor" href="#commands" aria-label="Link to this section">#</a></h2>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex3-0" id="ex3-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex3-1" id="ex3-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex3-0" aria-labelledby="ex3-t0"><div class="code"><pre><code data-lang="python">await bot.set_commands({"start": "Start the bot", "price": "Today's prices"})</code></pre></div></div><div role="tabpanel" id="ex3-1" aria-labelledby="ex3-t1" hidden><div class="code"><pre><code data-lang="js">await bot.setCommands({ start: 'Start the bot', price: "Today's prices" });</code></pre></div></div></div>
+<p>People see these when they type <code>/</code> in the chat with your bot.</p>
+</section>
+<nav class="pager" aria-label="Pages"><a class="btn ghost" href="/developers/library/index.html">← Introduction</a><a class="btn ghost" href="/developers/library/handlers.html">Handlers and events →</a></nav>
+<footer class="foot"><span>Hushavia library 0.4</span><span>Questions? Settings → Help &amp; support in the app · <a href="/">hushavia.com</a></span></footer>
+</main>
+</div>
+<button class="iconbtn totop" id="totop" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<script src="/developers/library/library.js?v=1"></script>
+</body>
+</html>

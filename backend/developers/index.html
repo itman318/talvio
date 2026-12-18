@@ -24,13 +24,13 @@
 </header>
 
 <div class="layout">
-<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="#academy">Developer Academy</a><a href="#miniapps">Mini Apps</a><a href="#invoices">Coin invoices</a><a href="#login">Login with Hushavia</a><a href="#sdk">SDKs &amp; migration</a><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
+<nav class="side" id="side" aria-label="Sections"><h4>Get started</h4><a href="#overview">Overview</a><a href="#quick-start">Quick start</a><a href="#auth">Your key</a><a href="#responses">Answers and errors</a><a href="#limits">Limits</a><a href="#words">Words used</a><h4>Reference</h4><a href="#g-bot">The bot</a><a href="#g-events">Polling and hooks</a><a href="#g-messages">Messages</a><a href="#g-groups">Groups and channels</a><a href="#g-inline">Inline mode</a><a href="#events">Events</a><a href="#hooks">Hooks</a><h4>Guides</h4><a href="/developers/library/">Library guide (Python, Node.js)</a><a href="#academy">Developer Academy</a><a href="#miniapps">Mini Apps</a><a href="#invoices">Coin invoices</a><a href="#login">Login with Hushavia</a><a href="#sdk">SDKs &amp; migration</a><a href="#examples">Examples</a><a href="#classic">Classic API</a><a href="#rules">Rules</a></nav>
 <main>
 <section class="hero" id="overview">
   <span class="eyebrow"><i></i> Bot API v2</span>
   <h1>Build bots people love to use</h1>
   <p>Bots are accounts run by your program. People chat with them, press their buttons, add them to groups and open their mini apps. Use any language — everything is a simple HTTPS call.</p>
-  <div class="cta"><a class="btn light" href="/developers/console/">Developer Console →</a><a class="btn ghost" href="/developers/store/">Bot Store</a><a class="btn ghost" href="#quick-start">Quick start</a></div>
+  <div class="cta"><a class="btn light" href="/developers/console/">Developer Console →</a><a class="btn ghost" href="/developers/library/">Library guide</a><a class="btn ghost" href="/developers/store/">Bot Store</a><a class="btn ghost" href="#quick-start">Quick start</a></div>
   <div class="endpoint"><b>POST</b><span><span class="base"></span>/api/bots/v2/&lt;method&gt;</span></div>
 </section>
 
@@ -191,6 +191,7 @@ def done(code: str, state: str):
 <section>
   <h2 id="sdk">Hushavia SDKs<a class="anchor" href="#sdk" aria-label="Link to this section">#</a></h2>
   <p>Use the official library, or download a single-file client next to your bot script. Native JSON calls use the standard library only. Set <code>HUSHAVIA_KEY</code> in the server environment. Keep this key out of browser code, source control and logs.</p>
+  <p><b>Full guide:</b> <a href="/developers/library/">the library guide</a> covers handlers, sending, filters, routers, conversations, jobs, webhooks, groups, payments, login and testing, with every example in Python and Node.js.</p>
   <p><a href="/developers/sdk/hushavia.py" download>Download Python 3.10+ · hushavia.py</a> &nbsp; · &nbsp; <a href="/developers/sdk/hushavia.cjs" download>Download Node.js 20+ · hushavia.cjs</a></p>
   <h3>Official libraries</h3>
   <p>SDK 0.4.0 adds paginated menus, admin permissions, albums, translation catalogs, router plugins and offline tests. Create a starter with <code>python -m hushavia init menu</code> or <code>npx hushavia init menu</code> after installing 0.4.0. Use <code>echo</code> for a simpler example.</p>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing, translations and errors · Hushavia library</title>
+<meta name="description" content="The official Hushavia library for Python and Node.js: testing, translations and errors.">
+<meta name="theme-color" content="#6d4aff">
+<link rel="icon" href="/web/icon.svg">
+<link rel="preload" href="/web/fonts/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/developers/docs.css?v=2">
+<link rel="stylesheet" href="/developers/library/library.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <button class="iconbtn menu" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="/developers/library/"><img src="/web/icon.svg" alt=""> Hushavia <span class="tag">Library</span></a>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Find a page" autocomplete="off" aria-label="Find a page"><kbd>/</kbd></label>
+    <button class="iconbtn" id="theme" type="button" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  </div>
+</header>
+<div class="layout">
+<nav class="side" id="side" aria-label="Pages"><h4>Start</h4><a href="/developers/library/index.html" data-k="install quick start first bot">Introduction</a><a href="/developers/library/first-bot.html" data-k="key console create token environment">Your first bot</a><h4>Guides</h4><a href="/developers/library/handlers.html" data-k="command message button press inline app_data on member joined">Handlers and events</a><a href="/developers/library/sending.html" data-k="send photo file video audio voice album poll place contact typing edit delete pin forward react buttons keyboard menu">Sending messages</a><a href="/developers/library/filters.html" data-k="F and or not regexp startswith attachment">Filters</a><a href="/developers/library/routers.html" data-k="router include middleware use plugin structure files">Routers, middleware and plugins</a><a href="/developers/library/conversations.html" data-k="state steps fsm storage file redis cancel">Conversations</a><a href="/developers/library/jobs.html" data-k="every daily later schedule timer cron time zone">Scheduled jobs</a><a href="/developers/library/running.html" data-k="run polling webhook server deploy shutdown drain fastapi express">Polling and webhooks</a><a href="/developers/library/groups.html" data-k="admin ban mute promote demote join request members leave">Groups and channels</a><a href="/developers/library/payments.html" data-k="invoice coins pay refund fee">Payments with coins</a><a href="/developers/library/login.html" data-k="login with hushavia website oauth mini app init data">Login and mini apps</a><a href="/developers/library/tools.html" class="on" aria-current="page" data-k="test testbot i18n translate errors apierror retry limits cli">Testing, translations and errors</a><h4>Reference</h4><a href="/developers/library/reference.html" data-k="methods list all functions api">Library reference</a><h4>More</h4><a href="/developers/" data-k="api methods events hooks">Bot API reference</a><a href="/developers/console/" data-k="keys logs">Developer Console</a><a href="https://pypi.org/project/hushavia/" data-k="python">Python package</a><a href="https://www.npmjs.com/package/hushavia" data-k="node npm">Node.js package</a></nav>
+<main>
+<section>
+<h1>Testing, translations and errors</h1>
+<h2 id="testing">Test without a server<a class="anchor" href="#testing" aria-label="Link to this section">#</a></h2>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex1-0" id="ex1-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex1-1" id="ex1-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex1-0" aria-labelledby="ex1-t0"><div class="code"><pre><code data-lang="python">from hushavia import TestBot
+
+async def test_start():
+    bot = TestBot()
+    bot.include(my_router)                       # or bot.plugin(my_plugin)
+    assert await bot.feed("/start")              # True when a handler ran
+    method, params = bot.calls[0]
+    assert method == "message.send" and "Hello" in params["text"]</code></pre></div></div><div role="tabpanel" id="ex1-1" aria-labelledby="ex1-t1" hidden><div class="code"><pre><code data-lang="js">const { TestBot } = require('hushavia');
+const assert = require('assert');
+
+const bot = new TestBot();
+bot.include(myRouter);                           // or bot.plugin(myPlugin)
+assert.ok(await bot.feed('/start'));             // true when a handler ran
+const [method, params] = bot.calls[0];
+assert.equal(method, 'message.send');</code></pre></div></div></div>
+<p><code>TestBot</code> records every call instead of sending it. Give it answers for methods your code reads, for example <code>TestBot({"invoice.get": {"status": "paid"}})</code>.</p>
+<h2 id="i18n">Translations<a class="anchor" href="#i18n" aria-label="Link to this section">#</a></h2>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex2-0" id="ex2-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex2-1" id="ex2-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex2-0" aria-labelledby="ex2-t0"><div class="code"><pre><code data-lang="python">from hushavia import I18n
+
+tr = I18n({"en": {"hi": "Hello {name}"}, "ur": {"hi": "…"}}, fallback="en")
+await msg.reply(tr.t(user_language, "hi", name=msg.author.name))</code></pre></div></div><div role="tabpanel" id="ex2-1" aria-labelledby="ex2-t1" hidden><div class="code"><pre><code data-lang="js">const { I18n } = require('hushavia');
+
+const tr = new I18n({ en: { hi: 'Hello {name}' }, ur: { hi: '…' } }, 'en');
+await msg.reply(tr.t(userLanguage, 'hi', { name: msg.author.name }));</code></pre></div></div></div>
+<p>It tries the exact language, then the base language (for example <code>en</code> for <code>en-GB</code>), then the fallback.</p>
+<h2 id="errors">Errors from the API<a class="anchor" href="#errors" aria-label="Link to this section">#</a></h2>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex3-0" id="ex3-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex3-1" id="ex3-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex3-0" aria-labelledby="ex3-t0"><div class="code"><pre><code data-lang="python">from hushavia import APIError
+
+try:
+    await bot.send(chat, "Hi")
+except APIError as e:
+    print(e.status, e.code, str(e), e.retry_after)</code></pre></div></div><div role="tabpanel" id="ex3-1" aria-labelledby="ex3-t1" hidden><div class="code"><pre><code data-lang="js">const { APIError } = require('hushavia');
+
+try {
+  await bot.send(chat, 'Hi');
+} catch (e) {
+  if (e instanceof APIError) console.log(e.status, e.code, e.message, e.retryAfter);
+}</code></pre></div></div></div>
+<div class="tbl"><div class="scroll"><table><tr><th>code</th><th>What to do</th></tr><tr><td>invalid_input</td><td>A parameter is missing or wrong. The message says which.</td></tr><tr><td>invalid_token</td><td>The key is wrong or was replaced. Use the new key.</td></tr><tr><td>no_rights</td><td>The bot isn't allowed to do that here, for example it isn't an admin.</td></tr><tr><td>chat_not_found</td><td>The bot isn't in that conversation, or the person hasn't started it.</td></tr><tr><td>rate_limited</td><td>Too fast. Waits of up to a minute are handled for you; longer ones come back with retry_after.</td></tr></table></div></div>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<p>About 30 messages a minute in one private chat and 20 a minute in one group or channel. Forward and copy at most 50 messages in one call. The library waits out short slow-downs for you.</p>
+<h2 id="call">Any API method<a class="anchor" href="#call" aria-label="Link to this section">#</a></h2>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex4-0" id="ex4-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex4-1" id="ex4-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex4-0" aria-labelledby="ex4-t0"><div class="code"><pre><code data-lang="python">await bot.call("message.send", to=chat, text="Hi")</code></pre></div></div><div role="tabpanel" id="ex4-1" aria-labelledby="ex4-t1" hidden><div class="code"><pre><code data-lang="js">await bot.call('message.send', { to: chat, text: 'Hi' });</code></pre></div></div></div>
+<p>Every method of the <a href="/developers/#methods">Bot API</a> can be called this way, including ones newer than your library version.</p>
+</section>
+<nav class="pager" aria-label="Pages"><a class="btn ghost" href="/developers/library/login.html">← Login and mini apps</a><a class="btn ghost" href="/developers/library/reference.html">Library reference →</a></nav>
+<footer class="foot"><span>Hushavia library 0.4</span><span>Questions? Settings → Help &amp; support in the app · <a href="/">hushavia.com</a></span></footer>
+</main>
+</div>
+<button class="iconbtn totop" id="totop" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<script src="/developers/library/library.js?v=1"></script>
+</body>
+</html>
