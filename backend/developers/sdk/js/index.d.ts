@@ -1,7 +1,7 @@
 // Types for the hushavia Node.js library.
 export type ButtonSpec = [label: string, data: string] | { label: string; data?: string; link?: string; app?: string; copy?: string; inline?: string };
 export type Buttons = ButtonSpec[][] | ButtonSpec[];
-export interface SendOptions { buttons?: Buttons; keyboard?: (string | { label: string; share_location?: boolean })[][]; keyboardOnce?: boolean; keyboardHint?: string; hideKeyboard?: boolean; replyTo?: number; topic?: number; silent?: boolean }
+export interface SendOptions { clientId?: string; buttons?: Buttons; keyboard?: (string | { label: string; share_location?: boolean })[][]; keyboardOnce?: boolean; keyboardHint?: string; hideKeyboard?: boolean; replyTo?: number; topic?: number; silent?: boolean }
 export class APIError extends Error { status: number; code: string; retryAfter: number | null }
 export class Person { id: number; name: string; username: string | null; isBot: boolean }
 export class Conversation { id: number; kind: 'direct' | 'group' | 'channel'; title: string }
@@ -68,8 +68,8 @@ export class Bot extends Router {
   call(method: string, params?: Record<string, any>): Promise<any>;
   getMe(): Promise<any>;
   send(to: number, text: string, options?: SendOptions): Promise<any>;
-  sendPhoto(to: number, photo: string | Buffer, text?: string, o?: { buttons?: Buttons; filename?: string }): Promise<any>;
-  sendFile(to: number, file: string | Buffer, text?: string, o?: { buttons?: Buttons; filename?: string }): Promise<any>;
+  sendPhoto(to: number, photo: string | Buffer, text?: string, o?: { buttons?: Buttons; clientId?: string; filename?: string }): Promise<any>;
+  sendFile(to: number, file: string | Buffer, text?: string, o?: { buttons?: Buttons; clientId?: string; filename?: string }): Promise<any>;
   edit(to: number, message: number, text: string, o?: { buttons?: Buttons }): Promise<any>;
   delete(to: number, message: number): Promise<any>; pin(to: number, message: number): Promise<any>; unpin(to: number, message: number): Promise<any>;
   forward(to: number, from: number, message: number): Promise<any>; react(to: number, message: number, emoji: string): Promise<any>;

@@ -125,7 +125,7 @@ class Bot extends R.Router {
     this.key = key;
     this.base = String(base || process.env.HUSHAVIA_API_BASE || DEFAULT_BASE).replace(/\/+$/, '');
     if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(this.base)) throw new Error('The API address must be https');
-    this.retries = retries; this.concurrency = concurrency; this.running = 0; this.queue = [];
+    this.retries = retries; this.concurrency = concurrency; this.running = 0; this.queue = []; this.chains = new Map(); this.completed = new Set();
     this.errorH = null; this.me = null; this.stopped = false;
     this.storage = storage || new R.MemoryStorage(); // conversation steps; new FileStorage('states.json') keeps them
     this.jobs = new R.Scheduler((e, ev) => this._failed(e, ev));
@@ -135,8 +135,11 @@ class Bot extends R.Router {
   /** Any Bot API v2 method: await bot.call('conversation.size', { to }). */
   async call(method, params = {}, file) {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null));
+    if (['message.send', 'message.photo', 'message.file'].includes(method) && !clean.client_id) clean.client_id = crypto.randomUUID();
+    const safe = ['profile.get', 'commands.get', 'hook.status', 'file.get', 'invoice.get', 'message.send',
+      'message.photo', 'message.file', 'invoice.create', 'invoice.refund'].includes(method);
     for (let attempt = 1; ; attempt += 1) {
-      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.2' };
+      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.2.1' };
       if (file) {
         body = new FormData();
         for (const [k, v] of Object.entries(clean)) body.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
@@ -144,17 +147,17 @@ class Bot extends R.Router {
       } else { body = JSON.stringify(clean); headers['Content-Type'] = 'application/json'; }
       let r;
       try {
-        r = await fetch(`${this.base}/api/bots/v2/${method}`, { method: 'POST', headers, body, signal: AbortSignal.timeout(70000) });
+        r = await fetch(`${this.base}/api/bots/v2/${method}`, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.timeout(70000) });
       } catch (e) {
-        if (attempt <= this.retries && method !== 'events.poll') { await sleep(Math.min(2 ** attempt, 10) * 1000); continue; }
+        if (attempt <= this.retries && safe) { await sleep(Math.min(2 ** attempt, 10) * 1000); continue; }
         throw new APIError(0, { code: 'network_error', message: e.message });
       }
       const data = await r.json().catch(() => ({}));
       if (r.ok && data.ok === true) return data.data;
       const err = new APIError(r.status, data.error);
       if (err.retryAfter == null && /^\d+$/.test(r.headers.get('retry-after') || '')) err.retryAfter = Number(r.headers.get('retry-after'));
-      if (r.status === 429 && attempt <= this.retries) { await sleep(Math.min(err.retryAfter || 1, 30) * 1000); continue; }
-      if ([502, 503, 504].includes(r.status) && attempt <= this.retries) { await sleep(Math.min(2 ** attempt, 10) * 1000); continue; }
+      if (r.status === 429 && attempt <= this.retries) { await sleep(Math.max(err.retryAfter || 1, 0) * 1000); continue; }
+      if (safe && [502, 503, 504].includes(r.status) && attempt <= this.retries) { await sleep(Math.min(2 ** attempt, 10) * 1000); continue; }
       throw err;
     }
   }
@@ -164,7 +167,7 @@ class Bot extends R.Router {
   /** A text message; buttons under it, or a keyboard instead of the phone's. */
   send(to, text, o = {}) {
     return this.call('message.send', { to, text, buttons: buttons(o.buttons), keyboard: o.keyboard, keyboard_once: o.keyboardOnce,
-      keyboard_hint: o.keyboardHint, hide_keyboard: o.hideKeyboard, reply_to: o.replyTo, topic: o.topic, silent: o.silent });
+      keyboard_hint: o.keyboardHint, hide_keyboard: o.hideKeyboard, reply_to: o.replyTo, topic: o.topic, silent: o.silent, client_id: o.clientId });
   }
   _file(file, name) {
     if (typeof file === 'string') return { data: fs.readFileSync(file), name: path.basename(file), mime: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' };
@@ -172,8 +175,8 @@ class Bot extends R.Router {
     return { data: file, name: n, mime: MIME[path.extname(n).toLowerCase()] || 'application/octet-stream' };
   }
   /** A photo from a path or a Buffer (give { filename } with a Buffer). */
-  sendPhoto(to, photo, text, o = {}) { return this.call('message.photo', { to, text, buttons: buttons(o.buttons) }, this._file(photo, o.filename || 'photo.jpg')); }
-  sendFile(to, file, text, o = {}) { return this.call('message.file', { to, text, buttons: buttons(o.buttons) }, this._file(file, o.filename)); }
+  sendPhoto(to, photo, text, o = {}) { return this.call('message.photo', { to, text, client_id: o.clientId, buttons: buttons(o.buttons) }, this._file(photo, o.filename || 'photo.jpg')); }
+  sendFile(to, file, text, o = {}) { return this.call('message.file', { to, text, client_id: o.clientId, buttons: buttons(o.buttons) }, this._file(file, o.filename)); }
   edit(to, message, text, o = {}) { return this.call('message.edit', { to, message, text, buttons: buttons(o.buttons) }); }
   delete(to, message) { return this.call('message.delete', { to, message }); }
   pin(to, message) { return this.call('message.pin', { to, message }); }
@@ -193,7 +196,7 @@ class Bot extends R.Router {
   async download(fileId) {
     const info = await this.fileInfo(fileId);
     if (!String(info.url).startsWith(this.base + '/')) throw new Error('Files are downloaded from the Hushavia server only');
-    const r = await fetch(info.url, { headers: { 'X-Bot-Key': this.key }, signal: AbortSignal.timeout(70000) });
+    const r = await fetch(info.url, { headers: { 'X-Bot-Key': this.key }, redirect: 'error', signal: AbortSignal.timeout(70000) });
     if (!r.ok) throw new APIError(r.status, { code: 'download_failed', message: 'Could not download the file' });
     return Buffer.from(await r.arrayBuffer());
   }
@@ -252,7 +255,7 @@ class Bot extends R.Router {
   }
 
   /** Runs the right handler for one event (from polling or your own webhook route). */
-  async process(event) {
+  async process(event, strict = false) {
     const kind = event.kind;
     const obj = this._wrap(kind, event);
     const handle = async () => {
@@ -265,7 +268,7 @@ class Bot extends R.Router {
       }
       return done;
     };
-    try { return await R.runMiddlewares(this.middlewares, obj, handle); } catch (e) { await this._failed(e, event); return false; }
+    try { return await R.runMiddlewares(this.middlewares, obj, handle); } catch (e) { await this._failed(e, event); if (strict) throw e; return false; }
   }
 
   async _dispatch(kind, obj) {
@@ -295,25 +298,56 @@ class Bot extends R.Router {
     console.error('[hushavia] handler failed for', event.kind, event.event_id || event.job || '', e); // eslint-disable-line no-console
   }
 
-  _schedule(event) {
-    const go = () => { this.running += 1; this.process(event).finally(() => { this.running -= 1; const n = this.queue.shift(); if (n) n(); }); };
-    if (!this.concurrency || this.running < this.concurrency) go(); else this.queue.push(go);
+  async _schedule(event) {
+    const id = Number(event.event_id);
+    if (!Number.isSafeInteger(id)) throw new TypeError('Invalid event ID');
+    const data = event.message || event.press || event.app_data;
+    const key = data?.conversation?.id ?? 'other';
+    if ((this.pending || 0) >= 256) throw new APIError(503, { code: 'busy' });
+    this.pending = (this.pending || 0) + 1;
+    const previous = this.chains.get(key) || Promise.resolve();
+    const task = previous.then(async () => {
+      if (this.completed.has(id)) return;
+      if (this.running >= (this.concurrency || 256)) await new Promise(resolve => this.queue.push(resolve));
+      else this.running++;
+      try {
+        await this.process(event, true);
+        this.completed.add(id);
+        if (this.completed.size > 4096) this.completed.delete(this.completed.values().next().value);
+      } finally {
+        const next = this.queue.shift();
+        if (next) next(); else this.running--;
+      }
+    });
+    this.chains.set(key, task);
+    try { await task; } finally {
+      this.pending--;
+      if (this.chains.get(key) === task) this.chains.delete(key);
+    }
   }
 
-  /** Gets events and handles them until bot.stop(). */
   async startPolling({ after = 0, wait = 30 } = {}) {
     if (!this.me) await this.getMe();
-    console.log(`[hushavia] @${this.me.username} is running (polling)`); // eslint-disable-line no-console
     this.stopped = false;
     this.startJobs();
-    while (!this.stopped) {
-      let got;
-      try { got = await this.call('events.poll', { after, wait }); } catch (e) {
-        if (e.status === 401 || e.status === 403) throw e;
-        await sleep(Math.min(e.retryAfter || 3, 30) * 1000); continue;
+    try {
+      while (!this.stopped) {
+        let got;
+        try { got = await this.call('events.poll', { after, wait, max: 100 }); }
+        catch (e) {
+          if (!(e instanceof APIError) || (e.status >= 400 && e.status < 500 && ![408,429].includes(e.status))) throw e;
+          await sleep((e.retryAfter || 3) * 1000);
+          continue;
+        }
+        const batch = got.events || [];
+        const results = await Promise.allSettled(batch.map(ev => this._schedule(ev)));
+        if (results.some(r => r.status === 'rejected')) {
+          if (!this.stopped) await sleep(1000);
+          continue;
+        }
+        after = Math.max(after, ...batch.map(ev => Number(ev.event_id)));
       }
-      for (const ev of got.events || []) { after = Math.max(after, Number(ev.event_id)); this._schedule(ev); }
-    }
+    } finally { this.jobs.stop(); }
   }
   stop() { this.stopped = true; this.jobs.stop(); }
   /** Starts polling; Ctrl+C stops it. */
@@ -329,7 +363,7 @@ class Bot extends R.Router {
   /** For your own server (Express etc.): pass the RAW body. false = reply 401. */
   async handleWebhook(rawBody, signatureHeader, secret) {
     if (!verifyHook(rawBody, signatureHeader, secret)) return false;
-    this._schedule(JSON.parse(Buffer.from(rawBody).toString('utf8')));
+    await this._schedule(JSON.parse(Buffer.from(rawBody).toString('utf8')));
     return true;
   }
   /** A small built-in webhook server (put it behind https). Returns the http.Server. */
@@ -339,8 +373,8 @@ class Bot extends R.Router {
       const chunks = []; let size = 0;
       req.on('data', (c) => { size += c.length; if (size > 2e6) req.destroy(); else chunks.push(c); });
       req.on('end', async () => {
-        const ok = await this.handleWebhook(Buffer.concat(chunks), req.headers['x-hushavia-signature'], secret).catch(() => false);
-        res.writeHead(ok ? 200 : 401).end();
+        const ok = await this.handleWebhook(Buffer.concat(chunks), req.headers['x-hushavia-signature'], secret).catch(() => null);
+        res.writeHead(ok === null ? 503 : ok ? 200 : 401).end();
       });
     });
     this.startJobs();
@@ -351,5 +385,5 @@ class Bot extends R.Router {
 module.exports = {
   Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin,
   Router: R.Router, F: R.F, Filter: R.Filter, and: R.and, or: R.or, not: R.not, states: R.states,
-  MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.2.0',
+  MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.2.1',
 };

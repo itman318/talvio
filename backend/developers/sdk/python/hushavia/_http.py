@@ -4,6 +4,7 @@ import os
 import random
 import time
 import uuid
+from urllib.parse import urlsplit
 from urllib import request as _rq
 from urllib.error import HTTPError, URLError
 
@@ -38,19 +39,30 @@ def _multipart(fields, files):
     return bytes(out), "multipart/form-data; boundary=" + boundary
 
 
+class _NoRedirect(_rq.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
 class Http:
     """One bot key, one server. Retries what's safe to retry: slow-downs (429) and the server being unreachable."""
 
     def __init__(self, key, base=None, timeout=70, retries=3):
         self.key = key
         self.base = (base or os.environ.get("HUSHAVIA_API_BASE") or DEFAULT_BASE).rstrip("/")
-        if not (self.base.startswith("https://") or self.base.startswith("http://localhost") or self.base.startswith("http://127.0.0.1")):
+        url = urlsplit(self.base)
+        if not url.hostname or url.username is not None or not (url.scheme == 'https' or
+                (url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1'))):
             raise ValueError("The API address must be https")
         self.timeout = timeout
         self.retries = retries
 
     def call(self, method, params=None, files=None):
         params = {k: v for k, v in (params or {}).items() if v is not None}
+        if method in ("message.send", "message.file", "message.photo") and not params.get("client_id"):
+            params["client_id"] = uuid.uuid4().hex
+        safe = method in ("profile.get", "commands.get", "hook.status", "file.get", "invoice.get",
+                          "message.send", "message.photo", "message.file", "invoice.create", "invoice.refund")
         if files:
             body, ctype = _multipart(params, files)
         else:
@@ -60,10 +72,10 @@ class Http:
         while True:
             attempt += 1
             req = _rq.Request(url, data=body, method="POST", headers={
-                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.1",
+                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.2.1",
             })
             try:
-                with _rq.urlopen(req, timeout=self.timeout) as r:
+                with _rq.build_opener(_NoRedirect).open(req, timeout=self.timeout) as r:
                     data = json.loads(r.read() or b"{}")
                     if data.get("ok") is True:
                         return data.get("data")
@@ -77,14 +89,14 @@ class Http:
                 if err.retry_after is None and e.headers.get("Retry-After", "").isdigit():
                     err.retry_after = int(e.headers["Retry-After"])
                 if e.code == 429 and attempt <= self.retries:
-                    time.sleep(min(float(err.retry_after or 1), 30))
+                    time.sleep(max(float(err.retry_after or 1), 0))
                     continue
-                if e.code in (502, 503, 504) and attempt <= self.retries:
+                if safe and e.code in (502, 503, 504) and attempt <= self.retries:
                     time.sleep(min(2 ** attempt, 10) + random.random())
                     continue
                 raise err from None
             except (URLError, TimeoutError, ConnectionError) as e:
-                if attempt <= self.retries and method != "events.poll":
+                if attempt <= self.retries and safe:
                     time.sleep(min(2 ** attempt, 10) + random.random())
                     continue
                 raise APIError(0, {"code": "network_error", "message": str(e)}) from None
@@ -92,6 +104,6 @@ class Http:
     def download(self, url):
         if not url.startswith(self.base + "/"):
             raise ValueError("Files are downloaded from the Hushavia server only")  # never send the key elsewhere
-        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.1"})
-        with _rq.urlopen(req, timeout=self.timeout) as r:
+        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.2.1"})
+        with _rq.build_opener(_NoRedirect).open(req, timeout=self.timeout) as r:
             return r.read()

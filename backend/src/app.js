@@ -83,6 +83,7 @@ function createApp() {
 
   // Bot API guide for developers at /developers
   app.use('/developers', (req, res, next) => {
+    if (/^\/sdk\/(?:js|python)\/hushavia-0\.2\.[01](?:\.tgz|-py3-none-any\.whl)$/.test(req.path)) req.url = "/sdk/archive/" + path.basename(req.path);
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'");
     next();
   }, express.static(path.join(__dirname, '..', 'developers'), { setHeaders: noCacheHtml }));

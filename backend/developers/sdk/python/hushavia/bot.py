@@ -40,6 +40,9 @@ class Bot(Router):
         self._jobs = Scheduler(self._failed)
         self._concurrency = concurrency
         self._sem = None  # made inside the running loop
+        self._completed = {}
+        self._locks = {}
+        self._pending = 0
         self._stop = None
         self.me = None
 
@@ -54,11 +57,11 @@ class Bot(Router):
         return self.me
 
     async def send(self, to, text, *, buttons=None, keyboard=None, keyboard_once=None, keyboard_hint=None,
-                   hide_keyboard=None, reply_to=None, topic=None, silent=None):
+                   hide_keyboard=None, reply_to=None, topic=None, silent=None, client_id=None):
         """A text message. ``buttons`` under it, or a ``keyboard`` instead of the phone's."""
         return await self.call("message.send", to=to, text=text, buttons=_buttons(buttons), keyboard=keyboard,
                                keyboard_once=keyboard_once, keyboard_hint=keyboard_hint, hide_keyboard=hide_keyboard,
-                               reply_to=reply_to, topic=topic, silent=silent)
+                               reply_to=reply_to, topic=topic, silent=silent, client_id=client_id)
 
     async def _upload(self, method, to, file, text=None, buttons=None, **extra):
         if isinstance(file, (str, Path)):
@@ -216,7 +219,7 @@ class Bot(Router):
             return AppData(self, event.get("app_data"))
         return event
 
-    async def process(self, event):
+    async def process(self, event, *, _strict=False):
         """Runs the right handler for one event (from polling or your own webhook endpoint)."""
         kind = event.get("kind")
         obj = self._wrap(kind, event)
@@ -240,6 +243,8 @@ class Bot(Router):
             return await run_middlewares(self._middlewares, obj, handle)
         except Exception as e:  # noqa: BLE001 — one bad event must not stop the bot
             await self._failed(e, event)
+            if _strict:
+                raise
             return False
 
     async def _dispatch(self, kind, obj):
@@ -279,39 +284,65 @@ class Bot(Router):
         log.exception("handler failed for %s %s", event.get("kind"), event.get("event_id") or event.get("job") or "", exc_info=e)
 
     async def _guarded(self, event):
-        if self._sem is None and self._concurrency:
-            self._sem = asyncio.Semaphore(self._concurrency)
-        if self._sem:
-            async with self._sem:
-                await self.process(event)
-        else:
-            await self.process(event)
+        eid = int(event["event_id"])
+        payload = event.get("message") or event.get("press") or event.get("app_data") or {}
+        key = (payload.get("conversation") or {}).get("id", "other")
+        if self._pending >= 256:
+            raise APIError(503, {"code": "busy"})
+        self._pending += 1
+        entry = self._locks.setdefault(key, [asyncio.Lock(), 0])
+        entry[1] += 1
+        try:
+            async with entry[0]:
+                if eid in self._completed:
+                    return
+                if self._sem is None:
+                    self._sem = asyncio.Semaphore(self._concurrency or 256)
+                async with self._sem:
+                    await self.process(event, _strict=True)
+                self._completed[eid] = True
+                if len(self._completed) > 4096:
+                    del self._completed[next(iter(self._completed))]
+        finally:
+            self._pending -= 1
+            entry[1] -= 1
+            if not entry[1]:
+                del self._locks[key]
 
-    # ------------------------------------------------------------------ polling
     async def start_polling(self, *, after=0, wait=30):
-        """Gets events and handles them until ``stop()`` (or Ctrl+C with ``run()``)."""
+        """Acknowledge a batch only when every handler completed."""
         if self.me is None:
             await self.get_me()
-        log.info("@%s is running (polling)", self.me.get("username"))
         self._stop = asyncio.Event()
         self.start_jobs()
-        tasks = set()
-        while not self._stop.is_set():
-            try:
-                got = await self.call("events.poll", after=after, wait=wait)
-            except APIError as e:
-                if e.status in (401, 403):
-                    raise
-                await asyncio.sleep(min(float(e.retry_after or 3), 30))
-                continue
-            for ev in got.get("events", []):
-                after = max(after, int(ev["event_id"]))
-                t = asyncio.create_task(self._guarded(ev))
-                tasks.add(t)
-                t.add_done_callback(tasks.discard)
-        self._jobs.stop()
-        if tasks:
-            await asyncio.wait(tasks, timeout=10)
+        try:
+            while not self._stop.is_set():
+                try:
+                    got = await self.call("events.poll", after=after, wait=wait, max=100)
+                except APIError as e:
+                    if 400 <= e.status < 500 and e.status not in (408, 429):
+                        raise
+                    await asyncio.sleep(float(e.retry_after or 3))
+                    continue
+                batch = got.get("events", [])
+                groups = {}
+                for ev in batch:
+                    data = ev.get("message") or ev.get("press") or ev.get("app_data") or {}
+                    groups.setdefault((data.get("conversation") or {}).get("id"), []).append(ev)
+
+                async def deliver(events):
+                    for event in events:
+                        await self._guarded(event)
+
+                results = await asyncio.gather(*(deliver(g) for g in groups.values()), return_exceptions=True)
+                if any(isinstance(r, BaseException) for r in results):
+                    if not self._stop.is_set():
+                        await asyncio.sleep(1)
+                    continue
+                if batch:
+                    after = max(after, max(int(ev["event_id"]) for ev in batch))
+        finally:
+            self._jobs.stop()
 
     def stop(self):
         if self._stop:
@@ -364,14 +395,14 @@ class Bot(Router):
                 size = int(headers.get("content-length", "0") or 0)
                 if method == "POST" and target.split("?")[0] == path and 0 < size <= 2_000_000:
                     body = await asyncio.wait_for(reader.readexactly(size), 15)
-                    ok = verify_hook(body, headers.get("x-hushavia-signature", ""), secret)
-                    status = 200 if ok else 401
-                    if ok:
-                        t = asyncio.create_task(self._guarded(json.loads(body)))
-                        t.add_done_callback(lambda _: None)
+                    try:
+                        ok = await self.handle_webhook(body, headers.get("x-hushavia-signature", ""), secret)
+                        status = 200 if ok else 401
+                    except Exception:
+                        status = 503
             except Exception:  # noqa: BLE001
                 status = 400
-            writer.write(f"HTTP/1.1 {status} OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode())
+            writer.write(f"HTTP/1.1 {status} Response\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode())
             try:
                 await writer.drain()
             finally:
