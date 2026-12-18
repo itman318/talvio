@@ -513,7 +513,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
           label: Text(_shot == null ? 'Add payment screenshot' : 'Screenshot added'),
           onPressed: () async {
             final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1600);
-            if (x != null) setState(() => _shot = x.path);
+            if (x != null && mounted) setState(() => _shot = x.path);
           },
         ),
         const SizedBox(height: 12),

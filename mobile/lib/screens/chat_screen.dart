@@ -1473,6 +1473,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final path = _reviewPath;
     if (path == null) return;
     await _preview.stop();
+    if (!mounted) return;
     final seconds = _reviewSeconds;
     final wave = _reviewWave;
     final once = _reviewOnce;

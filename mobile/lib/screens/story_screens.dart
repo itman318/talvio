@@ -161,7 +161,7 @@ Future<void> addStory(BuildContext context) async {
                 ctx,
                 MaterialPageRoute(builder: (_) => PickUsersScreen(title: 'Mention people', initial: tagged)),
               );
-              if (picked != null) setState(() => tagged = picked.take(10).toList());
+              if (picked != null && ctx.mounted) setState(() => tagged = picked.take(10).toList());
             },
           ),
           ListTile(

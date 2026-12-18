@@ -196,7 +196,9 @@ class SocketService {
     _connWatch
       ..reset()
       ..start();
-    _connLog.clear();
+    _connLog
+      ..clear()
+      ..add('0ms ${_foreground ? 'on screen' : 'hidden'}');
     s.onConnectError((e) => _connLog.add('${_connWatch.elapsedMilliseconds}ms error ${'$e'.split('\n').first}'));
     s.onReconnectAttempt((n) => _connLog.add('${_connWatch.elapsedMilliseconds}ms try $n'));
     s.onConnect((_) {
@@ -210,7 +212,7 @@ class SocketService {
   static Future<void> _reportSlow(int ms, List<String> log) async {
     try {
       final p = await SharedPreferences.getInstance();
-      const key = 'connect_trace_v1';
+      const key = 'connect_trace_v2'; // new key: three more reports, now with hidden / on-screen steps
       final n = p.getInt(key) ?? 0;
       if (n >= 3) return;
       await p.setInt(key, n + 1);
@@ -258,6 +260,8 @@ class SocketService {
 
   /// Tells the server whether the app is on screen; while it's hidden, messages also arrive as notifications.
   void setForeground(bool on) {
+    // a slow "connecting" while the app was hidden is the phone pausing it, not the network: note it
+    if (_connWatch.isRunning && on != _foreground) _connLog.add('${_connWatch.elapsedMilliseconds}ms ${on ? 'back on screen' : 'hidden'}');
     _foreground = on;
     _auth?['active'] = on; // used again by automatic reconnects
     emit('app:state', {'active': on});

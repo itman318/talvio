@@ -562,7 +562,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       initialEntryMode: DatePickerEntryMode.calendarOnly,
       helpText: 'Your birthday',
     );
-    if (d == null) return;
+    if (d == null || !mounted) return;
     setState(() {
       _birthday = Birthday(d.day, d.month, d.year);
       _bday.text = _birthday!.label;

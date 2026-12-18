@@ -438,7 +438,7 @@ class _GroupDetailsScreenState extends State<_GroupDetailsScreen> {
             GestureDetector(
               onTap: () async {
                 final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1024, imageQuality: 85);
-                if (x != null) setState(() => _avatar = x.path);
+                if (x != null && mounted) setState(() => _avatar = x.path);
               },
               child: CircleAvatar(
                 radius: 32,
