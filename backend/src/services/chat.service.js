@@ -835,6 +835,7 @@ async function limitMember(actorId, chatIdRaw, targetIdRaw, limitsRaw, minutesRa
   if (!raw) throw badRequest('invalid_input', `limits: an object with ${LIMIT_KEYS.join(', ')}`);
   const unknown = Object.keys(raw).filter((k) => !LIMIT_KEYS.includes(k));
   if (unknown.length) throw badRequest('invalid_input', `Unknown limit: ${unknown.join(', ')}`);
+  if (!Object.keys(raw).length) throw badRequest('invalid_input', `Give at least one of ${LIMIT_KEYS.join(', ')}`);
   const minutes = minutesRaw == null || minutesRaw === '' ? 0 : Number(minutesRaw);
   if (!Number.isInteger(minutes) || minutes < 0 || minutes > 525600) throw badRequest('invalid_input', 'minutes: 0 (until lifted) to 525600');
   const target = await db.one('SELECT role, member_limits FROM chat_members WHERE chat_id = $1 AND user_id = $2', [chat.id, targetId]);
