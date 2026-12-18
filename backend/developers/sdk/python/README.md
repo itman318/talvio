@@ -3,7 +3,7 @@
 The official library for bots on [Hushavia](https://hushavia.com). Async, no dependencies, Python 3.9+.
 
 ```bash
-pip install https://hushavia.com/developers/sdk/python/hushavia-0.3.0-py3-none-any.whl
+pip install https://hushavia.com/developers/sdk/python/hushavia-0.3.1-py3-none-any.whl
 ```
 
 ```python

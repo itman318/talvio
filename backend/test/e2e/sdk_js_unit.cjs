@@ -180,5 +180,25 @@ const texts = (bot) => bot.sent.filter(([m]) => m === 'message.send').map(([, p]
   assert.deepEqual(fired,['restored','21']);
   console.log('PASS Node ordered polling, restart, timer and duplicate hooks');
   console.log('PASS hushavia (node library) routers, middleware, filters, steps, jobs');
+
+  // 429: a short wait is waited out and retried; a long one comes back at once as the error
+  const http = require('http');
+  const hits = [];
+  const srv = http.createServer((req, res) => {
+    req.resume(); req.on('end', () => {
+      hits.push(req.url);
+      const ok = req.url.includes('short') && hits.length > 1;
+      res.writeHead(ok ? 200 : 429, { 'Content-Type': 'application/json' });
+      res.end(ok ? '{"ok":true,"data":{"done":1}}' : JSON.stringify({ ok: false, error: { code: 'slow_down', message: 'Slow down', retry_after: req.url.includes('long') ? 120 : 1 } }));
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const real = new Bot(KEY, { base: `http://127.0.0.1:${srv.address().port}` });
+  const t0 = Date.now();
+  await assert.rejects(real.call('long.wait'), (e) => e.retryAfter === 120 && Date.now() - t0 < 5000);
+  hits.length = 0;
+  assert.deepEqual(await real.call('short.wait'), { done: 1 }); assert.equal(hits.length, 2);
+  srv.close();
+  console.log('PASS hushavia (node library) slow-downs: short ones waited, long ones returned');
 })().catch((e) => { console.error(e); process.exit(1); });
 

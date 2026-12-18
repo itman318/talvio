@@ -168,7 +168,7 @@ class Bot extends R.Router {
     const safe = ['profile.get', 'commands.get', 'hook.status', 'file.get', 'invoice.get', 'message.send',
       'message.photo', 'message.file', 'invoice.create', 'invoice.refund'].includes(method);
     for (let attempt = 1; ; attempt += 1) {
-      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.3.0' };
+      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.3.1' };
       if (file?.path) body = await multipart(clean, file, headers);
       else if (file) {
         body = new FormData();
@@ -186,7 +186,8 @@ class Bot extends R.Router {
       if (r.ok && data?.ok === true) return data.data;
       const err = new APIError(r.status, data?.error);
       if (err.retryAfter == null && /^\d+$/.test(r.headers.get('retry-after') || '')) err.retryAfter = Number(r.headers.get('retry-after'));
-      if (r.status === 429 && attempt <= this.retries) { await sleep(Math.max(err.retryAfter || 1, 0) * 1000); continue; }
+      // wait out a short slow-down; a long one (over a minute) comes back as the error, with err.retryAfter
+      if (r.status === 429 && attempt <= this.retries && (err.retryAfter || 1) <= 60) { await sleep(Math.max(err.retryAfter || 1, 0) * 1000); continue; }
       if (safe && [502, 503, 504].includes(r.status) && attempt <= this.retries) { await sleep(Math.min(2 ** attempt, 10) * 1000); continue; }
       throw err;
     }
@@ -466,5 +467,5 @@ class Bot extends R.Router {
 module.exports = {
   Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin,
   Router: R.Router, F: R.F, Filter: R.Filter, and: R.and, or: R.or, not: R.not, states: R.states,
-  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.3.0',
+  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.3.1',
 };

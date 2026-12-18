@@ -324,6 +324,48 @@ async def main():
     print("PASS Python ordered polling, restart, timer and duplicate hooks")
 
     print("PASS hushavia (python library) routers, middleware, filters, steps, jobs")
+    slow_down_check()
+
+
+def slow_down_check():
+    """429: a short wait is waited out and retried; a long one comes back at once as the error."""
+    import http.server
+    import threading
+    import time
+    from hushavia._http import Http, APIError
+    hits = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            hits.append(self.path)
+            wait = 120 if "long" in self.path else 1
+            if "short" in self.path and len(hits) > 1:
+                body, code = b'{"ok":true,"data":{"done":1}}', 200
+            else:
+                body, code = ('{"ok":false,"error":{"code":"slow_down","message":"Slow down","retry_after":%d}}' % wait).encode(), 429
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    http_ = Http(KEY, f"http://127.0.0.1:{srv.server_port}")
+    t = time.time()
+    try:
+        http_.call("long.wait")
+        raise AssertionError("expected the slow-down error")
+    except APIError as e:
+        assert e.retry_after == 120 and time.time() - t < 5, (e.retry_after, time.time() - t)
+    hits.clear()
+    assert http_.call("short.wait") == {"done": 1} and len(hits) == 2
+    srv.shutdown()
+    print("PASS hushavia (python library) slow-downs: short ones waited, long ones returned")
 
 
 asyncio.run(main())

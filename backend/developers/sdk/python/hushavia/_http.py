@@ -91,7 +91,7 @@ class Http:
         while True:
             attempt += 1
             req = _rq.Request(url, data=body, method="POST", headers={
-                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.3.0",
+                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.3.1",
             })
             if files:
                 req.add_header("Content-Length", str(body.length))
@@ -114,7 +114,8 @@ class Http:
                 err = APIError(e.code, data.get("error") if isinstance(data, dict) else None)
                 if err.retry_after is None and e.headers.get("Retry-After", "").isdigit():
                     err.retry_after = int(e.headers["Retry-After"])
-                if e.code == 429 and attempt <= self.retries:
+                # wait out a short slow-down; a long one (over a minute) comes back as the error, with err.retry_after
+                if e.code == 429 and attempt <= self.retries and float(err.retry_after or 1) <= 60:
                     time.sleep(max(float(err.retry_after or 1), 0))
                     continue
                 if safe and e.code in (502, 503, 504) and attempt <= self.retries:
@@ -130,6 +131,6 @@ class Http:
     def download(self, url):
         if not url.startswith(self.base + "/"):
             raise ValueError("Files are downloaded from the Hushavia server only")  # never send the key elsewhere
-        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.3.0"})
+        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.3.1"})
         with _rq.build_opener(_NoRedirect).open(req, timeout=self.timeout) as r:
             return r.read()

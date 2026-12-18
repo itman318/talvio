@@ -3,7 +3,7 @@
 The official library for bots on [Hushavia](https://hushavia.com). Node 18+, no dependencies, with types.
 
 ```bash
-npm install "https://hushavia.com/developers/sdk/js/hushavia-0.3.0.tgz"
+npm install "https://hushavia.com/developers/sdk/js/hushavia-0.3.1.tgz"
 ```
 
 ```js
