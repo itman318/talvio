@@ -49,12 +49,12 @@ jobs:
         run: |
           cd backend/developers/sdk/python
           python3 -m pip install -q build
-          python3 -m build --outdir /tmp/dist .
-          ls -la /tmp/dist
-          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q /tmp/dist/*.whl && /tmp/v/bin/python -c "import hushavia; print('built', hushavia.__version__)"
+          python3 -m build --outdir "$GITHUB_WORKSPACE/dist" .
+          ls -la "$GITHUB_WORKSPACE/dist"
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q "$GITHUB_WORKSPACE"/dist/*.whl && /tmp/v/bin/python -c "import hushavia; print('built', hushavia.__version__)"
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: /tmp/dist
+          packages-dir: dist/   # inside the workspace: the action runs in a container
 
   npm:
     needs: check
