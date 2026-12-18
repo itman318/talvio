@@ -85,6 +85,7 @@ def _():
 {h2("Install", "install")}
 {tabs("pip install hushavia", "npm install hushavia", "install", shell=True)}
 <p>Python 3.9 or newer, or Node.js 18 or newer. The library has no dependencies. Redis is used only when you choose to keep conversation state in Redis.</p>
+<p>The source code, the changelog and the place to report a bug: <a href="https://github.com/itman318/hushavia-sdk">github.com/itman318/hushavia-sdk</a>.</p>
 {h2("A whole bot", "whole-bot")}
 {tabs('''
 from hushavia import Bot
@@ -1111,7 +1112,8 @@ def nav(current):
     out.append('<h4>More</h4><a href="/developers/" data-k="api methods events hooks">Bot API reference</a>'
                '<a href="/developers/console/" data-k="keys logs">Developer Console</a>'
                '<a href="https://pypi.org/project/hushavia/" data-k="python">Python package</a>'
-               '<a href="https://www.npmjs.com/package/hushavia" data-k="node npm">Node.js package</a>')
+               '<a href="https://www.npmjs.com/package/hushavia" data-k="node npm">Node.js package</a>'
+               '<a href="https://github.com/itman318/hushavia-sdk" data-k="github source code issues bugs changelog">Source code and issues</a>')
     return "".join(out)
 
 

@@ -3,7 +3,7 @@
 The official library for bots on [Hushavia](https://hushavia.com). Async, no dependencies, Python 3.9+.
 
 ```bash
-pip install https://hushavia.com/developers/sdk/python/hushavia-0.4.0-py3-none-any.whl
+pip install hushavia
 ```
 
 ```python
@@ -132,7 +132,7 @@ job = bot.later(60, remind, chat_id)    # once, in 60 seconds; job.cancel() to s
 Jobs run while the bot runs (`run()`, `run_webhook()`; with your own web server call `bot.start_jobs()`).
 A failing job goes to `@bot.error` and runs again next time.
 
-Docs: https://developers.hushavia.com · Keys: the Developer Console (https://developers.hushavia.com/console)
+Guide: https://hushavia.com/developers/library/ · Bot API: https://hushavia.com/developers/ · Keys: the Developer Console (https://developers.hushavia.com/console)
 
 ## Delivery and restart recovery in 0.3.0
 

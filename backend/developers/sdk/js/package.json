@@ -3,7 +3,9 @@
   "version": "0.4.0",
   "description": "Official Node.js library for Hushavia bots: handlers, buttons, polling and webhooks, coin invoices, Login with Hushavia.",
   "main": "index.js",
-  "bin": { "hushavia": "cli.js" },
+  "bin": {
+    "hushavia": "cli.js"
+  },
   "types": "index.d.ts",
   "files": [
     "cli.js",
@@ -19,7 +21,7 @@
     "node": ">=18"
   },
   "license": "MIT",
-  "homepage": "https://developers.hushavia.com",
+  "homepage": "https://hushavia.com/developers/library/",
   "keywords": [
     "hushavia",
     "bot",
@@ -28,7 +30,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/itman318/talvio.git",
-    "directory": "backend/developers/sdk/js"
+    "url": "git+https://github.com/itman318/hushavia-sdk.git",
+    "directory": "js"
+  },
+  "bugs": {
+    "url": "https://github.com/itman318/hushavia-sdk/issues"
   }
 }

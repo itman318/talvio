@@ -3,7 +3,7 @@
 The official library for bots on [Hushavia](https://hushavia.com). Node 18+, no dependencies, with types.
 
 ```bash
-npm install "https://hushavia.com/developers/sdk/js/hushavia-0.4.0.tgz"
+npm install hushavia
 ```
 
 ```js
@@ -95,7 +95,7 @@ const job = bot.later(60, remind, chatId); // once, in 60 seconds; job.cancel() 
 Jobs run while the bot runs (`run()`, `runWebhook()`; with your own web server call `bot.startJobs()`).
 A failing job goes to `bot.catch(...)` and runs again next time.
 
-Docs: https://developers.hushavia.com
+Guide: https://hushavia.com/developers/library/ · Bot API: https://hushavia.com/developers/
 
 ## Delivery and restart recovery in 0.3.0
 

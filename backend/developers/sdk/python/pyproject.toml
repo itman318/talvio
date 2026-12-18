@@ -18,8 +18,10 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://developers.hushavia.com"
-Documentation = "https://hushavia.com/developers/#sdk"
-Source = "https://github.com/itman318/talvio/tree/main/backend/developers/sdk/python"
+Documentation = "https://hushavia.com/developers/library/"
+Source = "https://github.com/itman318/hushavia-sdk"
+Issues = "https://github.com/itman318/hushavia-sdk/issues"
+Changelog = "https://github.com/itman318/hushavia-sdk/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["hushavia"]
