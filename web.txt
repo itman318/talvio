@@ -1,0 +1,4 @@
+PASS Python and Node SDKs: scoped API calls and single-use Mini App login
+PASS Mini App menu, mobile store search and Academy
+PASS developer console: web session, create, analytics, v2 profile, settings and delivery
+PASS web client: QR login, open chat, send, live receive (socket.io: true), sticker/contact/live location/disappearing, message requests, email-code login + profile, recovery after refresh outage

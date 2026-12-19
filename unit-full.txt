@@ -1,0 +1,1852 @@
+
+> hushavia-backend@1.0.0 test
+> node --test --test-concurrency=1 test/*.test.js
+
+TAP version 13
+# Subtest: admin panel stays at /admin outside the live server
+ok 1 - admin panel stays at /admin outside the live server
+  ---
+  duration_ms: 0.829933
+  type: 'test'
+  ...
+# Subtest: only safe admin addresses are accepted
+ok 2 - only safe admin addresses are accepted
+  ---
+  duration_ms: 0.267517
+  type: 'test'
+  ...
+# Subtest: older app gets the right APK for its CPU, with size and checksum
+ok 3 - older app gets the right APK for its CPU, with size and checksum
+  ---
+  duration_ms: 393.556481
+  type: 'test'
+  ...
+# Subtest: up to date, dev builds and GitHub being down never offer an update
+ok 4 - up to date, dev builds and GitHub being down never offer an update
+  ---
+  duration_ms: 0.622739
+  type: 'test'
+  ...
+# Subtest: admin minimum version forces the update
+ok 5 - admin minimum version forces the update
+  ---
+  duration_ms: 4.99637
+  type: 'test'
+  ...
+# Subtest: own server first: latest.json + the APK in the downloads folder, full address for the phone
+ok 6 - own server first: latest.json + the APK in the downloads folder, full address for the phone
+  ---
+  duration_ms: 1.000051
+  type: 'test'
+  ...
+# Subtest: only builds in the approved range are offered
+ok 7 - only builds in the approved range are offered
+  ---
+  duration_ms: 0.776715
+  type: 'test'
+  ...
+# Subtest: a new build waits until an admin approves it
+ok 8 - a new build waits until an admin approves it
+  ---
+  duration_ms: 7.093243
+  type: 'test'
+  ...
+# Subtest: simultaneous update checks share one release lookup
+ok 9 - simultaneous update checks share one release lookup
+  ---
+  duration_ms: 4.006407
+  type: 'test'
+  ...
+# Subtest: fresh checks cannot hammer a failed release lookup, then retry after cooldown
+ok 10 - fresh checks cannot hammer a failed release lookup, then retry after cooldown
+  ---
+  duration_ms: 1.863569
+  type: 'test'
+  ...
+# Subtest: temporary fetch failure retains last known result; a later success refreshes it
+ok 11 - temporary fetch failure retains last known result; a later success refreshes it
+  ---
+  duration_ms: 1.204903
+  type: 'test'
+  ...
+# Subtest: an explicitly unsupported CPU is never offered the default ARM package
+ok 12 - an explicitly unsupported CPU is never offered the default ARM package
+  ---
+  duration_ms: 1.324926
+  type: 'test'
+  ...
+# Subtest: a maintained server manifest has precedence and skips external lookup
+ok 13 - a maintained server manifest has precedence and skips external lookup
+  ---
+  duration_ms: 0.8917
+  type: 'test'
+  ...
+# Subtest: an incomplete release keeps the last usable update and retries after cooldown
+ok 14 - an incomplete release keeps the last usable update and retries after cooldown
+  ---
+  duration_ms: 1.297134
+  type: 'test'
+  ...
+# [OTP dev mode] +923220000001 → 507635
+# [OTP dev mode] +923220000002 → 896317
+# [OTP dev mode] +923220000003 → 631829
+# Subtest: mentions: @username and replies count; unread mention badge clears on read
+ok 15 - mentions: @username and replies count; unread mention badge clears on read
+  ---
+  duration_ms: 862.679804
+  type: 'test'
+  ...
+# Subtest: pins: admins pin in groups, anyone in private chats, list & unpin
+ok 16 - pins: admins pin in groups, anyone in private chats, list & unpin
+  ---
+  duration_ms: 81.838814
+  type: 'test'
+  ...
+# Subtest: mark as unread, silent and location messages
+ok 17 - mark as unread, silent and location messages
+  ---
+  duration_ms: 47.740846
+  type: 'test'
+  ...
+# Subtest: message search: prefix, words, only my chats, per-chat filter
+ok 18 - message search: prefix, words, only my chats, per-chat filter
+  ---
+  duration_ms: 78.334247
+  type: 'test'
+  ...
+# Subtest: slow mode: members wait, admins exempt
+ok 19 - slow mode: members wait, admins exempt
+  ---
+  duration_ms: 49.545045
+  type: 'test'
+  ...
+# [OTP dev mode] +923220000004 → 244512
+# [OTP dev mode] +923220000005 → 387013
+# Subtest: invite links with limits/expiry and join requests
+ok 20 - invite links with limits/expiry and join requests
+  ---
+  duration_ms: 97.338849
+  type: 'test'
+  ...
+# Subtest: ownership transfer by owner and by admin panel
+ok 21 - ownership transfer by owner and by admin panel
+  ---
+  duration_ms: 167.643898
+  type: 'test'
+  ...
+# Subtest: reserved usernames and feature flags
+ok 22 - reserved usernames and feature flags
+  ---
+  duration_ms: 13.171596
+  type: 'test'
+  ...
+# [OTP dev mode] +923220000003 → 796250
+# Subtest: ban appeals: token after OTP, one pending at a time, accept unbans
+ok 23 - ban appeals: token after OTP, one pending at a time, accept unbans
+  ---
+  duration_ms: 13.965193
+  type: 'test'
+  ...
+# Subtest: admin notes, user detail, data export
+ok 24 - admin notes, user detail, data export
+  ---
+  duration_ms: 15.047036
+  type: 'test'
+  ...
+# Subtest: content pages and HTML rendering
+ok 25 - content pages and HTML rendering
+  ---
+  duration_ms: 2.480677
+  type: 'test'
+  ...
+# [OTP dev mode] +923220000009 → 507868
+# Subtest: broadcast targeted at old app versions; IP blacklist
+ok 26 - broadcast targeted at old app versions; IP blacklist
+  ---
+  duration_ms: 15.731831
+  type: 'test'
+  ...
+# [OTP dev mode] +923230000001 → 066280
+# [OTP dev mode] +923230000002 → 279564
+# [OTP dev mode] +923230000003 → 798470
+# Subtest: voice call: ring → accept → signaling relay → hang up → call message + history
+ok 27 - voice call: ring → accept → signaling relay → hang up → call message + history
+  ---
+  duration_ms: 856.082204
+  type: 'test'
+  ...
+# Subtest: decline, caller cancel = missed, busy line, missed filter
+ok 28 - decline, caller cancel = missed, busy line, missed filter
+  ---
+  duration_ms: 140.789696
+  type: 'test'
+  ...
+# Subtest: calling each other at the same time answers the existing call
+ok 29 - calling each other at the same time answers the existing call
+  ---
+  duration_ms: 42.019614
+  type: 'test'
+  ...
+# Subtest: no answer → missed by the sweep; lost connection ends the call; active call lookup
+ok 30 - no answer → missed by the sweep; lost connection ends the call; active call lookup
+  ---
+  duration_ms: 86.926743
+  type: 'test'
+  ...
+# Subtest: privacy, blocks, restrictions, self-calls and feature switches
+ok 31 - privacy, blocks, restrictions, self-calls and feature switches
+  ---
+  duration_ms: 55.689379
+  type: 'test'
+  ...
+# Subtest: ICE servers: coturn time-limited credentials and static ones
+ok 32 - ICE servers: coturn time-limited credentials and static ones
+  ---
+  duration_ms: 3.279394
+  type: 'test'
+  ...
+# Subtest: call messages cannot be edited or forwarded; admin list, stats and force end
+ok 33 - call messages cannot be edited or forwarded; admin list, stats and force end
+  ---
+  duration_ms: 40.716696
+  type: 'test'
+  ...
+# [OTP dev mode] +923240000001 → 703487
+# [OTP dev mode] +923240000002 → 028123
+# [OTP dev mode] +923240000002 → 323525
+# [OTP dev mode] +923240000003 → 768466
+# Subtest: key exchange, device binding and an encrypted round trip the server cannot read
+ok 34 - key exchange, device binding and an encrypted round trip the server cannot read
+  ---
+  duration_ms: 812.759747
+  type: 'test'
+  ...
+# Subtest: validation: keys, ciphertext size, timer values, self & blocked users, feature switch
+ok 35 - validation: keys, ciphertext size, timer values, self & blocked users, feature switch
+  ---
+  duration_ms: 29.954342
+  type: 'test'
+  ...
+# Subtest: encrypted media is only reachable by the two people of an active secret chat
+ok 36 - encrypted media is only reachable by the two people of an active secret chat
+  ---
+  duration_ms: 30.675022
+  type: 'test'
+  ...
+# Subtest: decline, close wipes messages, logout closes the device’s chats, sweep, admin counts
+ok 37 - decline, close wipes messages, logout closes the device’s chats, sweep, admin counts
+  ---
+  duration_ms: 44.883174
+  type: 'test'
+  ...
+# [OTP dev mode] +923250000001 → 861081
+# [OTP dev mode] +923250000002 → 853548
+# Subtest: create a bot, getMe, user writes → getUpdates, bot replies with buttons, callback flow, edit
+ok 38 - create a bot, getMe, user writes → getUpdates, bot replies with buttons, callback flow, edit
+  ---
+  duration_ms: 1076.869506
+  type: 'test'
+  ...
+# Subtest: advanced bot API: reply keyboards, chat actions, locations, pin, members, profile
+ok 39 - advanced bot API: reply keyboards, chat actions, locations, pin, members, profile
+  ---
+  duration_ms: 73.127715
+  type: 'test'
+  ...
+# Subtest: groups: privacy mode delivers only commands, mentions and replies
+ok 40 - groups: privacy mode delivers only commands, mentions and replies
+  ---
+  duration_ms: 306.22919
+  type: 'test'
+  ...
+# Subtest: webhook delivery with secret header; getUpdates refused while a webhook is set
+ok 41 - webhook delivery with secret header; getUpdates refused while a webhook is set
+  ---
+  duration_ms: 87.147677
+  type: 'test'
+  ...
+# Subtest: mini app init data is signed so the bot server can verify it; web_app_data reaches the bot
+ok 42 - mini app init data is signed so the bot server can verify it; web_app_data reaches the bot
+  ---
+  duration_ms: 22.509275
+  type: 'test'
+  ...
+# Subtest: admin can disable a bot; regenerating the token kills the old one; deleting frees the username
+ok 43 - admin can disable a bot; regenerating the token kills the old one; deleting frees the username
+  ---
+  duration_ms: 15.655232
+  type: 'test'
+  ...
+# Subtest: channel comments: subscribers comment under posts; timeline, unread and last message ignore comments
+ok 44 - channel comments: subscribers comment under posts; timeline, unread and last message ignore comments
+  ---
+  duration_ms: 63.149839
+  type: 'test'
+  ...
+# Subtest: topics: forum groups, per-topic messages, closed topics, delete topic
+ok 45 - topics: forum groups, per-topic messages, closed topics, delete topic
+  ---
+  duration_ms: 88.238587
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000001 → 285748
+# [OTP dev mode] +923260000002 → 596295
+# [OTP dev mode] +923260000003 → 065343
+# Subtest: premium info, manual payment with screenshot → admin approves → perks unlocked
+ok 46 - premium info, manual payment with screenshot → admin approves → perks unlocked
+  ---
+  duration_ms: 897.932733
+  type: 'test'
+  ...
+# Subtest: JazzCash: signed request, verified callback activates Premium; tampered or failed callbacks do not
+ok 47 - JazzCash: signed request, verified callback activates Premium; tampered or failed callbacks do not
+  ---
+  duration_ms: 70.209152
+  type: 'test'
+  ...
+# Subtest: Easypaisa: encrypted request; without the inquiry API the payment goes to admin review
+ok 48 - Easypaisa: encrypted request; without the inquiry API the payment goes to admin review
+  ---
+  duration_ms: 8.124723
+  type: 'test'
+  ...
+# Subtest: admin grant / revoke, plans editor, order expiry
+ok 49 - admin grant / revoke, plans editor, order expiry
+  ---
+  duration_ms: 34.618595
+  type: 'test'
+  ...
+# Subtest: sponsored messages: big public channels only, never for Premium, unique daily views & clicks, revenue
+ok 50 - sponsored messages: big public channels only, never for Premium, unique daily views & clicks, revenue
+  ---
+  duration_ms: 70.828201
+  type: 'test'
+  ...
+# Subtest: Plus with USDT from the wallet: unique amount, checked on the network, one transaction pays one order
+ok 51 - Plus with USDT from the wallet: unique amount, checked on the network, one transaction pays one order
+  ---
+  duration_ms: 166.054898
+  type: 'test'
+  ...
+# Subtest: Hushavia Coins: bought with USDT, spent on Plus, sent to a friend, never below zero
+ok 52 - Hushavia Coins: bought with USDT, spent on Plus, sent to a friend, never below zero
+  ---
+  duration_ms: 157.00547
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000011 → 871522
+# [OTP dev mode] +923260000012 → 124839
+# [OTP dev mode] +923260000013 → 844084
+# Subtest: coins at work: gifts in chats, tips on posts, paid channels, giveaways
+ok 53 - coins at work: gifts in chats, tips on posts, paid channels, giveaways
+  ---
+  duration_ms: 420.257039
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000021 → 147353
+# [OTP dev mode] +923260000022 → 637381
+# Subtest: coins by deposit: own address per member from an xpub, booked once, too-small deposits, sweep list
+ok 54 - coins by deposit: own address per member from an xpub, booked once, too-small deposits, sweep list
+  ---
+  duration_ms: 314.952457
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000031 → 726308
+# Subtest: @HushaviaWalletBot: money news in a chat, balance, history, prices
+ok 55 - @HushaviaWalletBot: money news in a chat, balance, history, prices
+  ---
+  duration_ms: 1515.591063
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000041 → 661568
+# [OTP dev mode] +923260000042 → 744540
+# [OTP dev mode] +923260000043 → 670168
+# [OTP dev mode] +923260000044 → 041091
+# [OTP dev mode] +923260000045 → 512511
+# [OTP dev mode] +923260000046 → 473642
+# Subtest: self-service ads: budget held, review, paid views, owner share, daily cap, refund
+ok 56 - self-service ads: budget held, review, paid views, owner share, daily cap, refund
+  ---
+  duration_ms: 248.971241
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000051 → 434067
+# Subtest: card payments (Stripe): off by default, signed webhook only, amount checked, coins once
+ok 57 - card payments (Stripe): off by default, signed webhook only, amount checked, coins once
+  ---
+  duration_ms: 64.209205
+  type: 'test'
+  ...
+# Subtest: the database update runs again over real data (deposits, gifts, giveaways, card and coin orders)
+ok 58 - the database update runs again over real data (deposits, gifts, giveaways, card and coin orders)
+  ---
+  duration_ms: 62.026413
+  type: 'test'
+  ...
+# [OTP dev mode] +923251110001 → 366356
+# [OTP dev mode] +923251110002 → 026894
+# Subtest: fake members: new accounts are limited, suspicious accounts are listed for the admins
+ok 59 - fake members: new accounts are limited, suspicious accounts are listed for the admins
+  ---
+  duration_ms: 149.106253
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000091 → 935678
+# [OTP dev mode] +923260000092 → 588410
+# Subtest: business catalog: Plus only, order with coins moves coins once, price change and sold out are refused
+ok 60 - business catalog: Plus only, order with coins moves coins once, price change and sold out are refused
+  ---
+  duration_ms: 193.525928
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000093 → 166077
+# [OTP dev mode] +923260000094 → 857863
+# Subtest: profile tags: admin sets warning tags with evidence, the card shows them, scam accounts are held back
+ok 61 - profile tags: admin sets warning tags with evidence, the card shows them, scam accounts are held back
+  ---
+  duration_ms: 42.094515
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000096 → 964234
+# Subtest: official @HushaviaNews channel: optional follow, admins publish, people can leave
+ok 62 - official @HushaviaNews channel: optional follow, admins publish, people can leave
+  ---
+  duration_ms: 34.119433
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000097 → 342917
+# Subtest: @HushaviaVerifyBot: step-by-step form with review → admin approves → badge; decline needs a reason
+ok 63 - @HushaviaVerifyBot: step-by-step form with review → admin approves → badge; decline needs a reason
+  ---
+  duration_ms: 432.565214
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000093 → 851600
+# Subtest: @HushaviaVerifyBot: already verified, ask for more info, the answer is added, withdraw
+ok 64 - @HushaviaVerifyBot: already verified, ask for more info, the answer is added, withdraw
+  ---
+  duration_ms: 316.712391
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000098 → 228273
+# Subtest: @HushaviaPlusBot: status, perks, buying Plus with coins in two taps
+ok 65 - @HushaviaPlusBot: status, perks, buying Plus with coins in two taps
+  ---
+  duration_ms: 72.477419
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000001 → 725581
+# [OTP dev mode] +923270000002 → 626440
+# [OTP dev mode] +923270000003 → 591785
+# Subtest: order tracker: order in chat, seller moves it forward, buyer can cancel early, coin orders are refunded
+ok 66 - order tracker: order in chat, seller moves it forward, buyer can cancel early, coin orders are refunded
+  ---
+  duration_ms: 230.311176
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000011 → 687965
+# [OTP dev mode] +923270000012 → 703832
+# Subtest: channel promotion: admins pay coins per day, days add up, promoted channels go first in the directory
+ok 67 - channel promotion: admins pay coins per day, days add up, promoted channels go first in the directory
+  ---
+  duration_ms: 47.783736
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000021 → 456461
+# [OTP dev mode] +923270000022 → 961428
+# Subtest: USDT invoice: a sent card that replies to an invoice marks it paid (only with the same amount and address)
+ok 68 - USDT invoice: a sent card that replies to an invoice marks it paid (only with the same amount and address)
+  ---
+  duration_ms: 49.497554
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000031 → 961572
+# [OTP dev mode] +923270000032 → 638601
+# Subtest: bots: hsv_ tokens (old tlv_ still work), group admin methods, reactions, contacts; classic restrict/ban
+ok 69 - bots: hsv_ tokens (old tlv_ still work), group admin methods, reactions, contacts; classic restrict/ban
+  ---
+  duration_ms: 130.745593
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000041 → 211374
+# [OTP dev mode] +923270000042 → 875333
+# [OTP dev mode] +923270000043 → 016265
+# Subtest: bots v2: member joined / left and join request events, file.get, signed hook body shape
+ok 70 - bots v2: member joined / left and join request events, file.get, signed hook body shape
+  ---
+  duration_ms: 1031.405785
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000001 → 774560
+# [OTP dev mode] +923270000002 → 595102
+# Subtest: QR login: create → scan → approve wakes the long poll → tokens are handed out once
+ok 71 - QR login: create → scan → approve wakes the long poll → tokens are handed out once
+  ---
+  duration_ms: 809.427849
+  type: 'test'
+  ...
+# Subtest: QR login: decline, expiry, bad codes, feature switch
+ok 72 - QR login: decline, expiry, bad codes, feature switch
+  ---
+  duration_ms: 12.169121
+  type: 'test'
+  ...
+# Subtest: albums: several photos share an album_id
+ok 73 - albums: several photos share an album_id
+  ---
+  duration_ms: 76.776471
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000001 → 069400
+# [OTP dev mode] +923260000002 → 093201
+# [OTP dev mode] +923260000003 → 750110
+# Subtest: who can message me, bio, phone search, forwards, default timer
+ok 74 - who can message me, bio, phone search, forwards, default timer
+  ---
+  duration_ms: 807.090169
+  type: 'test'
+  ...
+# Subtest: inactive devices are logged out; long-away accounts are deleted
+ok 75 - inactive devices are logged out; long-away accounts are deleted
+  ---
+  duration_ms: 8.970966
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000004 → 142335
+# [OTP dev mode] +923260000005 → 909243
+# [OTP dev mode] +923260000006 → 179439
+# Subtest: group protection: human check, permissions, links, banned words, flood, quiet joins
+ok 76 - group protection: human check, permissions, links, banned words, flood, quiet joins
+  ---
+  duration_ms: 184.435071
+  type: 'test'
+  ...
+# Subtest: BotForge creates and manages bots from a chat
+ok 77 - BotForge creates and manages bots from a chat
+  ---
+  duration_ms: 1520.2218
+  type: 'test'
+  ...
+# Subtest: Plus: prices in the buyer currency, perks enforced
+ok 78 - Plus: prices in the buyer currency, perks enforced
+  ---
+  duration_ms: 19.805384
+  type: 'test'
+  ...
+# Subtest: Tavi animated stickers: free ones for everybody, the rest with Plus
+ok 79 - Tavi animated stickers: free ones for everybody, the rest with Plus
+  ---
+  duration_ms: 28.986381
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000010 → 981154
+# Subtest: global search: my chats, people, bots, public groups & channels; discover
+ok 80 - global search: my chats, people, bots, public groups & channels; discover
+  ---
+  duration_ms: 75.54158
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000020 → 534164
+# [OTP dev mode] +923260000021 → 959805
+# Subtest: groups: sender badges, member tags; similar channels
+ok 81 - groups: sender badges, member tags; similar channels
+  ---
+  duration_ms: 100.078846
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000041 → 693036
+# [OTP dev mode] +923260000042 → 614233
+# [OTP dev mode] +923260000043 → 413291
+# [OTP dev mode] +923260000044 → 605093
+# [OTP dev mode] +923260000500 → 749012
+# [OTP dev mode] +923260000501 → 657280
+# [OTP dev mode] +923260000502 → 467210
+# [OTP dev mode] +923260000503 → 784279
+# [OTP dev mode] +923260000504 → 117577
+# [OTP dev mode] +923260000505 → 793623
+# [OTP dev mode] +923260000506 → 595408
+# [OTP dev mode] +923260000507 → 275024
+# [OTP dev mode] +923260000508 → 769565
+# [OTP dev mode] +923260000509 → 575365
+# Subtest: Group Guard: forwarded spam, mention spam, 3 strikes and the raid shield
+ok 82 - Group Guard: forwarded spam, mention spam, 3 strikes and the raid shield
+  ---
+  duration_ms: 390.49099
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000061 → 496578
+# [OTP dev mode] +923260000062 → 990189
+# [OTP dev mode] +923260000063 → 653955
+# Subtest: removed members stay out until unbanned; admin panel has full control of a group
+ok 83 - removed members stay out until unbanned; admin panel has full control of a group
+  ---
+  duration_ms: 317.290665
+  type: 'test'
+  ...
+# [OTP dev mode] +923260000071 → 333740
+# [OTP dev mode] +923260000072 → 500049
+# Subtest: admin panel: server status, message search (groups only), a user’s groups, spam clean-up, bots
+ok 84 - admin panel: server status, message search (groups only), a user’s groups, spam clean-up, bots
+  ---
+  duration_ms: 232.032855
+  type: 'test'
+  ...
+# [OTP dev mode] +12025550110 → 972842
+# [OTP dev mode] +12025550111 → 799322
+# Subtest: BotForge transfer callback revokes the key and detaches the webhook; owner can emergency reset
+ok 85 - BotForge transfer callback revokes the key and detaches the webhook; owner can emergency reset
+  ---
+  duration_ms: 367.156192
+  type: 'test'
+  ...
+# Subtest: HushaviaCodes sends generic offline notification while authorized chat keeps the code
+ok 86 - HushaviaCodes sends generic offline notification while authorized chat keeps the code
+  ---
+  duration_ms: 128.158264
+  type: 'test'
+  ...
+# Subtest: Play bot profile preserves balances and rejects stale Plus purchase callbacks
+ok 87 - Play bot profile preserves balances and rejects stale Plus purchase callbacks
+  ---
+  duration_ms: 202.893991
+  type: 'test'
+  ...
+# Subtest: ButtonsBot calendar rejects rollover and invalid meridiem
+ok 88 - ButtonsBot calendar rejects rollover and invalid meridiem
+  ---
+  duration_ms: 1.186305
+  type: 'test'
+  ...
+# [OTP dev mode] +12025550112 → 564417
+# [OTP dev mode] +12025550113 → 494858
+# Subtest: SupportBot input survives a fresh worker, and SpamBot deduplicates appeals and receives replies
+ok 89 - SupportBot input survives a fresh worker, and SpamBot deduplicates appeals and receives replies
+  ---
+  duration_ms: 941.645038
+  type: 'test'
+  ...
+# Subtest: SupportBot suggests a matching FAQ answer before filing a new request
+ok 90 - SupportBot suggests a matching FAQ answer before filing a new request
+  ---
+  duration_ms: 4.070215
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000001 → 523320
+# [OTP dev mode] +923270000002 → 522934
+# [OTP dev mode] +923270000003 → 446364
+# Subtest: voice messages: the sender learns it was listened to
+ok 91 - voice messages: the sender learns it was listened to
+  ---
+  duration_ms: 779.570086
+  type: 'test'
+  ...
+# Subtest: read later bookmarks
+ok 92 - read later bookmarks
+  ---
+  duration_ms: 51.419004
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000003 → 997608
+# Subtest: login activity: logins, a wrong two-step password, "this wasn't me"
+ok 93 - login activity: logins, a wrong two-step password, "this wasn't me"
+  ---
+  duration_ms: 138.767876
+  type: 'test'
+  ...
+# Subtest: inline bots: @bot query → results → sent "via @bot"
+ok 94 - inline bots: @bot query → results → sent "via @bot"
+  ---
+  duration_ms: 202.778455
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000004 → 082124
+# Subtest: voice chats: start, join, mute, raise hand in channels, signalling, end
+ok 95 - voice chats: start, join, mute, raise hand in channels, signalling, end
+  ---
+  duration_ms: 177.734814
+  type: 'test'
+  ...
+# Subtest: Hushavia Bot API v2: own names, Hushavia events, buttons, signed hooks
+ok 96 - Hushavia Bot API v2: own names, Hushavia events, buttons, signed hooks
+  ---
+  duration_ms: 388.707172
+  type: 'test'
+  ...
+# Subtest: notification settings: defaults, update, validation
+ok 97 - notification settings: defaults, update, validation
+  ---
+  duration_ms: 3.689417
+  type: 'test'
+  ...
+# Subtest: clear history: only me, or both sides in a private chat; admins only in groups
+ok 98 - clear history: only me, or both sides in a private chat; admins only in groups
+  ---
+  duration_ms: 85.6263
+  type: 'test'
+  ...
+# Subtest: reserved names: a long list, look-alikes, shown as "taken"
+ok 99 - reserved names: a long list, look-alikes, shown as "taken"
+  ---
+  duration_ms: 1.623588
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000044 → 968437
+# [OTP dev mode] +923270000045 → 868990
+# Subtest: admins & moderators: owner, admins who may add admins, only rights they have
+ok 100 - admins & moderators: owner, admins who may add admins, only rights they have
+  ---
+  duration_ms: 51.344396
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000099 → 809846
+# Subtest: refresh: a lost answer does not log you out (the previous token still works for a while)
+ok 101 - refresh: a lost answer does not log you out (the previous token still works for a while)
+  ---
+  duration_ms: 10.018084
+  type: 'test'
+  ...
+# Subtest: admin full control: group messages, delete, edit group & user, remove member, sessions
+ok 102 - admin full control: group messages, delete, edit group & user, remove member, sessions
+  ---
+  duration_ms: 122.319609
+  type: 'test'
+  ...
+# Subtest: support: screenshot, phone info, rating once after it is resolved
+ok 103 - support: screenshot, phone info, rating once after it is resolved
+  ---
+  duration_ms: 9.254903
+  type: 'test'
+  ...
+# Subtest: support desk: random request numbers, team notes, saved answers, stats, auto-close
+ok 104 - support desk: random request numbers, team notes, saved answers, stats, auto-close
+  ---
+  duration_ms: 21.191152
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000077 → 628186
+# Subtest: blocking: the blocked person sees they were blocked
+ok 105 - blocking: the blocked person sees they were blocked
+  ---
+  duration_ms: 25.202631
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000088 → 856912
+# Subtest: in-app notifications: new login, added to a group, admin rights, read all
+ok 106 - in-app notifications: new login, added to a group, admin rights, read all
+  ---
+  duration_ms: 43.853124
+  type: 'test'
+  ...
+# Subtest: contact joined: a synced number that later signs up becomes a contact
+ok 107 - contact joined: a synced number that later signs up becomes a contact
+  ---
+  duration_ms: 304.373335
+  type: 'test'
+  ...
+# Subtest: emoji status: set, shown to others, expires, cleared, only emoji
+ok 108 - emoji status: set, shown to others, expires, cleared, only emoji
+  ---
+  duration_ms: 16.549486
+  type: 'test'
+  ...
+# Subtest: hashtag search: my chats and public channels, whole tags only
+ok 109 - hashtag search: my chats and public channels, whole tags only
+  ---
+  duration_ms: 80.768248
+  type: 'test'
+  ...
+# Subtest: more privacy: voice messages (with exceptions) and hiding "typing…"
+ok 110 - more privacy: voice messages (with exceptions) and hiding "typing…"
+  ---
+  duration_ms: 47.16388
+  type: 'test'
+  ...
+# Subtest: wallet in chats: shared addresses, sent / request cards, bad cards refused, admin switch
+ok 111 - wallet in chats: shared addresses, sent / request cards, bad cards refused, admin switch
+  ---
+  duration_ms: 88.366188
+  type: 'test'
+  ...
+# [OTP dev mode] +923290000001 → 940994
+# [OTP dev mode] +923290000002 → 780218
+# Subtest: formatting: HTML, MarkdownV2 and Markdown become Hushavia marks
+ok 112 - formatting: HTML, MarkdownV2 and Markdown become Hushavia marks
+  ---
+  duration_ms: 715.098873
+  type: 'test'
+  ...
+# Subtest: getMe, bad token, unknown method
+ok 113 - getMe, bad token, unknown method
+  ---
+  duration_ms: 8.649778
+  type: 'test'
+  ...
+# Subtest: history distinguishes an exact last page and trims forward lookahead before reversing
+ok 114 - history distinguishes an exact last page and trims forward lookahead before reversing
+  ---
+  duration_ms: 58.60543
+  type: 'test'
+  ...
+# Subtest: updates: a batch resolves a private peer once and keeps the classic shape
+ok 115 - updates: a batch resolves a private peer once and keeps the classic shape
+  ---
+  duration_ms: 530.044901
+  type: 'test'
+  ...
+# Subtest: updates: a "share my phone number" card carries the number on the account
+ok 116 - updates: a "share my phone number" card carries the number on the account
+  ---
+  duration_ms: 272.809561
+  type: 'test'
+  ...
+# Subtest: sendMessage: form-style params, HTML, inline keyboard, reply_parameters
+ok 117 - sendMessage: form-style params, HTML, inline keyboard, reply_parameters
+  ---
+  duration_ms: 16.876457
+  type: 'test'
+  ...
+# Subtest: buttons: callback_query has chat_instance; answer + edit with MarkdownV2
+ok 118 - buttons: callback_query has chat_instance; answer + edit with MarkdownV2
+  ---
+  duration_ms: 31.811313
+  type: 'test'
+  ...
+# Subtest: files: upload a document, getFile, then resend a photo by file_id
+ok 119 - files: upload a document, getFile, then resend a photo by file_id
+  ---
+  duration_ms: 103.116231
+  type: 'test'
+  ...
+# Subtest: Classic mixed albums, native video, audio, voice and media replacement
+ok 120 - Classic mixed albums, native video, audio, voice and media replacement
+  ---
+  duration_ms: 351.107945
+  type: 'test'
+  ...
+# Subtest: allowed_updates persists across polls and hooks without removing old updates
+ok 121 - allowed_updates persists across polls and hooks without removing old updates
+  ---
+  duration_ms: 37.256299
+  type: 'test'
+  ...
+# Subtest: commands, chat info, members, webhook info
+ok 122 - commands, chat info, members, webhook info
+  ---
+  duration_ms: 22.161153
+  type: 'test'
+  ...
+# Subtest: groups use negative IDs; an unknown user is "chat not found"
+ok 123 - groups use negative IDs; an unknown user is "chat not found"
+  ---
+  duration_ms: 298.794976
+  type: 'test'
+  ...
+# Subtest: ID bot: your ID, a forwarded sender, @username
+ok 124 - ID bot: your ID, a forwarded sender, @username
+  ---
+  duration_ms: 1266.582597
+  type: 'test'
+  ...
+# Subtest: helper bots: support requests in a chat, team replies come back; account status and review
+ok 125 - helper bots: support requests in a chat, team replies come back; account status and review
+  ---
+  duration_ms: 3341.305725
+  type: 'test'
+  ...
+# Subtest: official bots have their profile pictures (and keep them on restart)
+ok 126 - official bots have their profile pictures (and keep them on restart)
+  ---
+  duration_ms: 3.390542
+  type: 'test'
+  ...
+# [OTP dev mode] +923279990011 → 025001
+# Subtest: a forwarded channel post shows (and adds to) the original post’s views
+ok 127 - a forwarded channel post shows (and adds to) the original post’s views
+  ---
+  duration_ms: 69.173791
+  type: 'test'
+  ...
+# Subtest: forwarding keeps link buttons and drops bot-only buttons
+ok 128 - forwarding keeps link buttons and drops bot-only buttons
+  ---
+  duration_ms: 27.965274
+  type: 'test'
+  ...
+# Subtest: Button Maker bot: post + "Text - link" buttons → preview → publish in my channel
+ok 129 - Button Maker bot: post + "Text - link" buttons → preview → publish in my channel
+  ---
+  duration_ms: 1475.999246
+  type: 'test'
+  ...
+# Subtest: Button Maker: copy and @name buttons, change buttons on a published post, schedule, steps survive in the database
+ok 130 - Button Maker: copy and @name buttons, change buttons on a published post, schedule, steps survive in the database
+  ---
+  duration_ms: 1605.963551
+  type: 'test'
+  ...
+# Subtest: Classic method names ignore case and only dispatch declared methods
+ok 131 - Classic method names ignore case and only dispatch declared methods
+  ---
+  duration_ms: 12.331948
+  type: 'test'
+  ...
+# Subtest: negative offsets retain the requested tail and invalid offsets cannot acknowledge it
+ok 132 - negative offsets retain the requested tail and invalid offsets cannot acknowledge it
+  ---
+  duration_ms: 38.879568
+  type: 'test'
+  ...
+# Subtest: Classic profiles and native v2 agree on the bot identity
+ok 133 - Classic profiles and native v2 agree on the bot identity
+  ---
+  duration_ms: 17.764103
+  type: 'test'
+  ...
+# [OTP dev mode] +923290000071 → 077775
+# [OTP dev mode] +923290000072 → 642689
+# Subtest: Bots manage invite links, group photo and member permissions (native and Classic)
+ok 134 - Bots manage invite links, group photo and member permissions (native and Classic)
+  ---
+  duration_ms: 205.386301
+  type: 'test'
+  ...
+# [OTP dev mode] +923290000081 → 381913
+# [OTP dev mode] +923290000082 → 891180
+# Subtest: Bots limit one member, make sticker packs and read profile photos
+ok 135 - Bots limit one member, make sticker packs and read profile photos
+  ---
+  duration_ms: 210.010952
+  type: 'test'
+  ...
+# Subtest: Bots share and move a live location, roll a dice and send a round video
+ok 136 - Bots share and move a live location, roll a dice and send a round video
+  ---
+  duration_ms: 386.701768
+  type: 'test'
+  ...
+# Subtest: Classic forum lifecycle, scoped promotion, admin flags and poll ownership
+ok 137 - Classic forum lifecycle, scoped promotion, admin flags and poll ownership
+  ---
+  duration_ms: 196.254285
+  type: 'test'
+  ...
+# Subtest: batch copy omits attribution and returns the exact inserted IDs, forward retains attribution
+ok 138 - batch copy omits attribution and returns the exact inserted IDs, forward retains attribution
+  ---
+  duration_ms: 81.339095
+  type: 'test'
+  ...
+# Subtest: inline article callback edits are scoped to the originating bot and stop on manual edits
+ok 139 - inline article callback edits are scoped to the originating bot and stop on manual edits
+  ---
+  duration_ms: 107.858529
+  type: 'test'
+  ...
+# Subtest: private bot polls preserve anonymity and expose votes only on public polls
+ok 140 - private bot polls preserve anonymity and expose votes only on public polls
+  ---
+  duration_ms: 147.276454
+  type: 'test'
+  ...
+# Subtest: owner console limits access, omits payloads and requeues a failed event once
+ok 141 - owner console limits access, omits payloads and requeues a failed event once
+  ---
+  duration_ms: 33.277247
+  type: 'test'
+  ...
+# Subtest: Console logs: counts per method and recent errors for the owner only, never contents
+ok 142 - Console logs: counts per method and recent errors for the owner only, never contents
+  ---
+  duration_ms: 50.766872
+  type: 'test'
+  ...
+# Subtest: BotForge: stats, share links, about text, transfer to another person
+ok 143 - BotForge: stats, share links, about text, transfer to another person
+  ---
+  duration_ms: 886.766545
+  type: 'test'
+  ...
+# Subtest: Button Maker: buttons sent first are kept, then the post text
+ok 144 - Button Maker: buttons sent first are kept, then the post text
+  ---
+  duration_ms: 1136.262083
+  type: 'test'
+  ...
+# Subtest: limited keys bind owner, expiry, scope and the active master key
+ok 145 - limited keys bind owner, expiry, scope and the active master key
+  ---
+  duration_ms: 35.395003
+  type: 'test'
+  ...
+# [OTP dev mode] +923290007891 → 599878
+# [OTP dev mode] +923290007892 → 142923
+# Subtest: bot review, opt-in discovery, coin checkout concurrency and transfer
+ok 146 - bot review, opt-in discovery, coin checkout concurrency and transfer
+  ---
+  duration_ms: 163.755499
+  type: 'test'
+  ...
+# Subtest: a bot can put at most 30 messages a minute into one private chat (copies count each one)
+ok 147 - a bot can put at most 30 messages a minute into one private chat (copies count each one)
+  ---
+  duration_ms: 341.29236
+  type: 'test'
+  ...
+# [OTP dev mode] +923290007901 → 761665
+# [OTP dev mode] +923290007902 → 794821
+# Subtest: Login with Hushavia: listed sites only, one-time code bound to the bot and the page
+ok 148 - Login with Hushavia: listed sites only, one-time code bound to the bot and the page
+  ---
+  duration_ms: 40.713391
+  type: 'test'
+  ...
+# [OTP dev mode] +923290008101 → 114505
+# [OTP dev mode] +923290008102 → 540433
+# [OTP dev mode] +923290008103 → 096231
+# Subtest: business bots: Plus only, owner’s private chats go to the bot, it answers as the owner within 24 hours, pause and disconnect
+ok 149 - business bots: Plus only, owner’s private chats go to the bot, it answers as the owner within 24 hours, pause and disconnect
+  ---
+  duration_ms: 1205.732916
+  type: 'test'
+  ...
+# [OTP dev mode] +923290008201 → 658938
+# [OTP dev mode] +923290008202 → 410714
+# [OTP dev mode] +923290008203 → 751517
+# Subtest: message effects, coin gifts from the owner’s monthly budget, paid photos and channel promotions for bots
+ok 150 - message effects, coin gifts from the owner’s monthly budget, paid photos and channel promotions for bots
+  ---
+  duration_ms: 528.426648
+  type: 'test'
+  ...
+# [OTP dev mode] +923280000001 → 116108
+# [OTP dev mode] +923280000002 → 354468
+# [OTP dev mode] +923280000003 → 418738
+# Subtest: settings: validation and saving
+ok 151 - settings: validation and saving
+  ---
+  duration_ms: 712.671946
+  type: 'test'
+  ...
+# Subtest: greeting: once for a new customer, not again
+ok 152 - greeting: once for a new customer, not again
+  ---
+  duration_ms: 644.490295
+  type: 'test'
+  ...
+# Subtest: away: always mode replies once every few hours, not to the owner’s own messages
+ok 153 - away: always mode replies once every few hours, not to the owner’s own messages
+  ---
+  duration_ms: 940.401263
+  type: 'test'
+  ...
+# Subtest: working hours: open / closed in the owner time zone
+ok 154 - working hours: open / closed in the owner time zone
+  ---
+  duration_ms: 0.706924
+  type: 'test'
+  ...
+# Subtest: quick replies: add, list, rename, duplicate, delete
+ok 155 - quick replies: add, list, rename, duplicate, delete
+  ---
+  duration_ms: 8.46948
+  type: 'test'
+  ...
+# [OTP dev mode] +12025550100 → 668763
+# [OTP dev mode] +12025550101 → 325796
+# [OTP dev mode] +12025550102 → 853724
+# [OTP dev mode] +12025550103 → 178001
+# [OTP dev mode] +12025550104 → 568956
+# [OTP dev mode] +12025550105 → 371061
+# Subtest: channel join approval, moderator invite rights, and owner-only earnings use existing REST permissions
+ok 156 - channel join approval, moderator invite rights, and owner-only earnings use existing REST permissions
+  ---
+  duration_ms: 1101.009884
+  type: 'test'
+  ...
+# Subtest: review a Button Maker photo and inert buttons, preserve it through return, decline and revision
+ok 157 - review a Button Maker photo and inert buttons, preserve it through return, decline and revision
+  ---
+  duration_ms: 306.806695
+  type: 'test'
+  ...
+# Subtest: shared channel schedule edits, permission failure, reschedule and retry across interrupted workers
+ok 158 - shared channel schedule edits, permission failure, reschedule and retry across interrupted workers
+  ---
+  duration_ms: 852.8464
+  type: 'test'
+  ...
+# Subtest: migration reconciles old sent claims with confirmed messages and exposes interrupted claims
+ok 159 - migration reconciles old sent claims with confirmed messages and exposes interrupted claims
+  ---
+  duration_ms: 55.249334
+  type: 'test'
+  ...
+# Subtest: same crash from many phones is grouped; users counted; resolve/reopen
+ok 160 - same crash from many phones is grouped; users counted; resolve/reopen
+  ---
+  duration_ms: 551.939949
+  type: 'test'
+  ...
+# Subtest: long/garbage input is cut down, never throws
+ok 161 - long/garbage input is cut down, never throws
+  ---
+  duration_ms: 4.137066
+  type: 'test'
+  ...
+# Subtest: legal pages have built-in text
+ok 162 - legal pages have built-in text
+  ---
+  duration_ms: 2.842572
+  type: 'test'
+  ...
+# [OTP dev mode] +923661110001 → 582703
+# [OTP dev mode] +923661110002 → 932852
+# Subtest: edit history keeps earlier versions; checklist ticks are free; delete-for-everyone window
+ok 163 - edit history keeps earlier versions; checklist ticks are free; delete-for-everyone window
+  ---
+  duration_ms: 779.392038
+  type: 'test'
+  ...
+# [OTP dev mode] sana.ahmed@gmail.com → 710547
+# [OTP dev mode] sana.ahmed@gmail.com → 516171
+# Subtest: email login: code → new account without a phone → profile → same account next time
+ok 164 - email login: code → new account without a phone → profile → same account next time
+  ---
+  duration_ms: 830.068074
+  type: 'test'
+  ...
+# [OTP dev mode] ali@example.com → 548308
+# [OTP dev mode] +923001234500 → 616832
+# Subtest: email and phone accounts can chat with each other
+ok 165 - email and phone accounts can chat with each other
+  ---
+  duration_ms: 47.845233
+  type: 'test'
+  ...
+# [OTP dev mode] wait@example.com → 744240
+# Subtest: email validation, rate limit, and the admin switch
+ok 166 - email validation, rate limit, and the admin switch
+  ---
+  duration_ms: 6.430049
+  type: 'test'
+  ...
+# Subtest: code email content
+ok 167 - code email content
+  ---
+  duration_ms: 0.715991
+  type: 'test'
+  ...
+# [OTP dev mode] two.devices@example.com → 695012
+# [OTP dev mode] two.devices@example.com → 668136
+# [OTP dev mode] two.devices@example.com → 182963
+# Subtest: logged in on another device: the code arrives in the Hushavia app (no email), email on request
+ok 168 - logged in on another device: the code arrives in the Hushavia app (no email), email on request
+  ---
+  duration_ms: 63.472616
+  type: 'test'
+  ...
+# Subtest: names may not carry look-alike verified marks
+ok 169 - names may not carry look-alike verified marks
+  ---
+  duration_ms: 1.268478
+  type: 'test'
+  ...
+# [OTP dev mode] asad1@hushavia.test → 023464
+# [OTP dev mode] +923007000002 → 360952
+# [OTP dev mode] chand3@hushavia.test → 749551
+# Subtest: disappearing messages: timer on → messages expire and are deleted for everyone
+ok 170 - disappearing messages: timer on → messages expire and are deleted for everyone
+  ---
+  duration_ms: 822.207764
+  type: 'test'
+  ...
+# Subtest: live location: sender updates and stops; others cannot
+ok 171 - live location: sender updates and stops; others cannot
+  ---
+  duration_ms: 21.117915
+  type: 'test'
+  ...
+# Subtest: contact cards link to Hushavia accounts by phone
+ok 172 - contact cards link to Hushavia accounts by phone
+  ---
+  duration_ms: 21.087539
+  type: 'test'
+  ...
+# [OTP dev mode] +923881000001 → 113969
+# [OTP dev mode] +923881000002 → 178983
+# [OTP dev mode] +923881000003 → 879337
+# [OTP dev mode] +923881000004 → 644472
+# Subtest: admin rights, restrictions, admin log, @all, welcome, message info
+ok 173 - admin rights, restrictions, admin log, @all, welcome, message info
+  ---
+  duration_ms: 871.384663
+  type: 'test'
+  ...
+# [OTP dev mode] +923881000005 → 696206
+# [OTP dev mode] +923881000006 → 766005
+# Subtest: private reply, drafts, reactions setting, protected content
+ok 174 - private reply, drafts, reactions setting, protected content
+  ---
+  duration_ms: 108.759145
+  type: 'test'
+  ...
+# [OTP dev mode] +923881000007 → 640164
+# [OTP dev mode] +923881000008 → 796989
+# [OTP dev mode] +923881000009 → 666236
+# Subtest: channels: directory, discussion group, stats, post queue
+ok 175 - channels: directory, discussion group, stats, post queue
+  ---
+  duration_ms: 387.994452
+  type: 'test'
+  ...
+# Subtest: initials come from the first and last word
+ok 176 - initials come from the first and last word
+  ---
+  duration_ms: 1.855408
+  type: 'test'
+  ...
+# Subtest: nothing that could break the picture gets in
+ok 177 - nothing that could break the picture gets in
+  ---
+  duration_ms: 0.208989
+  type: 'test'
+  ...
+# Subtest: a PNG comes out, and the url carries only initials and a colour
+ok 178 - a PNG comes out, and the url carries only initials and a colour
+  ---
+  duration_ms: 241.967512
+  type: 'test'
+  ...
+# Subtest: first link in a message
+ok 179 - first link in a message
+  ---
+  duration_ms: 0.966767
+  type: 'test'
+  ...
+# Subtest: Open Graph and <title> parsing
+ok 180 - Open Graph and <title> parsing
+  ---
+  duration_ms: 1.450015
+  type: 'test'
+  ...
+# Subtest: private and internal addresses are refused
+ok 181 - private and internal addresses are refused
+  ---
+  duration_ms: 9.026176
+  type: 'test'
+  ...
+# [OTP dev mode] +923331110001 → 623293
+# [OTP dev mode] +923331110002 → 508263
+# Subtest: shared media filters, counts and round video messages
+ok 182 - shared media filters, counts and round video messages
+  ---
+  duration_ms: 814.866047
+  type: 'test'
+  ...
+# [OTP dev mode] +923331110011 → 103709
+# [OTP dev mode] +923331110012 → 268104
+# Subtest: replies carry a small picture of the photo they answer (never of view-once media)
+ok 183 - replies carry a small picture of the photo they answer (never of view-once media)
+  ---
+  duration_ms: 89.23105
+  type: 'test'
+  ...
+# [OTP dev mode] +923551110001 → 140989
+# [OTP dev mode] +923551110002 → 466534
+# Subtest: reply token: reply + read work only for that chat and session
+ok 184 - reply token: reply + read work only for that chat and session
+  ---
+  duration_ms: 775.971011
+  type: 'test'
+  ...
+# [OTP dev mode] +923771110001 → 549357
+# [OTP dev mode] +923771110002 → 996651
+# Subtest: view once: opened a single time, file only right after opening, not forwardable
+ok 185 - view once: opened a single time, file only right after opening, not forwardable
+  ---
+  duration_ms: 734.304138
+  type: 'test'
+  ...
+# [OTP dev mode] +923771110003 → 999319
+# [OTP dev mode] +923771110004 → 125211
+# Subtest: message effects and chat lock
+ok 186 - message effects and chat lock
+  ---
+  duration_ms: 58.821945
+  type: 'test'
+  ...
+# [OTP dev mode] pk@hushavia.test → 972247
+# Subtest: passkey: register → challenge → signed login; wrong key, replay and removed key fail
+ok 187 - passkey: register → challenge → signed login; wrong key, replay and removed key fail
+  ---
+  duration_ms: 677.494205
+  type: 'test'
+  ...
+# [OTP dev mode] two.step@hushavia.test → 986582
+# [OTP dev mode] two.step@hushavia.test → 436957
+# [OTP dev mode] two.step@hushavia.test → 314623
+# Subtest: two-step verification: set → login asks for it → wrong/right password → change → remove
+ok 188 - two-step verification: set → login asks for it → wrong/right password → change → remove
+  ---
+  duration_ms: 1121.717595
+  type: 'test'
+  ...
+# [OTP dev mode] forgot@hushavia.test → 482071
+# [OTP dev mode] forgot@hushavia.test → 017105
+# [MAIL → forgot@hushavia.test] Two-step verification reset requested for your Hushavia account
+# Someone asked to reset the two-step verification password of your Hushavia account.
+# If this wasn't you, open Hushavia on a device where you are logged in: Settings → Privacy & security → Two-step verification → Cancel reset.
+# Otherwise the password will be removed on Sat, 26 Dec 2026 10:15:43 UTC.
+# [MAIL → forgot@hushavia.test] Two-step verification reset requested for your Hushavia account
+# Someone asked to reset the two-step verification password of your Hushavia account.
+# If this wasn't you, open Hushavia on a device where you are logged in: Settings → Privacy & security → Two-step verification → Cancel reset.
+# Otherwise the password will be removed on Sat, 26 Dec 2026 10:15:43 UTC.
+# [OTP dev mode] forgot@hushavia.test → 945203
+# Subtest: forgot password: reset waits 7 days, owner can cancel, then it is removed
+ok 189 - forgot password: reset waits 7 days, owner can cancel, then it is removed
+  ---
+  duration_ms: 121.078395
+  type: 'test'
+  ...
+# [OTP dev mode] +923110000001 → 264759
+# [OTP dev mode] +923110000002 → 827389
+# [OTP dev mode] +923110000003 → 345538
+# [OTP dev mode] +447700900004 → 290801
+# Subtest: channels: create, public username, join, admin-only posting, anonymity, views, stats
+ok 190 - channels: create, public username, join, admin-only posting, anonymity, views, stats
+  ---
+  duration_ms: 850.22566
+  type: 'test'
+  ...
+# Subtest: polls: create, vote, quiz reveal, close, voters, realtime counts
+ok 191 - polls: create, vote, quiz reveal, close, voters, realtime counts
+  ---
+  duration_ms: 107.291563
+  type: 'test'
+  ...
+# Subtest: reactions: add, change, remove, validation, event
+ok 192 - reactions: add, change, remove, validation, event
+  ---
+  duration_ms: 24.897869
+  type: 'test'
+  ...
+# Subtest: scheduled posts: validation, publish when due, cancel
+ok 193 - scheduled posts: validation, publish when due, cancel
+  ---
+  duration_ms: 27.755851
+  type: 'test'
+  ...
+# Subtest: folders: create with own chats only, update, reorder, delete
+ok 194 - folders: create with own chats only, update, reorder, delete
+  ---
+  duration_ms: 28.5801
+  type: 'test'
+  ...
+# Subtest: stories: privacy, media access, views, viewers, reply, delete
+ok 195 - stories: privacy, media access, views, viewers, reply, delete
+  ---
+  duration_ms: 55.357748
+  type: 'test'
+  ...
+# [OTP dev mode] +923110000099 → 802108
+# Subtest: moderation: banned words, links from new accounts, copy-paste spam, report threshold, phone blacklist
+ok 196 - moderation: banned words, links from new accounts, copy-paste spam, report threshold, phone blacklist
+  ---
+  duration_ms: 408.007325
+  type: 'test'
+  ...
+# Subtest: support tickets: user opens, admin replies, statuses
+ok 197 - support tickets: user opens, admin replies, statuses
+  ---
+  duration_ms: 20.264623
+  type: 'test'
+  ...
+# Subtest: announcements: targeting by phone prefix and platform, dismiss
+ok 198 - announcements: targeting by phone prefix and platform, dismiss
+  ---
+  duration_ms: 10.886073
+  type: 'test'
+  ...
+# [MAIL → mod2@example.com] Failed sign-in attempts on your Hushavia admin panel
+# 1 failed admin sign-in attempt(s) in the last hour from: 7.7.7.2.
+# 1 attempt(s) had the right password but a wrong 2FA code - change your admin password now.
+# If this wasn't you, nothing else is needed: repeated attempts are blocked automatically. Keep two-factor authentication on.
+# [MAIL → owner@example.com] Failed sign-in attempts on your Hushavia admin panel
+# 1 failed admin sign-in attempt(s) in the last hour from: 7.7.7.2.
+# 1 attempt(s) had the right password but a wrong 2FA code - change your admin password now.
+# If this wasn't you, nothing else is needed: repeated attempts are blocked automatically. Keep two-factor authentication on.
+# Subtest: admin 2FA: setup, enable, login with code / backup code, disable, policy
+ok 199 - admin 2FA: setup, enable, login with code / backup code, disable, policy
+  ---
+  duration_ms: 373.906888
+  type: 'test'
+  ...
+# Subtest: admin: channels in group list, verify badge, dashboard counters, restrict
+ok 200 - admin: channels in group list, verify badge, dashboard counters, restrict
+  ---
+  duration_ms: 18.950004
+  type: 'test'
+  ...
+# [OTP dev mode] asad1@hushavia.test → 911501
+# [OTP dev mode] bina2@hushavia.test → 966232
+# Subtest: a photo gets an instant thumb, its real size and a smaller bubble preview
+ok 201 - a photo gets an instant thumb, its real size and a smaller bubble preview
+  ---
+  duration_ms: 1096.148326
+  type: 'test'
+  ...
+# Subtest: files sharp cannot read still upload (no thumb, original served)
+ok 202 - files sharp cannot read still upload (no thumb, original served)
+  ---
+  duration_ms: 7.304026
+  type: 'test'
+  ...
+# Subtest: a video gets a poster frame, its real size and length
+ok 203 - a video gets a poster frame, its real size and length
+  ---
+  duration_ms: 380.209393
+  type: 'test'
+  ...
+# Subtest: a video without a poster never serves itself as the "preview"
+ok 204 - a video without a poster never serves itself as the "preview"
+  ---
+  duration_ms: 103.685007
+  type: 'test'
+  ...
+# Subtest: Plus perks: animated profile photos and Plus emoji statuses
+ok 205 - Plus perks: animated profile photos and Plus emoji statuses
+  ---
+  duration_ms: 119.853936
+  type: 'test'
+  ...
+# Subtest: online = app on screen; hidden → last seen after the grace time; back quickly → no flicker
+ok 206 - online = app on screen; hidden → last seen after the grace time; back quickly → no flicker
+  ---
+  duration_ms: 9904.450368
+  type: 'test'
+  ...
+# Subtest: firebase-admin: the modular API the push service uses is there
+ok 207 - firebase-admin: the modular API the push service uses is there
+  ---
+  duration_ms: 54.570467
+  type: 'test'
+  ...
+# [OTP dev mode] +923441110001 → 330370
+# [OTP dev mode] +923441110002 → 733797
+# Subtest: a stranger lands in requests; replying accepts it
+ok 208 - a stranger lands in requests; replying accepts it
+  ---
+  duration_ms: 754.651196
+  type: 'test'
+  ...
+# [OTP dev mode] +923441110003 → 786678
+# [OTP dev mode] +923441110004 → 805310
+# [OTP dev mode] +923441110005 → 621472
+# [OTP dev mode] +923441110006 → 180376
+# [OTP dev mode] +923441110009 → 497853
+# [OTP dev mode] +923441110007 → 073386
+# [OTP dev mode] +923441110008 → 494509
+# Subtest: contacts are not requests; adding a contact clears a request; decline + block
+ok 209 - contacts are not requests; adding a contact clears a request; decline + block
+  ---
+  duration_ms: 254.350085
+  type: 'test'
+  ...
+# [OTP dev mode] +923310000001 → 675245
+# [OTP dev mode] +923310000002 → 110876
+# [OTP dev mode] +923310000003 → 159671
+# Subtest: voice chat: a removed member is out of the room and can no longer signal
+ok 210 - voice chat: a removed member is out of the room and can no longer signal
+  ---
+  duration_ms: 864.483493
+  type: 'test'
+  ...
+# Subtest: voice chat: a restricted member is a listener and never shows as speaking
+ok 211 - voice chat: a restricted member is a listener and never shows as speaking
+  ---
+  duration_ms: 88.099983
+  type: 'test'
+  ...
+# Subtest: bot privacy mode: a bot only forwards group messages it was allowed to see
+ok 212 - bot privacy mode: a bot only forwards group messages it was allowed to see
+  ---
+  duration_ms: 288.379999
+  type: 'test'
+  ...
+# Subtest: story replies keep their picture after the story expires
+ok 213 - story replies keep their picture after the story expires
+  ---
+  duration_ms: 41.821309
+  type: 'test'
+  ...
+# Subtest: ad clicks: only running, approved ads give out their link; owner taps are not counted
+ok 214 - ad clicks: only running, approved ads give out their link; owner taps are not counted
+  ---
+  duration_ms: 10.947069
+  type: 'test'
+  ...
+# Subtest: outgoing requests: private, loopback and metadata addresses are refused
+ok 215 - outgoing requests: private, loopback and metadata addresses are refused
+  ---
+  duration_ms: 21.714965
+  type: 'test'
+  ...
+# Subtest: client address: a forged X-Forwarded-For does not change who we think is calling
+ok 216 - client address: a forged X-Forwarded-For does not change who we think is calling
+  ---
+  duration_ms: 86.018074
+  type: 'test'
+  ...
+# [OTP dev mode] dev@hushavia.test → 740485
+# [MAIL → someone@hushavia.test] 599622 is your Hushavia login code
+# Your Hushavia login code: 599622
+# Enter it in the app to finish logging in. It expires in 5 minutes and works only once.
+# Never share this code. Hushavia staff will never ask you for it — anyone who has it can log in to your account.
+# Didn't ask for a code? You can ignore this email: nobody can log in without it.
+# [MAIL → dev@hushavia.test] 640409 is your Hushavia login code
+# Your Hushavia login code: 640409
+# Enter it in the app to finish logging in. It expires in 5 minutes and works only once.
+# Never share this code. Hushavia staff will never ask you for it — anyone who has it can log in to your account.
+# Didn't ask for a code? You can ignore this email: nobody can log in without it.
+# [OTP dev mode] tester@hushavia.test → 775721
+# Subtest: OTP dev mode: the code is never in the answer on a live server, except for OTP_DEV_ALLOW test addresses
+ok 217 - OTP dev mode: the code is never in the answer on a live server, except for OTP_DEV_ALLOW test addresses
+  ---
+  duration_ms: 582.016782
+  type: 'test'
+  ...
+# Subtest: admin 2FA policy: /me stays open, /media and /messages/... need 2FA
+ok 218 - admin 2FA policy: /me stays open, /media and /messages/... need 2FA
+  ---
+  duration_ms: 249.149264
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000001 → 220614
+# [OTP dev mode] +923270000002 → 599355
+# Subtest: gifts: the same gift sent twice at once (same client_id) is paid for once
+ok 219 - gifts: the same gift sent twice at once (same client_id) is paid for once
+  ---
+  duration_ms: 300.5147
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000011 → 766562
+# [OTP dev mode] +923270000012 → 250874
+# Subtest: forwarding keeps the content of GIFs, contacts and crypto cards (a crypto card starts unpaid)
+ok 220 - forwarding keeps the content of GIFs, contacts and crypto cards (a crypto card starts unpaid)
+  ---
+  duration_ms: 100.423032
+  type: 'test'
+  ...
+# [OTP dev mode] +923270000021 → 934135
+# [OTP dev mode] +923270000022 → 393509
+# Subtest: shared wallet addresses: only for someone you have a private chat with; stickers and cards can’t be edited
+ok 221 - shared wallet addresses: only for someone you have a private chat with; stickers and cards can’t be edited
+  ---
+  duration_ms: 40.197989
+  type: 'test'
+  ...
+# Subtest: crypto: JWT sign/verify, tamper and expiry
+ok 222 - crypto: JWT sign/verify, tamper and expiry
+  ---
+  duration_ms: 667.329155
+  type: 'test'
+  ...
+# Subtest: validate: phone and username
+ok 223 - validate: phone and username
+  ---
+  duration_ms: 1.004116
+  type: 'test'
+  ...
+# [OTP dev mode] +923001110001 → 145034
+# Subtest: auth: OTP flow, wrong code, refresh rotation, logout
+ok 224 - auth: OTP flow, wrong code, refresh rotation, logout
+  ---
+  duration_ms: 178.063028
+  type: 'test'
+  ...
+# [OTP dev mode] +923001000001 → 437842
+# [OTP dev mode] +923001000002 → 072364
+# [OTP dev mode] +923001000003 → 010020
+# [OTP dev mode] +923001000004 → 737043
+# Subtest: users: profile, username, privacy, search
+ok 225 - users: profile, username, privacy, search
+  ---
+  duration_ms: 73.131682
+  type: 'test'
+  ...
+# Subtest: private chat: hidden until first message, unread, receipts, dedupe
+ok 226 - private chat: hidden until first message, unread, receipts, dedupe
+  ---
+  duration_ms: 85.942837
+  type: 'test'
+  ...
+# Subtest: messages: pagination, edit, delete for me / everyone
+ok 227 - messages: pagination, edit, delete for me / everyone
+  ---
+  duration_ms: 78.677654
+  type: 'test'
+  ...
+# Subtest: blocking prevents messages in private chats
+ok 228 - blocking prevents messages in private chats
+  ---
+  duration_ms: 18.125121
+  type: 'test'
+  ...
+# Subtest: groups: create, privacy skip, roles, ownership transfer, invites
+ok 229 - groups: create, privacy skip, roles, ownership transfer, invites
+  ---
+  duration_ms: 126.356722
+  type: 'test'
+  ...
+# Subtest: per-user chat settings: mute, pin limit, archive, clear
+ok 230 - per-user chat settings: mute, pin limit, archive, clear
+  ---
+  duration_ms: 44.731879
+  type: 'test'
+  ...
+# Subtest: media: upload rules, access control, image message, forward
+ok 231 - media: upload rules, access control, image message, forward
+  ---
+  duration_ms: 54.936596
+  type: 'test'
+  ...
+# Subtest: reports: create with snapshot, dedupe
+ok 232 - reports: create with snapshot, dedupe
+  ---
+  duration_ms: 14.186642
+  type: 'test'
+  ...
+# [OTP dev mode] +923001000001 → 814811
+# [OTP dev mode] +923001000001 → 289521
+# Subtest: admin: login, dashboard, users, ban, reports, settings, logs
+ok 233 - admin: login, dashboard, users, ban, reports, settings, logs
+  ---
+  duration_ms: 317.294224
+  type: 'test'
+  ...
+# [OTP dev mode] +923001000004 → 891427
+# Subtest: account deletion frees phone, leaves groups, keeps history as Deleted Account
+ok 234 - account deletion frees phone, leaves groups, keeps history as Deleted Account
+  ---
+  duration_ms: 28.507864
+  type: 'test'
+  ...
+# Subtest: saved messages (chat with yourself)
+ok 235 - saved messages (chat with yourself)
+  ---
+  duration_ms: 24.800821
+  type: 'test'
+  ...
+# Subtest: markAllDelivered on reconnect
+ok 236 - markAllDelivered on reconnect
+  ---
+  duration_ms: 22.68135
+  type: 'test'
+  ...
+# Subtest: invite codes are short, readable and random
+ok 237 - invite codes are short, readable and random
+  ---
+  duration_ms: 7.387051
+  type: 'test'
+  ...
+# Subtest: short links open the app; the older forms still work
+ok 238 - short links open the app; the older forms still work
+  ---
+  duration_ms: 293.902329
+  type: 'test'
+  ...
+# [OTP dev mode] +923331110001 → 654280
+# [OTP dev mode] +923331110002 → 336364
+# Subtest: a signal card is checked and stored; the note rides along as text
+ok 239 - a signal card is checked and stored; the note rides along as text
+  ---
+  duration_ms: 740.626463
+  type: 'test'
+  ...
+# Subtest: TP hits mark every target up to it; the last one closes it as a win; members can’t update
+ok 240 - TP hits mark every target up to it; the last one closes it as a win; members can’t update
+  ---
+  duration_ms: 50.418174
+  type: 'test'
+  ...
+# Subtest: the card shows the entry low to high, the result in pips and R:R, and when it closed
+ok 241 - the card shows the entry low to high, the result in pips and R:R, and when it closed
+  ---
+  duration_ms: 79.392205
+  type: 'test'
+  ...
+# Subtest: win rate counts wins against losses; breakeven and cancelled stay apart
+ok 242 - win rate counts wins against losses; breakeven and cancelled stay apart
+  ---
+  duration_ms: 39.621207
+  type: 'test'
+  ...
+# Subtest: clearing a channel for everyone deletes its posts (new subscribers don’t see them); for me only hides them for me
+ok 243 - clearing a channel for everyone deletes its posts (new subscribers don’t see them); for me only hides them for me
+  ---
+  duration_ms: 35.905713
+  type: 'test'
+  ...
+# Subtest: a forwarded signal can’t be marked and doesn’t count towards the win rate
+ok 244 - a forwarded signal can’t be marked and doesn’t count towards the win rate
+  ---
+  duration_ms: 36.952341
+  type: 'test'
+  ...
+# Subtest: moving the stop loss and changing targets; a stop at entry closes as breakeven, above it as a win
+ok 245 - moving the stop loss and changing targets; a stop at entry closes as breakeven, above it as a win
+  ---
+  duration_ms: 54.915276
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000001 → 774532
+# [OTP dev mode] +923781000002 → 525766
+# [OTP dev mode] +923781000003 → 325686
+# [OTP dev mode] +923781000004 → 685513
+# Subtest: call links skip calls privacy but not blocks; second call waits, third is busy
+ok 246 - call links skip calls privacy but not blocks; second call waits, third is busy
+  ---
+  duration_ms: 850.590618
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000005 → 841843
+# [OTP dev mode] +923781000005 → 692207
+# Subtest: new login tells the other devices
+ok 247 - new login tells the other devices
+  ---
+  duration_ms: 102.439226
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000006 → 814831
+# [OTP dev mode] +923781000007 → 605066
+# [OTP dev mode] +923781000008 → 085444
+# Subtest: birthday: shown by privacy + exceptions, upcoming list
+ok 248 - birthday: shown by privacy + exceptions, upcoming list
+  ---
+  duration_ms: 49.020812
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000009 → 782184
+# [OTP dev mode] +923781000010 → 734988
+# Subtest: last seen / avatar exceptions: never share with
+ok 249 - last seen / avatar exceptions: never share with
+  ---
+  duration_ms: 38.788006
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000011 → 925219
+# [OTP dev mode] +923781000012 → 331572
+# Subtest: read receipts off: no blue ticks either way in private chats
+ok 250 - read receipts off: no blue ticks either way in private chats
+  ---
+  duration_ms: 64.702467
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000013 → 627017
+# [OTP dev mode] +923781000014 → 108436
+# [OTP dev mode] +923781000015 → 053570
+# Subtest: story reactions go to the chat; highlights keep expired stories on the profile
+ok 251 - story reactions go to the chat; highlights keep expired stories on the profile
+  ---
+  duration_ms: 84.906036
+  type: 'test'
+  ...
+# [OTP dev mode] +923781000016 → 195984
+# [OTP dev mode] +923781000017 → 957438
+# [OTP dev mode] +923781000018 → 881067
+# [OTP dev mode] +923781000019 → 722977
+# Subtest: poll deadline: closes by itself; story mentions; live locations of a chat
+ok 252 - poll deadline: closes by itself; story mentions; live locations of a chat
+  ---
+  duration_ms: 124.150448
+  type: 'test'
+  ...
+# [OTP dev mode] asad1@hushavia.test → 234240
+# [OTP dev mode] bina2@hushavia.test → 063859
+# Subtest: official pack is installed once and everyone has it
+ok 253 - official pack is installed once and everyone has it
+  ---
+  duration_ms: 797.686924
+  type: 'test'
+  ...
+# Subtest: send a sticker; the other person can see it
+ok 254 - send a sticker; the other person can see it
+  ---
+  duration_ms: 24.44515
+  type: 'test'
+  ...
+# Subtest: own pack: create, add sticker (only sticker uploads), share, install, delete
+ok 255 - own pack: create, add sticker (only sticker uploads), share, install, delete
+  ---
+  duration_ms: 36.283423
+  type: 'test'
+  ...
+# Subtest: GIF messages only from Tenor
+ok 256 - GIF messages only from Tenor
+  ---
+  duration_ms: 27.12438
+  type: 'test'
+  ...
+# Subtest: premium sticker pack: everyone sees it, only Plus members send it
+ok 257 - premium sticker pack: everyone sees it, only Plus members send it
+  ---
+  duration_ms: 13.780646
+  type: 'test'
+  ...
+# Subtest: animated Plus stickers can be sent after activation and lock again after expiry
+ok 258 - animated Plus stickers can be sent after activation and lock again after expiry
+  ---
+  duration_ms: 92.574092
+  type: 'test'
+  ...
+# Subtest: cut keeps emoji whole
+ok 259 - cut keeps emoji whole
+  ---
+  duration_ms: 1.094875
+  type: 'test'
+  ...
+# Subtest: geo: where an IP is, and readable device names
+ok 260 - geo: where an IP is, and readable device names
+  ---
+  duration_ms: 142.810822
+  type: 'test'
+  ...
+# Subtest: a failed shell request does not poison a working offline copy
+ok 261 - a failed shell request does not poison a working offline copy
+  ---
+  duration_ms: 25.292164
+  type: 'test'
+  ...
+# Subtest: an unavailable JavaScript file gets a network error, not homepage HTML
+ok 262 - an unavailable JavaScript file gets a network error, not homepage HTML
+  ---
+  duration_ms: 1.313401
+  type: 'test'
+  ...
+# Subtest: only the known app shell participates; other files and API traffic pass through
+ok 263 - only the known app shell participates; other files and API traffic pass through
+  ---
+  duration_ms: 0.705962
+  type: 'test'
+  ...
+# Subtest: activating a new shell keeps other apps’ caches on the same origin
+ok 264 - activating a new shell keeps other apps’ caches on the same origin
+  ---
+  duration_ms: 1.187738
+  type: 'test'
+  ...
+# Subtest: a successful shell fetch is available subsequently offline
+ok 265 - a successful shell fetch is available subsequently offline
+  ---
+  duration_ms: 2.118247
+  type: 'test'
+  ...
+1..265
+# tests 265
+# suites 0
+# pass 265
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 79097.009767
