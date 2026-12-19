@@ -71,6 +71,12 @@ class ChatStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A bot's paid photo or video: pay its price in coins, then it shows like any photo.
+  Future<void> unlockPaid(Message m) async {
+    final r = Map<String, dynamic>.from(await api.post('/messages/${m.id}/unlock', {'amount': m.paidPrice, 'confirm': true}) as Map);
+    _replaceMessage(Message.fromJson(Map<String, dynamic>.from(r['message'] as Map)));
+  }
+
   /// Message requests: private chats started by people who aren't in my contacts.
   List<Chat> get requests => chats.where((c) => c.isRequest).toList();
 

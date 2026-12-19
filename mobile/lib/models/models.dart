@@ -472,6 +472,11 @@ class Message {
   /// Full-screen effect sent with the message (confetti, hearts, balloons, fireworks).
   String? get effect => meta?['effect'] as String?;
 
+  /// A bot's paid photo or video: its price in coins, and whether it's still locked for me.
+  Map<String, dynamic>? get paid => meta?['paid'] is Map ? Map<String, dynamic>.from(meta!['paid'] as Map) : null;
+  int get paidPrice => (paid?['price'] as num?)?.toInt() ?? 0;
+  bool get paidLocked => paid?['locked'] == true;
+
   /// Rows of inline buttons sent by a bot: each {text, callback_data | url | web_app:{url}}.
   List<List<Map<String, dynamic>>> get inlineKeyboard {
     final rows = replyMarkup?['inline_keyboard'];

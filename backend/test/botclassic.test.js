@@ -1282,7 +1282,8 @@ test('business bots: Plus only, owner’s private chats go to the bot, it answer
   await business.connect(shop, { username: 'phase_assist_bot', chats: 'all', can_reply: false });
   await assert.rejects(classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'no' }), { status: 403 });
   // another bot can't use this connection
-  await assert.rejects(classic.call(TOKEN, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'hi' }), { status: 400 });
+  const otherBot = await bots.createBot(dev, { name: 'Other', username: 'phase_other_assist_bot' });
+  await assert.rejects(classic.call(otherBot.classic_token, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'hi' }), { status: 400 });
   // Plus ended → the bot stops
   await business.connect(shop, { username: 'phase_assist_bot', chats: 'all' });
   await db.query(`UPDATE users SET premium_until = now() - interval '1 day' WHERE id = $1`, [shop]);

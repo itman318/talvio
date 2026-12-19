@@ -875,6 +875,7 @@
     if (c.type === 'channel' && !m.thread_id) body.push(el('div', { class: 'who', style: 'color:var(--accent-dark)' }, c.title, c.is_verified ? el('span', { class: 'verified', title: 'Verified by Hushavia' }, ' ✔') : null));
     else if (showSender) body.push(el('div', { class: 'who', style: `color:${GRADS[(m.sender_id || 0) % GRADS.length][1]}` }, userName(m.sender)));
     if (m.forwarded_from) body.push(el('div', { class: 'fwd' }, `Forwarded from ${m.forwarded_from.name}`));
+    if (m.via_bot && m.via_bot.username) body.push(el('div', { class: 'fwd' }, `via @${m.via_bot.username}`));
     const sigUpdate = m.type === 'text' && m.meta && m.meta.signal_update;
     if (m.reply_to && !sigUpdate) {
       body.push(el('div', { class: 'reply', onclick: () => scrollToMessage(m.reply_to.id) },
@@ -1050,6 +1051,20 @@
     if (m.view_once) {
       const what = m.type === 'voice' ? 'Voice message' : m.type === 'video' ? 'Video' : 'Photo';
       return [el('div', { class: 'once' }, el('span', { class: 'once-ico' }, '1'), el('div', {}, el('b', {}, `${what} · view once`), el('div', { class: 'muted' }, 'Open it in the Hushavia app')))];
+    }
+    const paid = m.meta && m.meta.paid;
+    if (paid && paid.locked) {
+      // a bot's paid photo or video: pay its price to see it
+      const what = (paid.preview && paid.preview.kind) === 'video' ? 'video' : 'photo';
+      const btn = el('button', { class: 'btn', onclick: async () => {
+        if (!confirm(`Unlock this ${what} for ${fmt(paid.price)} coins?`)) return;
+        btn.disabled = true;
+        try {
+          const r = await api('POST', `/messages/${m.id}/unlock`, { amount: paid.price, confirm: true });
+          replaceMessage(r.message);
+        } catch (err) { toast(err.message); btn.disabled = false; }
+      } }, `Unlock for ${fmt(paid.price)} 🪙`);
+      return [el('div', { class: 'once' }, el('span', { class: 'once-ico' }, '🔒'), el('div', {}, el('b', {}, `Paid ${what}`), el('div', {}, btn)))];
     }
     switch (m.type) {
       case 'image':

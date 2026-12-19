@@ -27,6 +27,7 @@ import '../theme/brand.dart';
 import 'link_preview.dart';
 import 'sticker_widgets.dart';
 import 'contact_card.dart';
+import 'paid_media.dart';
 import 'view_once.dart';
 import 'package:provider/provider.dart';
 import '../state/chat_store.dart';
@@ -102,6 +103,7 @@ class MessageBubble extends StatelessWidget {
 
   Widget _body(BuildContext context, Color accent) {
     final m = message;
+    if (m.paidLocked) return PaidMediaLocked(message: m);
     if (m.viewOnce) {
       return ViewOnceBubble(message: m, isMine: isMine, color: isMine ? MineInk.line(context) : accent, myId: context.read<ChatStore>().myId);
     }
@@ -171,6 +173,7 @@ class MessageBubble extends StatelessWidget {
     // a photo / video on its own: no padding around it, the time sits on the picture
     final mediaOnly = (m.type == 'image' || m.type == 'video') &&
         !m.viewOnce &&
+        !m.paidLocked &&
         !hasText &&
         m.replyTo == null &&
         m.quote == null &&

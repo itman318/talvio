@@ -276,7 +276,8 @@ async function serializeByIds(viewerId, ids) {
 // ------------------------------------------------------------------ reading
 // Shared media tabs (chat info → Media / Files / Links / Voice)
 const FILTERS = {
-  media: "m.type IN ('image', 'video', 'gif') AND NOT COALESCE((m.meta->>'view_once')::boolean, FALSE)",
+  // (bots' paid photos and videos stay in the chat, where they can be unlocked)
+  media: "m.type IN ('image', 'video', 'gif') AND NOT COALESCE((m.meta->>'view_once')::boolean, FALSE) AND m.meta->'paid' IS NULL",
   files: "m.type = 'file'",
   voice: "m.type IN ('voice', 'video_note') AND NOT COALESCE((m.meta->>'view_once')::boolean, FALSE)",
   links: "m.type = 'text' AND (m.link_preview IS NOT NULL OR m.text ~* 'https?://')",

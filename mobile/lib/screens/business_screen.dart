@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api_client.dart';
 import '../core/services.dart';
 import '../theme/brand.dart';
 import '../utils/format.dart';
@@ -30,6 +31,18 @@ class QuickReplies {
   }
 }
 
+/// Whether this person has a business chatbot (asked once per app run; the Business screen keeps it current).
+class BusinessBotState {
+  static Future<bool>? _known;
+
+  static Future<bool> connected(ApiClient api) => _known ??= api.get('/me/business-bot').then((r) => (r as Map)['connection'] != null).catchError((_) {
+        _known = null;
+        return false;
+      });
+
+  static void set(bool on) => _known = Future.value(on);
+}
+
 const _days = [('mon', 'Monday'), ('tue', 'Tuesday'), ('wed', 'Wednesday'), ('thu', 'Thursday'), ('fri', 'Friday'), ('sat', 'Saturday'), ('sun', 'Sunday')];
 
 /// Settings → Hushavia Business: greeting, away message, working hours, quick replies.
@@ -42,11 +55,144 @@ class BusinessScreen extends StatefulWidget {
 
 class _BusinessScreenState extends State<BusinessScreen> {
   Map<String, dynamic>? _s;
+  Map<String, dynamic>? _bot; // the connected chatbot, or null
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadBot();
+  }
+
+  Future<void> _loadBot() async {
+    try {
+      final r = await context.read<AppServices>().api.get('/me/business-bot') as Map;
+      BusinessBotState.set(r['connection'] != null);
+      if (mounted) setState(() => _bot = r['connection'] == null ? null : Map<String, dynamic>.from(r['connection'] as Map));
+    } catch (_) {}
+  }
+
+  static const _botChats = [
+    ('all', 'All private chats'),
+    ('contacts', 'Only my contacts'),
+    ('non_contacts', 'Only people not in my contacts'),
+    ('new', 'Only new chats'),
+  ];
+
+  Future<void> _saveBot(String username, Map<String, dynamic> patch) async {
+    final b = _bot;
+    try {
+      final r = await context.read<AppServices>().api.put('/me/business-bot', {
+        'username': username,
+        'can_reply': b?['can_reply'] ?? true,
+        'can_post_stories': b?['can_post_stories'] ?? false,
+        'chats': b?['chats'] ?? 'all',
+        ...patch,
+      }) as Map;
+      BusinessBotState.set(true);
+      if (mounted) setState(() => _bot = Map<String, dynamic>.from(r['connection'] as Map));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _connectBot() async {
+    final c = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Connect a chatbot'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('The bot gets the messages of your private chats and can answer customers for you. Every answer is marked with the bot’s name.',
+              style: TextStyle(height: 1.35)),
+          const SizedBox(height: 12),
+          TextField(controller: c, autofocus: true, decoration: const InputDecoration(prefixText: '@', labelText: 'Bot username')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim().replaceFirst('@', '')), child: const Text('Connect')),
+        ],
+      ),
+    );
+    Future.delayed(const Duration(milliseconds: 500), c.dispose);
+    if (name == null || name.isEmpty) return;
+    await _saveBot(name, const {});
+  }
+
+  Future<void> _disconnectBot() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Disconnect the chatbot?'),
+        content: const Text('It stops getting your messages and can’t answer for you any more.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Disconnect')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AppServices>().api.delete('/me/business-bot');
+      BusinessBotState.set(false);
+      if (mounted) setState(() => _bot = null);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  List<Widget> _botTiles() {
+    final b = _bot;
+    if (b == null) {
+      return [
+        SettingsTile(
+          icon: Icons.smart_toy_rounded,
+          color: const Color(0xFF6D4AFF),
+          title: 'Connect a chatbot',
+          subtitle: 'A bot answers customers in your chats for you · Hushavia Plus',
+          onTap: _connectBot,
+        ),
+      ];
+    }
+    final user = '${(b['bot'] as Map?)?['username'] ?? ''}';
+    final chats = _botChats.firstWhere((o) => o.$1 == b['chats'], orElse: () => _botChats.first).$2;
+    return [
+      SettingsTile(icon: Icons.smart_toy_rounded, color: const Color(0xFF6D4AFF), title: '@$user', subtitle: 'Connected — you can pause it in any chat'),
+      SettingsSwitchTile(
+        icon: Icons.reply_rounded,
+        color: Brand.green,
+        title: 'Can reply',
+        subtitle: 'Answers within 24 hours of the customer’s last message',
+        value: b['can_reply'] == true,
+        onChanged: (v) => _saveBot(user, {'can_reply': v}),
+      ),
+      SettingsSwitchTile(
+        icon: Icons.amp_stories_rounded,
+        color: Brand.rose,
+        title: 'Can post stories',
+        value: b['can_post_stories'] == true,
+        onChanged: (v) => _saveBot(user, {'can_post_stories': v}),
+      ),
+      SettingsTile(
+        icon: Icons.forum_rounded,
+        color: Brand.sky,
+        title: 'Chats',
+        trailing: chats,
+        onTap: () async {
+          final m = await showModalBottomSheet<String>(sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 200), reverseDuration: Duration(milliseconds: 150)),
+            context: context,
+            builder: (c) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final o in _botChats)
+                  ListTile(title: Text(o.$2), trailing: b['chats'] == o.$1 ? const Icon(Icons.check_rounded, color: Brand.primary) : null, onTap: () => Navigator.pop(c, o.$1)),
+              ]),
+            ),
+          );
+          if (m != null) await _saveBot(user, {'chats': m});
+        },
+      ),
+      SettingsTile(icon: Icons.link_off_rounded, color: const Color(0xFFE5484D), title: 'Disconnect', onTap: _disconnectBot),
+    ];
   }
 
   Future<void> _load() async {
@@ -150,6 +296,7 @@ class _BusinessScreenState extends State<BusinessScreen> {
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersScreen(seller: true))),
                 ),
               ]),
+              SettingsGroup(title: 'Chatbot', children: _botTiles()),
               SettingsGroup(title: 'Greeting message', children: [
                 SettingsSwitchTile(
                   icon: Icons.waving_hand_rounded,

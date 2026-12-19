@@ -26,7 +26,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'shared_media_screen.dart';
-import 'business_screen.dart' show QuickReplies;
+import 'business_screen.dart' show QuickReplies, BusinessBotState;
 import 'chat_theme_screen.dart';
 import '../theme/chat_theme.dart';
 import '../widgets/video_note.dart';
@@ -2486,6 +2486,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (chat.voiceChat != null && context.watch<VoiceChatManager>().chatId != chat.id) _voiceChatBar(chat),
           if (chat.type == 'private' && chat.peer != null && (_isStranger(chat) || chat.peer!.tags.any(const ['scam', 'fake', 'spam', 'harassment'].contains)))
             _TrustBanner(userId: chat.peer!.id),
+          if (chat.type == 'private' && chat.peer != null && !chat.isBot && !chat.isSavedMessages) _BusinessBotBanner(key: ValueKey('biz${chat.id}'), chatId: chat.id),
           if (chat.pinnedMessage != null) _pinnedBar(chat),
           if (chat.isChannel && chat.isAdmin && chat.queueCount > 0)
             Material(
@@ -4240,4 +4241,71 @@ class _SoftReveal extends StatelessWidget {
         child: child,
         builder: (_, v, c) => ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: v, child: Opacity(opacity: v, child: c))),
       );
+}
+
+/// "@bot answers this chat for you · Pause" — in your private chats that your business chatbot handles.
+class _BusinessBotBanner extends StatefulWidget {
+  const _BusinessBotBanner({super.key, required this.chatId});
+  final int chatId;
+
+  @override
+  State<_BusinessBotBanner> createState() => _BusinessBotBannerState();
+}
+
+class _BusinessBotBannerState extends State<_BusinessBotBanner> {
+  Map<String, dynamic>? _s;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final api = context.read<AppServices>().api;
+    try {
+      // most people have no chatbot: ask once per app run, then only for chats when there is one
+      if (!await BusinessBotState.connected(api)) return;
+      final r = Map<String, dynamic>.from(await api.get('/chats/${widget.chatId}/business-bot') as Map);
+      if (mounted) setState(() => _s = r);
+    } catch (_) {}
+  }
+
+  Future<void> _toggle() async {
+    final s = _s!;
+    setState(() => _busy = true);
+    try {
+      await context.read<AppServices>().api.post('/chats/${widget.chatId}/business-bot/${s['paused'] == true ? 'resume' : 'pause'}', {});
+      if (mounted) setState(() => _s = {...s, 'paused': s['paused'] != true});
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _s;
+    if (s == null || s['managed'] != true) return const SizedBox.shrink();
+    final paused = s['paused'] == true;
+    final name = '@${(s['bot'] as Map?)?['username'] ?? 'bot'}';
+    const color = Color(0xFF6D4AFF);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: 0.30))),
+      child: Row(children: [
+        Icon(paused ? Icons.pause_circle_rounded : Icons.smart_toy_rounded, color: color, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(paused ? '$name is paused in this chat' : '$name answers this chat for you',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+        TextButton(onPressed: _busy ? null : _toggle, child: Text(paused ? 'Resume' : 'Pause')),
+      ]),
+    );
+  }
 }
