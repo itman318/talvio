@@ -1,7 +1,7 @@
 // Types for the hushavia Node.js library.
 export type ButtonSpec = [label: string, data: string] | { label: string; data?: string; link?: string; app?: string; copy?: string; inline?: string; current_chat?: boolean };
 export type Buttons = ButtonSpec[][] | ButtonSpec[];
-export interface SendOptions { clientId?: string; buttons?: Buttons; keyboard?: (string | { label: string; share_location?: boolean })[][]; keyboardOnce?: boolean; keyboardHint?: string; hideKeyboard?: boolean; replyTo?: number; topic?: number; silent?: boolean }
+export interface SendOptions { effect?: 'confetti' | 'hearts' | 'balloons' | 'fireworks'; business?: string; clientId?: string; buttons?: Buttons; keyboard?: (string | { label: string; share_location?: boolean })[][]; keyboardOnce?: boolean; keyboardHint?: string; hideKeyboard?: boolean; replyTo?: number; topic?: number; silent?: boolean }
 export class APIError extends Error { status: number; code: string; retryAfter: number | null }
 export class Person { id: number; name: string; username: string | null; isBot: boolean }
 export class Conversation { id: number; kind: 'direct' | 'group' | 'channel'; title: string }
@@ -9,6 +9,7 @@ export class Message {
   id: number; conversation: Conversation; author: Person; text: string; command: string | null; args: string;
   album: string | null; replyTo: number | null; topic: number | null; attachment: { kind: string; file_id: string; size?: number; mime?: string; name?: string | null } | null;
   place: { lat: number; lng: number; live_until?: string } | null; dice: { emoji: string; value: number } | null; sticker: { sticker: string; emoji: string | null; pack: number | null } | null;
+  effect: string | null; paid: { price: number; payload: string | null } | null; business: string | null;
   readonly chatId: number; raw: any; readonly state: StateContext; [extra: string]: any;
   reply(text: string, options?: SendOptions): Promise<any>;
   answer(text: string, options?: SendOptions): Promise<any>;
@@ -62,6 +63,7 @@ export class Router {
   command(names: string | string[], ...args: [...Arg<Message>[], H<Message>]): this;
   message(...args: [...Arg<Message>[], H<Message>]): this;
   button(...args: [...Arg<Press>[], H<Press>]): this;
+  businessMessage(...args: [...Arg<Message>[], H<Message>]): this;
   inline(...args: [...FilterLike<Search>[], H<Search>]): this;
   appData(...args: [...FilterLike<AppData>[], H<AppData>]): this;
   on(kind: string, ...args: [...FilterLike[], H<any>]): this;
@@ -120,7 +122,14 @@ export class Bot extends Router {
   removeSticker(sticker: string): Promise<boolean>;
   sendSticker(to: number, sticker: string, o?: { buttons?: any; clientId?: string }): Promise<any>;
   sendContact(to: number, name: string, o?: { phone?: string; email?: string }): Promise<any>;
-  typing(to: number, activity?: 'typing' | 'photo' | 'video' | 'file' | 'voice' | 'sticker'): Promise<any>;
+  typing(to: number, activity?: 'typing' | 'photo' | 'video' | 'file' | 'voice' | 'sticker', o?: { business?: string }): Promise<any>;
+  businessConnection(connection: string): Promise<{ id: string; person: any; private_chat: number; can_reply: boolean; can_post_stories: boolean; enabled: boolean; since: string }>;
+  postStory(business: string, file: string | Buffer, caption?: string, o?: { everyone?: boolean; filename?: string }): Promise<{ id: number; expires_at: string }>;
+  sendGift(person: number, amount: number, note?: string): Promise<{ id: number; person: number; amount: number; sent_at: string; budget_left: number }>;
+  giftBudget(): Promise<{ budget: number; spent: number; left: number }>;
+  sendPaid(to: number, file: string | Buffer | { fileId: string | number }, price: number, text?: string, o?: { payload?: string; buttons?: Buttons; clientId?: string; filename?: string }): Promise<any>;
+  paidBuyers(message: number): Promise<{ buyers: { person: any; amount: number; paid_at: string }[] }>;
+  boosts(to: number): Promise<{ promoted_until: string | null; boosts: { id: string; by: any; days: number; coins: number; added_at: string; ends_at: string }[] }>;
   setCommands(cmds: Record<string, string> | { name: string; about: string }[]): Promise<any>;
   conversation(to: number): Promise<any>; member(to: number, person: number): Promise<any>;
   fileInfo(fileId: string): Promise<any>; download(fileId: string): Promise<Buffer>;

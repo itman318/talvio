@@ -181,6 +181,38 @@ const texts = (bot) => bot.sent.filter(([m]) => m === 'message.send').map(([, p]
   console.log('PASS Node ordered polling, restart, timer and duplicate hooks');
   console.log('PASS hushavia (node library) routers, middleware, filters, steps, jobs');
 
+  // 0.7: business messages answer as the owner; effects, gifts, paid posts and promotions call the right methods
+  {
+    const b = new FakeBot();
+    const got = [];
+    b.businessMessage(F.text.includes('price'), async (m) => { got.push([m.business, m.text]); await m.reply('Rs 25,000'); });
+    b.message((m) => { got.push(['message', m.text]); });
+    assert.equal(await b.process({ kind: 'business_message', event_id: 9, business_message: { connection: 'conn1', message: {
+      id: 77, text: 'price?', conversation: { id: 900, kind: 'direct' }, author: { id: 5, name: 'Buyer' } } } }), true);
+    assert.deepEqual(got, [['conn1', 'price?']]);
+    const [method, params] = b.sent.at(-1);
+    assert.equal(method, 'message.send'); assert.equal(params.business, 'conn1'); assert.equal(params.reply_to, 77); assert.equal(params.to, 900);
+    await b.process(msg('hello'));
+    assert.deepEqual(got.at(-1), ['message', 'hello']);
+    b.sent.length = 0;
+    await b.send(CHAT, 'You won!', { effect: 'confetti' });
+    await b.sendGift(USER, 20, 'thanks');
+    await b.giftBudget();
+    await b.sendPaid(CHAT, { fileId: '88' }, 15, 'chart', { payload: 'set-7' });
+    await b.sendPaid(CHAT, Buffer.from('png'), 9, 'chart', { filename: 'c.png' });
+    await b.paidBuyers(5);
+    await b.boosts(CHAT);
+    await b.businessConnection('conn1');
+    await b.typing(CHAT, 'typing', { business: 'conn1' });
+    assert.deepEqual(b.sent.map(([m]) => m), ['message.send', 'gift.send', 'gift.budget', 'paid.send', 'paid.send', 'paid.buyers', 'conversation.boosts', 'business.get', 'activity.show']);
+    assert.equal(b.sent[0][1].effect, 'confetti');
+    assert.deepEqual(b.sent[1][1], { person: USER, amount: 20, note: 'thanks' });
+    assert.equal(b.sent[3][1].file_id, '88'); assert.equal(b.sent[3][1].payload, 'set-7');
+    assert.equal(b.sent[4][1].price, 9);
+    assert.equal(b.sent[8][1].business, 'conn1');
+    console.log('PASS hushavia (node library) 0.7: business messages, effects, gifts, paid posts, promotions');
+  }
+
   // 429: a short wait is waited out and retried; a long one comes back at once as the error
   const http = require('http');
   const hits = [];

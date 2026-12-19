@@ -80,12 +80,15 @@ class Person { constructor(d = {}) { this.id = d.id; this.name = d.name || ''; t
 class Conversation { constructor(d = {}) { this.id = d.id; this.kind = d.kind; this.title = d.title || ''; } }
 
 class Message {
-  constructor(bot, d = {}) {
+  constructor(bot, d = {}, business = null) {
     this.bot = bot; this.raw = d; this.id = d.id;
+    // a business message: the connection id; replies go out as the person who connected the bot
+    this.business = business;
     this.conversation = new Conversation(d.conversation || {}); this.author = new Person(d.author || {});
     this.text = d.text || ''; this.replyTo = d.reply_to || null; this.topic = d.topic || null;
     this.album = d.album || null; this.attachment = d.attachment || null; this.place = d.place || null; this.sentAt = d.sent_at || null;
     this.dice = d.dice || null; this.sticker = d.sticker || null;
+    this.effect = d.effect || null; this.paid = d.paid || null;
     this.command = null; this.args = '';
     if (this.text.startsWith('/')) {
       const [head, ...rest] = this.text.split(' ');
@@ -97,8 +100,8 @@ class Message {
   /** This person's conversation steps in this chat: await msg.state.set(...), .get(), .update({...}), .data(), .clear() */
   get state() { return this.bot.state(this.conversation.id, this.author.id); }
   /** Text to the same conversation, as a reply to this message. */
-  reply(text, options = {}) { return this.bot.send(this.conversation.id, text, { replyTo: this.id, ...(this.topic ? { topic: this.topic } : {}), ...options }); }
-  answer(text, options = {}) { return this.bot.send(this.conversation.id, text, options); }
+  reply(text, options = {}) { return this.bot.send(this.conversation.id, text, { replyTo: this.id, ...(this.topic ? { topic: this.topic } : {}), ...(this.business ? { business: this.business } : {}), ...options }); }
+  answer(text, options = {}) { return this.bot.send(this.conversation.id, text, { ...(this.business ? { business: this.business } : {}), ...options }); }
   download() { if (!this.attachment) throw new Error('This message has no file'); return this.bot.download(this.attachment.file_id); }
 }
 
@@ -181,7 +184,7 @@ class Bot extends require('./methods') {
     const safe = ['profile.get', 'commands.get', 'hook.status', 'file.get', 'invoice.get', 'message.send',
       'message.photo', 'message.file', 'invoice.create', 'invoice.refund'].includes(method);
     for (let attempt = 1; ; attempt += 1) {
-      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.6.0' };
+      let body; const headers = { 'X-Bot-Key': this.key, 'User-Agent': 'hushavia-node/0.7.0' };
       if (file) body = await multipart(clean, file, headers);
       else { body = JSON.stringify(clean); headers['Content-Type'] = 'application/json'; }
       let r;
@@ -207,7 +210,8 @@ class Bot extends require('./methods') {
   /** A text message; buttons under it, or a keyboard instead of the phone's. */
   send(to, text, o = {}) {
     return this.call('message.send', { to, text, buttons: buttons(o.buttons), keyboard: o.keyboard, keyboard_once: o.keyboardOnce,
-      keyboard_hint: o.keyboardHint, hide_keyboard: o.hideKeyboard, reply_to: o.replyTo, topic: o.topic, silent: o.silent, client_id: o.clientId });
+      keyboard_hint: o.keyboardHint, hide_keyboard: o.hideKeyboard, reply_to: o.replyTo, topic: o.topic, silent: o.silent, client_id: o.clientId,
+      effect: o.effect, business: o.business });
   }
   plugin(factory, options) { this.include(factory(options)); return this; }
   updateProfile({ name, description, appUrl }) { return this.call('profile.update', { name, description, app_url: appUrl }); }
@@ -303,7 +307,27 @@ class Bot extends require('./methods') {
   /** sticker: the id from a pack ('sticker:123'), or msg.sticker.sticker from a message. */
   sendSticker(to, sticker, o = {}) { return this.call('sticker.send', { to, sticker, buttons: buttons(o.buttons), client_id: o.clientId }); }
   sendContact(to, name, { phone, email } = {}) { return this.call('contact.send', { to, name, phone, email }); }
-  typing(to, activity = 'typing') { return this.call('activity.show', { to, activity }); }
+  typing(to, activity = 'typing', o = {}) { return this.call('activity.show', { to, activity, business: o.business }); }
+  // business accounts
+  /** A business connection: {id, person, private_chat, can_reply, can_post_stories, enabled, since}. */
+  businessConnection(connection) { return this.call('business.get', { connection }); }
+  /** A story on the person's profile (needs their "can post stories" permission). */
+  postStory(business, file, caption, o = {}) { return this.call('story.post', { business, caption, everyone: o.everyone }, this._file(file, o.filename || 'story.jpg')); }
+  // coins
+  /** Coins to someone who has a chat with the bot, paid by you within the monthly budget set in the Bot Console. */
+  sendGift(person, amount, note) { return this.call('gift.send', { person, amount, note }); }
+  /** This month's gift budget: {budget, spent, left}. */
+  giftBudget() { return this.call('gift.budget', {}); }
+  /** A photo or video people pay coins to see: a file (path or Buffer) or { fileId } of one the bot sent before. */
+  sendPaid(to, file, price, text, o = {}) {
+    const p = { to, price, text, payload: o.payload, buttons: buttons(o.buttons), client_id: o.clientId };
+    if (file && typeof file === 'object' && !Buffer.isBuffer(file) && file.fileId != null) return this.call('paid.send', { ...p, file_id: file.fileId });
+    return this.call('paid.send', p, this._file(file, o.filename || 'photo.jpg'));
+  }
+  /** Who paid for a paid post: {buyers: [{person, amount, paid_at}]}. */
+  paidBuyers(message) { return this.call('paid.buyers', { message }); }
+  /** A channel's promotions (the bot must be an admin). */
+  boosts(to) { return this.call('conversation.boosts', { to }); }
   /** { start: 'Begin', help: 'How it works' } or [{ name, about }] */
   setCommands(cmds) { return this.call('commands.set', { commands: Array.isArray(cmds) ? cmds : Object.entries(cmds).map(([name, about]) => ({ name, about })) }); }
   conversation(to) { return this.call('conversation.get', { to }); }
@@ -393,6 +417,7 @@ class Bot extends require('./methods') {
   // ---------------------------------------------------------------- dispatch
   _wrap(kind, event) {
     if (kind === 'message') return new Message(this, event.message);
+    if (kind === 'business_message') return new Message(this, (event.business_message || {}).message, (event.business_message || {}).connection);
     if (kind === 'button_press') return new Press(this, event.press);
     if (kind === 'inline_search') return new Search(this, event.search);
     if (kind === 'app_data') return new AppData(this, event.app_data);
@@ -420,7 +445,7 @@ class Bot extends require('./methods') {
     const found = [...this._walk()].filter(([h]) => h.kind === kind);
     if (!found.length) return false;
     let current = null;
-    if ((kind === 'message' || kind === 'button_press') && found.some(([h]) => h.state)) current = await obj.state.get();
+    if ((kind === 'message' || kind === 'business_message' || kind === 'button_press') && found.some(([h]) => h.state)) current = await obj.state.get();
     const passes = current != null
       ? [found.filter(([h]) => h.state === '*' || (h.state instanceof Set && h.state.has(current))), found.filter(([h]) => h.state == null)]
       : [found.filter(([h]) => h.state == null || h.state === '*')];
@@ -571,5 +596,5 @@ module.exports = {
   TestBot, ...require("./tools"),
   Bot, APIError, Message, Press, Search, AppData, Person, Conversation, buttons, verifyHook, miniLogin,
   Router: R.Router, F: R.F, Filter: R.Filter, and: R.and, or: R.or, not: R.not, states: R.states,
-  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.6.0',
+  RedisStorage: R.RedisStorage, MemoryStorage: R.MemoryStorage, FileStorage: R.FileStorage, StateContext: R.StateContext, version: '0.7.0',
 };

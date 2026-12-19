@@ -45,8 +45,10 @@ class Conversation:
 
 
 class Message:
-    def __init__(self, bot, d):
+    def __init__(self, bot, d, business=None):
         self.bot = bot
+        # a business message: the connection id; replies go out as the person who connected the bot
+        self.business = business
         self.raw = d or {}
         self.id = self.raw.get("id")
         self.conversation = Conversation(self.raw.get("conversation"))
@@ -59,6 +61,8 @@ class Message:
         self.place = self.raw.get("place")
         self.dice = self.raw.get("dice")          # {"emoji", "value"}
         self.sticker = self.raw.get("sticker")    # {"sticker", "emoji", "pack"}
+        self.effect = self.raw.get("effect")      # confetti, hearts, balloons, fireworks
+        self.paid = self.raw.get("paid")          # a paid photo or video: {"price", "payload"}
         self.sent_at = self.raw.get("sent_at")
         self.command = None
         self.args = ""
@@ -81,10 +85,14 @@ class Message:
         options.setdefault("reply_to", self.id)
         if self.topic and "topic" not in options:
             options["topic"] = self.topic
+        if self.business:
+            options.setdefault("business", self.business)
         return await self.bot.send(self.conversation.id, text, **options)
 
     async def answer(self, text, **options):
         """Sends text to the same conversation (not as a reply)."""
+        if self.business:
+            options.setdefault("business", self.business)
         return await self.bot.send(self.conversation.id, text, **options)
 
     async def download(self):

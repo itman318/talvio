@@ -324,7 +324,57 @@ async def main():
     print("PASS Python ordered polling, restart, timer and duplicate hooks")
 
     print("PASS hushavia (python library) routers, middleware, filters, steps, jobs")
+    await business_and_coins()
     slow_down_check()
+
+
+async def business_and_coins():
+    """0.7: business messages answer as the owner; effects, gifts, paid posts and promotions call the right methods."""
+    bot = FakeBot()
+    got = []
+
+    @bot.business_message(F.text.contains("price"))
+    async def price(m):
+        got.append((m.business, m.text))
+        await m.reply("Rs 25,000")
+
+    @bot.message()
+    async def normal(m):
+        got.append(("message", m.text))
+
+    event = {"kind": "business_message", "event_id": 9, "business_message": {"connection": "conn1", "message": {
+        "id": 77, "text": "price?", "conversation": {"id": 900, "kind": "direct"}, "author": {"id": 5, "name": "Buyer"},
+        "effect": None, "paid": None}}}
+    assert await bot.process(event)
+    assert got == [("conn1", "price?")], got
+    method, params = bot.sent[-1]
+    assert method == "message.send" and params["business"] == "conn1" and params["reply_to"] == 77 and params["to"] == 900, params
+    await bot.process(msg("hello"))
+    assert got[-1] == ("message", "hello")
+    bot.sent.clear()
+    await bot.send(CHAT, "You won!", effect="confetti")
+    await bot.send_gift(USER, 20, "thanks")
+    await bot.gift_budget()
+    await bot.send_paid(CHAT, price=15, file_id="88", payload="set-7")
+    await bot.send_paid(CHAT, b"\x89PNG", 9, "chart", filename="c.png")
+    await bot.paid_buyers(5)
+    await bot.boosts(CHAT)
+    await bot.business_connection("conn1")
+    await bot.typing(CHAT, business="conn1")
+    names = [m for m, _ in bot.sent]
+    assert names == ["message.send", "gift.send", "gift.budget", "paid.send", "paid.send", "paid.buyers", "conversation.boosts",
+                     "business.get", "activity.show"], names
+    assert bot.sent[0][1]["effect"] == "confetti"
+    assert bot.sent[1][1] == {"person": USER, "amount": 20, "note": "thanks"}
+    assert bot.sent[3][1]["file_id"] == "88" and bot.sent[3][1]["price"] == 15
+    assert bot.sent[4][1]["price"] == 9 and "_files" in bot.sent[4][1]
+    assert bot.sent[8][1]["business"] == "conn1"
+    try:
+        await bot.send_paid(CHAT, file_id="88")
+        raise AssertionError("price is required")
+    except ValueError:
+        pass
+    print("PASS hushavia (python library) 0.7: business messages, effects, gifts, paid posts, promotions")
 
 
 def slow_down_check():

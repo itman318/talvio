@@ -72,11 +72,14 @@ class Bot(Methods, Router):
         return self.me
 
     async def send(self, to, text, *, buttons=None, keyboard=None, keyboard_once=None, keyboard_hint=None,
-                   hide_keyboard=None, reply_to=None, topic=None, silent=None, client_id=None):
-        """A text message. ``buttons`` under it, or a ``keyboard`` instead of the phone's."""
+                   hide_keyboard=None, reply_to=None, topic=None, silent=None, client_id=None, effect=None, business=None):
+        """A text message. ``buttons`` under it, or a ``keyboard`` instead of the phone's.
+        effect: "confetti", "hearts", "balloons" or "fireworks" (plays when it arrives).
+        business: a business connection id — sent as the person who connected the bot (text only)."""
         return await self.call("message.send", to=to, text=text, buttons=_buttons(buttons), keyboard=keyboard,
                                keyboard_once=keyboard_once, keyboard_hint=keyboard_hint, hide_keyboard=hide_keyboard,
-                               reply_to=reply_to, topic=topic, silent=silent, client_id=client_id)
+                               reply_to=reply_to, topic=topic, silent=silent, client_id=client_id, effect=effect,
+                               business=business)
 
     def plugin(self, factory, **options):
         self.include(factory(**options))
@@ -269,9 +272,47 @@ class Bot(Methods, Router):
     async def send_contact(self, to, name, phone=None, email=None):
         return await self.call("contact.send", to=to, name=name, phone=phone, email=email)
 
-    async def typing(self, to, activity="typing"):
+    async def typing(self, to, activity="typing", *, business=None):
         """Shows "typing…" (or photo / video / file / voice / sticker) for a few seconds."""
-        return await self.call("activity.show", to=to, activity=activity)
+        return await self.call("activity.show", to=to, activity=activity, business=business)
+
+    # ------------------------------------------------------------------ business accounts
+    async def business_connection(self, connection):
+        """A business connection: {id, person, private_chat, can_reply, can_post_stories, enabled, since}."""
+        return await self.call("business.get", connection=connection)
+
+    async def post_story(self, business, file, caption=None, *, everyone=False):
+        """A story (photo or video) on the person's profile; needs their "can post stories" permission."""
+        return await self.call("story.post", business=business, caption=caption, everyone=everyone,
+                               _files={"file": self._part(file, "story")})
+
+    # ------------------------------------------------------------------ coins
+    async def send_gift(self, person, amount, note=None):
+        """Gives coins to someone who has a chat with the bot. You (the owner) pay, within the monthly
+        gift budget you set in the Bot Console. Returns {id, person, amount, sent_at, budget_left}."""
+        return await self.call("gift.send", person=person, amount=amount, note=note)
+
+    async def gift_budget(self):
+        """This month's gift budget: {budget, spent, left}."""
+        return await self.call("gift.budget")
+
+    async def send_paid(self, to, file=None, price=None, text=None, *, file_id=None, payload=None, buttons=None, **extra):
+        """A photo or video people pay coins to see (a verified bot that accepts coins). file: a path, bytes or
+        (name, bytes); or file_id of a photo/video the bot sent before. payload comes back with each purchase."""
+        if price is None:
+            raise ValueError("price is required")
+        if file is not None:
+            return await self._upload("paid.send", to, file, text, buttons, price=price, payload=payload, **extra)
+        return await self.call("paid.send", to=to, file_id=file_id, price=price, text=text, payload=payload,
+                               buttons=_buttons(buttons), **extra)
+
+    async def paid_buyers(self, message):
+        """Who paid for a paid post: {buyers: [{person, amount, paid_at}]}."""
+        return await self.call("paid.buyers", message=message)
+
+    async def boosts(self, to):
+        """A channel's promotions (the bot must be an admin): {promoted_until, boosts: [{id, by, days, coins, ...}]}."""
+        return await self.call("conversation.boosts", to=to)
 
     async def set_commands(self, commands):
         """{"start": "Begin", "help": "How it works"} or [{name, about}]"""
@@ -411,6 +452,9 @@ class Bot(Methods, Router):
     def _wrap(self, kind, event):
         if kind == "message":
             return Message(self, event.get("message"))
+        if kind == "business_message":
+            b = event.get("business_message") or {}
+            return Message(self, b.get("message"), business=b.get("connection"))
         if kind == "button_press":
             return Press(self, event.get("press"))
         if kind == "inline_search":
@@ -452,7 +496,7 @@ class Bot(Methods, Router):
         if not found:
             return False
         current = None
-        if kind in ("message", "button_press") and any(h.states for h, _ in found):
+        if kind in ("message", "business_message", "button_press") and any(h.states for h, _ in found):
             current = await obj.state.get()
         # the current step's handlers first, then the ones for any step; commands before other messages
         if current is not None:

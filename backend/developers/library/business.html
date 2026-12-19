@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business accounts · Hushavia library</title>
+<meta name="description" content="The official Hushavia library for Python and Node.js: business accounts.">
+<meta name="theme-color" content="#6d4aff">
+<link rel="icon" href="/web/icon.svg">
+<link rel="preload" href="/web/fonts/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/developers/docs.css?v=2">
+<link rel="stylesheet" href="/developers/library/library.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <button class="iconbtn menu" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="/developers/library/"><img src="/web/icon.svg" alt=""> Hushavia <span class="tag">Library</span></a>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Find a page" autocomplete="off" aria-label="Find a page"><kbd>/</kbd></label>
+    <button class="iconbtn" id="theme" type="button" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  </div>
+</header>
+<div class="layout">
+<nav class="side" id="side" aria-label="Pages"><h4>Start</h4><a href="/developers/library/index.html" data-k="install quick start first bot">Introduction</a><a href="/developers/library/first-bot.html" data-k="key console create token environment">Your first bot</a><h4>Guides</h4><a href="/developers/library/handlers.html" data-k="command message button press inline app_data on member joined">Handlers and events</a><a href="/developers/library/sending.html" data-k="send photo file video audio voice album poll place contact typing edit delete pin forward react buttons keyboard menu live location dice round video sticker pack">Sending messages</a><a href="/developers/library/filters.html" data-k="F and or not regexp startswith attachment">Filters</a><a href="/developers/library/routers.html" data-k="router include middleware use plugin structure files">Routers, middleware and plugins</a><a href="/developers/library/conversations.html" data-k="state steps fsm storage file redis cancel">Conversations</a><a href="/developers/library/jobs.html" data-k="every daily later schedule timer cron time zone">Scheduled jobs</a><a href="/developers/library/running.html" data-k="run polling webhook server deploy shutdown drain fastapi express">Polling and webhooks</a><a href="/developers/library/groups.html" data-k="admin ban mute promote demote join request members leave invite link photo title permissions limit restrict profile photos">Groups and channels</a><a href="/developers/library/payments.html" data-k="invoice coins pay refund fee gift budget paid photo video purchase">Payments with coins</a><a href="/developers/library/business.html" class="on" aria-current="page" data-k="business connection chatbot customer reply as owner story plus">Business accounts</a><a href="/developers/library/login.html" data-k="login with hushavia website oauth mini app init data">Login and mini apps</a><a href="/developers/library/tools.html" data-k="test testbot i18n translate errors apierror retry limits cli">Testing, translations and errors</a><h4>Reference</h4><a href="/developers/library/reference.html" data-k="methods list all functions api">Library reference</a><h4>More</h4><a href="/developers/" data-k="api methods events hooks">Bot API reference</a><a href="/developers/console/" data-k="keys logs">Developer Console</a><a href="https://pypi.org/project/hushavia/" data-k="python">Python package</a><a href="https://www.npmjs.com/package/hushavia" data-k="node npm">Node.js package</a><a href="https://github.com/itman318/hushavia-sdk" data-k="github source code issues bugs changelog">Source code and issues</a></nav>
+<main>
+<section>
+<h1>Business accounts</h1>
+<p>People with Hushavia Plus can connect a bot to their own account in <b>Settings → Hushavia Business → Chatbot</b>. The bot then gets the messages of their private chats and can answer customers for them.</p>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex1-0" id="ex1-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex1-1" id="ex1-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex1-0" aria-labelledby="ex1-t0"><div class="code"><pre><code data-lang="python">@bot.on("business_connection")
+async def connected(event):
+    c = event["business_connection"]     # {id, person, can_reply, can_post_stories, enabled, ...}
+    print("connected" if c["enabled"] else "disconnected", c["person"]["name"])
+
+@bot.business_message(F.text.contains("price"))
+async def price(msg):
+    await bot.typing(msg.conversation.id, business=msg.business)
+    await msg.reply("The gold ring is Rs 25,000. Delivery takes 2 days.")   # sent as the person</code></pre></div></div><div role="tabpanel" id="ex1-1" aria-labelledby="ex1-t1" hidden><div class="code"><pre><code data-lang="js">bot.on('business_connection', (event) =&gt; {
+  const c = event.business_connection;   // {id, person, can_reply, can_post_stories, enabled, ...}
+  console.log(c.enabled ? 'connected' : 'disconnected', c.person.name);
+});
+
+bot.businessMessage(F.text.includes('price'), async (msg) =&gt; {
+  await bot.typing(msg.conversation.id, 'typing', { business: msg.business });
+  await msg.reply('The gold ring is Rs 25,000. Delivery takes 2 days.');   // sent as the person
+});</code></pre></div></div></div>
+<div class="tbl"><div class="scroll"><table><tr><th>Rule</th><th>Why</th></tr><tr><td>Text only, no buttons</td><td>The answer comes from a real person's account</td></tr><tr><td>Within 24 hours of the customer's last message</td><td>Bots answer; they don't start conversations</td></tr><tr><td>Marked “via @yourbot”</td><td>Everyone can see a bot wrote it</td></tr><tr><td>Only the chats the person chose</td><td>All chats, contacts, non-contacts or only new chats</td></tr><tr><td>Paused chats are skipped</td><td>The person can take over any chat with one tap</td></tr></table></div></div>
+<h2 id="stories">Stories<a class="anchor" href="#stories" aria-label="Link to this section">#</a></h2>
+<div class="tabs"><div class="tabbar" role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="ex2-0" id="ex2-t0">Python</button><button role="tab" type="button" aria-selected="false" aria-controls="ex2-1" id="ex2-t1">Node.js</button><button class="copy" type="button">Copy</button></div><div role="tabpanel" id="ex2-0" aria-labelledby="ex2-t0"><div class="code"><pre><code data-lang="python">await bot.post_story(connection_id, "sale.jpg", "Eid sale — 20% off", everyone=True)</code></pre></div></div><div role="tabpanel" id="ex2-1" aria-labelledby="ex2-t1" hidden><div class="code"><pre><code data-lang="js">await bot.postStory(connectionId, 'sale.jpg', 'Eid sale — 20% off', { everyone: true });</code></pre></div></div></div>
+<p>Only when the person allowed “Can post stories”. <code>business_connection(id)</code> tells you what they allowed.</p>
+<div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><p>A business connection ends when the person disconnects the bot or their Hushavia Plus ends; calls with it then fail with an error you can catch.</p></div>
+</section>
+<nav class="pager" aria-label="Pages"><a class="btn ghost" href="/developers/library/payments.html">← Payments with coins</a><a class="btn ghost" href="/developers/library/login.html">Login and mini apps →</a></nav>
+<footer class="foot"><span>Hushavia library 0.7</span><span>Questions? Settings → Help &amp; support in the app · <a href="/">hushavia.com</a></span></footer>
+</main>
+</div>
+<button class="iconbtn totop" id="totop" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<script src="/developers/library/library.js?v=1"></script>
+</body>
+</html>

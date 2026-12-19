@@ -185,6 +185,8 @@ class Router {
     if (opts.kinds) { const k = new Set(opts.kinds); fsList.unshift(new Filter((m) => !!m.attachment && k.has(m.attachment.kind), 'kinds')); }
     return this._add('message', fsList, opts.state, fn);
   }
+  /** A message in the private chats of someone who connected the bot to their account; msg.reply() answers as them. */
+  businessMessage(...args) { const { fn, opts, filters } = splitArgs(args); return this._add('business_message', filters.map(asFilter), opts.state, fn); }
   /** button('buy', fn) — exact data · button({ prefix: 'item:' }, fn) · button(/^p\d+$/, fn) · button(fn) — every press */
   button(...args) {
     const { fn, opts, filters } = splitArgs(args);

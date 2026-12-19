@@ -394,6 +394,11 @@ class Router:
             fs.insert(0, Filter(lambda m: bool(m.attachment) and m.attachment.get("kind") in kinds, "kinds"))
         return self._add("message", fs, state)
 
+    def business_message(self, *filters, state=None):
+        """@bot.business_message() — a message in the private chats of someone who connected the bot to their
+        account. ``await msg.reply(...)`` answers as them (text only, within 24 hours)."""
+        return self._add("business_message", [as_filter(x) for x in filters if x is not None], state)
+
     def button(self, data=None, *filters, prefix=None, state=None):
         """@bot.button("buy") — exactly that data; prefix="item:" — any data starting with it;
         a regex (re.compile) or filters — anything else; no arguments — every press."""

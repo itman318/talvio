@@ -1,6 +1,6 @@
 {
   "name": "hushavia",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Official Node.js library for Hushavia bots: handlers, buttons, polling and webhooks, coin invoices, Login with Hushavia.",
   "main": "index.js",
   "bin": {

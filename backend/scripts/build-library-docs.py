@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "developers" / "library"
-VERSION = "0.6"
+VERSION = "0.7"
 _ids = {}
 
 
@@ -282,7 +282,7 @@ bot.on('member_joined', async (event) => {
   for (const person of people) await bot.send(conversation.id, `Welcome ${person.name}!`);
 });
 ''')}
-<p>Kinds: {c("member_joined")}, {c("member_left")}, {c("join_request")}, {c("poll")}, {c("poll_answer")}, and also {c("message")}, {c("button_press")}, {c("inline_search")}, {c("app_data")}. An {c("on")} handler gets the raw event, and every matching {c("on")} handler runs.</p>
+<p>Kinds: {c("member_joined")}, {c("member_left")}, {c("join_request")}, {c("poll")}, {c("poll_answer")}, {c("boost")}, {c("paid_purchase")}, {c("business_connection")}, and also {c("message")}, {c("button_press")}, {c("inline_search")}, {c("app_data")}. An {c("on")} handler gets the raw event, and every matching {c("on")} handler runs.</p>
 {h2("What a handler gets", "objects")}
 {table(["Object", "Python", "Node.js"], [
     ["Message", "id, text, command, args, author, conversation, reply_to, topic, album, attachment, place, sent_at, raw", "id, text, command, args, author, conversation, replyTo, topic, album, attachment, place, sentAt, raw"],
@@ -399,6 +399,13 @@ await bot.sendPlace(chat, 24.8607, 67.0011, 'Karachi office');
 await bot.sendContact(chat, 'Support', { phone: '+92 300 0000000' });
 await bot.typing(chat);                       // "typing…" while you work; also 'photo', 'file', 'voice'
 ''')}
+{h2("Message effects", "effects")}
+{tabs('''
+await bot.send(chat, "You won the prize! 🎉", effect="confetti")   # also hearts, balloons, fireworks
+''', '''
+await bot.send(chat, 'You won the prize! 🎉', { effect: 'confetti' }); // also hearts, balloons, fireworks
+''')}
+<p>The animation plays once, full screen, when the message arrives. Effects work on text messages; {c("msg.effect")} tells you which one a message had.</p>
 {h2("Live location, dice and round videos", "live")}
 {tabs('''
 live = await bot.send_place(chat, 24.86, 67.00, "Rider", live_minutes=60)   # 15, 60 or 480
@@ -930,17 +937,30 @@ await bot.newPrimaryInvite(group);              // a new main link; the old one 
 ''')}
 {h2("Join requests", "join")}
 {tabs('''
+@bot.on("boost")
+async def promoted(event):
+    b = event["boost"]                   # {conversation, by, days, coins, added_at, ends_at}
+    await bot.send(b["conversation"]["id"], f"Thanks {b['by']['name']} for promoting us for {b['days']} days!")
+
+history = await bot.boosts(channel)      # {promoted_until, boosts: [...]}
+
 @bot.on("join_request")
 async def ask(event):
     r = event["join_request"]
     await bot.answer_join(r["conversation"]["id"], r["person"]["id"], approve=True)
 ''', '''
+bot.on('boost', async ({ boost: b }) => {   // {conversation, by, days, coins, added_at, ends_at}
+  await bot.send(b.conversation.id, `Thanks ${b.by.name} for promoting us for ${b.days} days!`);
+});
+
+const history = await bot.boosts(channel); // {promoted_until, boosts: [...]}
+
 bot.on('join_request', ({ join_request: r }) => bot.answerJoin(r.conversation.id, r.person.id, true));
 ''')}
 </section>"""
 
 
-@page("payments", "Payments with coins", "Guides", "invoice coins pay refund fee")
+@page("payments", "Payments with coins", "Guides", "invoice coins pay refund fee gift budget paid photo video purchase")
 def _():
     return f"""
 <section>
@@ -982,6 +1002,102 @@ await bot.refund_invoice(ref)    # within 7 days of payment
 await bot.refundInvoice(ref);    // within 7 days of payment
 ''')}
 {note("Always check the invoice on your server before you deliver. Never trust a message that says someone has paid.")}
+{h2("Paid photos and videos", "paid")}
+{tabs('''
+post = await bot.send_paid(chat, "chart.png", price=15, text="Today's full chart", payload="chart-1219")
+
+@bot.on("paid_purchase")
+async def bought(event):
+    p = event["paid_purchase"]           # {person, payload, message, amount}
+    await bot.send(p["person"]["id"], "Thanks! Enjoy the chart.")
+
+buyers = await bot.paid_buyers(post["id"])
+again = await bot.send_paid(chat, file_id=post["attachment"]["file_id"], price=10)
+''', '''
+const post = await bot.sendPaid(chat, 'chart.png', 15, "Today's full chart", { payload: 'chart-1219' });
+
+bot.on('paid_purchase', async (event) => {
+  const p = event.paid_purchase;         // {person, payload, message, amount}
+  await bot.send(p.person.id, 'Thanks! Enjoy the chart.');
+});
+
+const buyers = await bot.paidBuyers(post.id);
+const again = await bot.sendPaid(chat, { fileId: post.attachment.file_id }, 10);
+''')}
+<p>People see a blurred preview and the price; once they pay, it opens for them like any photo or video and stays open. It can't be forwarded. The coins go to you minus the same fee as invoices. A verified bot that accepts coins can send paid posts in private chats, groups and channels.</p>
+{h2("Coin gifts", "gifts")}
+{tabs('''
+@bot.command("daily")
+async def daily(msg):
+    try:
+        await bot.send_gift(msg.author.id, 5, "Daily reward")
+        await msg.reply("5 coins are on their way 🪙")
+    except APIError as e:
+        if e.code in ("budget_used", "gifts_off", "owner_balance"):
+            await msg.reply("No rewards left this month — try again later.")
+        else:
+            raise
+
+left = (await bot.gift_budget())["left"]
+''', '''
+bot.command('daily', async (msg) => {
+  try {
+    await bot.sendGift(msg.author.id, 5, 'Daily reward');
+    await msg.reply('5 coins are on their way 🪙');
+  } catch (e) {
+    if (['budget_used', 'gifts_off', 'owner_balance'].includes(e.code)) await msg.reply('No rewards left this month — try again later.');
+    else throw e;
+  }
+});
+
+const { left } = await bot.giftBudget();
+''')}
+<p>Gifts are paid from your own coins. In the <a href="/developers/console/">Bot Console</a>, set how many coins the bot may give each month (0, the default, turns gifts off). The bot can give coins only to people who have a chat with it.</p>
+</section>"""
+
+
+@page("business", "Business accounts", "Guides", "business connection chatbot customer reply as owner story plus")
+def _():
+    return f"""
+<section>
+<h1>Business accounts</h1>
+<p>People with Hushavia Plus can connect a bot to their own account in <b>Settings → Hushavia Business → Chatbot</b>. The bot then gets the messages of their private chats and can answer customers for them.</p>
+{tabs('''
+@bot.on("business_connection")
+async def connected(event):
+    c = event["business_connection"]     # {id, person, can_reply, can_post_stories, enabled, ...}
+    print("connected" if c["enabled"] else "disconnected", c["person"]["name"])
+
+@bot.business_message(F.text.contains("price"))
+async def price(msg):
+    await bot.typing(msg.conversation.id, business=msg.business)
+    await msg.reply("The gold ring is Rs 25,000. Delivery takes 2 days.")   # sent as the person
+''', '''
+bot.on('business_connection', (event) => {
+  const c = event.business_connection;   // {id, person, can_reply, can_post_stories, enabled, ...}
+  console.log(c.enabled ? 'connected' : 'disconnected', c.person.name);
+});
+
+bot.businessMessage(F.text.includes('price'), async (msg) => {
+  await bot.typing(msg.conversation.id, 'typing', { business: msg.business });
+  await msg.reply('The gold ring is Rs 25,000. Delivery takes 2 days.');   // sent as the person
+});
+''')}
+{table(["Rule", "Why"], [
+    ["Text only, no buttons", "The answer comes from a real person's account"],
+    ["Within 24 hours of the customer's last message", "Bots answer; they don't start conversations"],
+    ["Marked “via @yourbot”", "Everyone can see a bot wrote it"],
+    ["Only the chats the person chose", "All chats, contacts, non-contacts or only new chats"],
+    ["Paused chats are skipped", "The person can take over any chat with one tap"],
+])}
+{h2("Stories", "stories")}
+{tabs('''
+await bot.post_story(connection_id, "sale.jpg", "Eid sale — 20% off", everyone=True)
+''', '''
+await bot.postStory(connectionId, 'sale.jpg', 'Eid sale — 20% off', { everyone: true });
+''')}
+<p>Only when the person allowed “Can post stories”. {c("business_connection(id)")} tells you what they allowed.</p>
+{note("A business connection ends when the person disconnects the bot or their Hushavia Plus ends; calls with it then fail with an error you can catch.")}
 </section>"""
 
 
@@ -1165,6 +1281,13 @@ REFERENCE = [
     ("create_invoice(to, title, amount, reference)", "createInvoice(to, title, amount, reference)", "invoice.create", "A coin invoice"),
     ("get_invoice(reference)", "getInvoice(reference)", "invoice.get", "Its status"),
     ("refund_invoice(reference)", "refundInvoice(reference)", "invoice.refund", "Return the coins (7 days)"),
+    ("send_paid(to, file, price, text, payload=) · paid_buyers(message)", "sendPaid(to, file, price, text, { payload }) · paidBuyers(message)", "paid.send · paid.buyers", "Paid photos and videos"),
+    ("send_gift(person, amount, note) · gift_budget()", "sendGift(person, amount, note) · giftBudget()", "gift.send · gift.budget", "Coins from your monthly gift budget"),
+    ("boosts(to)", "boosts(to)", "conversation.boosts", "A channel's promotions"),
+    ("Business accounts", None, None, None),
+    ("business_connection(connection)", "businessConnection(connection)", "business.get", "A business connection"),
+    ("send(to, text, business=) · typing(to, business=)", "send(to, text, { business }) · typing(to, activity, { business })", "message.send · activity.show", "Answer as the person"),
+    ("post_story(business, file, caption)", "postStory(business, file, caption)", "story.post", "A story on their profile"),
     ("login_url(redirect_uri, state)", "loginUrl(redirectUri, state)", "", "Where to send a visitor to log in"),
     ("login_exchange(code, redirect_uri)", "loginExchange(code, redirectUri)", "login.exchange", "The person who logged in"),
     ("Events and running", None, None, None),

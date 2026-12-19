@@ -91,7 +91,7 @@ class Http:
         while True:
             attempt += 1
             req = _rq.Request(url, data=body, method="POST", headers={
-                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.6.0",
+                "X-Bot-Key": self.key, "Content-Type": ctype, "User-Agent": "hushavia-python/0.7.0",
             })
             if files:
                 req.add_header("Content-Length", str(body.length))
@@ -131,6 +131,6 @@ class Http:
     def download(self, url):
         if not url.startswith(self.base + "/"):
             raise ValueError("Files are downloaded from the Hushavia server only")  # never send the key elsewhere
-        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.6.0"})
+        req = _rq.Request(url, headers={"X-Bot-Key": self.key, "User-Agent": "hushavia-python/0.7.0"})
         with _rq.build_opener(_NoRedirect).open(req, timeout=self.timeout) as r:
             return r.read()
