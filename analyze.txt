@@ -1,0 +1,132 @@
+Analyzing mobile...                                             
+
+   info • The import of 'dart:ui' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart' • lib/core/crash_reporter.dart:4:8 • unnecessary_import
+   info • The import of 'package:flutter/widgets.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart' • lib/core/keyboard_watch.dart:6:8 • unnecessary_import
+   info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart' • lib/core/message_notifications.dart:4:8 • unnecessary_import
+   info • Use 'const' with the constructor to improve performance • lib/core/message_notifications.dart:401:13 • prefer_const_constructors
+   info • 'HttpClientAdapter' is deprecated and shouldn't be used. Use WebSocketConnector with OptionBuilder.setWebSocketConnector instead. HttpClientAdapter will be removed in 4.0.0 • lib/core/socket_service.dart:310:41 • deprecated_member_use
+   info • Unnecessary use of string interpolation • lib/screens/ads_screen.dart:100:29 • unnecessary_string_interpolations
+   info • Use 'const' with the constructor to improve performance • lib/screens/ads_screen.dart:115:30 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/auth_screens.dart:246:27 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/bot_screens.dart:99:22 • prefer_const_constructors
+   info • Use 'const' literals as arguments to constructors of '@immutable' classes • lib/screens/bot_screens.dart:99:36 • prefer_const_literals_to_create_immutables
+   info • Use 'const' with the constructor to improve performance • lib/screens/bot_screens.dart:483:39 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/business_screen.dart:403:26 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/channel_screens.dart:144:11 • prefer_const_constructors
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/channel_screens.dart:615:13 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/channel_screens.dart:618:13 • deprecated_member_use
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/channel_screens.dart:622:13 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/channel_screens.dart:625:13 • deprecated_member_use
+   info • Statements in an if should be enclosed in a block • lib/screens/chat_screen.dart:347:46 • curly_braces_in_flow_control_structures
+   info • Use 'const' with the constructor to improve performance • lib/screens/chat_screen.dart:436:28 • prefer_const_constructors
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/chat_screen.dart:826:53 • use_build_context_synchronously
+   info • Use 'const' with the constructor to improve performance • lib/screens/chat_screen.dart:911:22 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/chat_screen.dart:1007:26 • prefer_const_constructors
+   info • Don't use 'BuildContext's across async gaps • lib/screens/chat_screen.dart:1249:37 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps • lib/screens/chat_screen.dart:1250:40 • use_build_context_synchronously
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/chat_screen.dart:2102:21 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/chat_screen.dart:2104:21 • deprecated_member_use
+   info • Unnecessary braces in a string interpolation • lib/screens/chat_screen.dart:2881:41 • unnecessary_brace_in_string_interps
+   info • Use 'const' with the constructor to improve performance • lib/screens/coins_screen.dart:126:22 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/coins_screen.dart:432:36 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/crypto_checkout.dart:75:26 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/folder_support_screens.dart:31:20 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/folder_support_screens.dart:324:27 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/folder_support_screens.dart:324:59 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/folder_support_screens.dart:325:27 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/forward_screen.dart:285:67 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/forward_screen.dart:286:65 • prefer_const_constructors
+   info • Use 'const' for final variables initialized to a constant value • lib/screens/group_admin_screens.dart:670:3 • prefer_const_declarations
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_admin_screens.dart:752:22 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_admin_screens.dart:1038:22 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_admin_screens.dart:1179:20 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_admin_screens.dart:1227:20 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_admin_screens.dart:1289:30 • prefer_const_constructors
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/group_info_screen.dart:208:17 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/group_info_screen.dart:210:17 • deprecated_member_use
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_info_screen.dart:700:15 • prefer_const_constructors
+   info • Use 'const' literals as arguments to constructors of '@immutable' classes • lib/screens/group_info_screen.dart:700:74 • prefer_const_literals_to_create_immutables
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_info_screen.dart:701:17 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_info_screen.dart:701:62 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_info_screen.dart:702:17 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/group_info_screen.dart:994:44 • prefer_const_constructors
+   info • Statements in an if should be enclosed in a block • lib/screens/home_screen.dart:148:29 • curly_braces_in_flow_control_structures
+   info • Use 'const' with the constructor to improve performance • lib/screens/home_screen.dart:536:50 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/home_screen.dart:537:52 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/live_map_screen.dart:142:32 • prefer_const_constructors
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/screens/more_screens.dart:67:15 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/screens/more_screens.dart:79:15 • deprecated_member_use
+   info • Use 'const' with the constructor to improve performance • lib/screens/more_screens.dart:470:66 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/my_profile_screen.dart:461:27 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/my_profile_screen.dart:461:57 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/notifications_screen.dart:252:26 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/prayer_screen.dart:101:53 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/prayer_screen.dart:142:22 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/prayer_screen.dart:229:9 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/prayer_screen.dart:231:18 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/prayer_screen.dart:231:81 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/prayer_screen.dart:411:36 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/premium_screens.dart:207:19 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/proxy_screen.dart:81:20 • prefer_const_constructors
+   info • Statements in an if should be enclosed in a block • lib/screens/receiving_screen.dart:60:18 • curly_braces_in_flow_control_structures
+   info • Use 'const' with the constructor to improve performance • lib/screens/root_shell.dart:146:13 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/root_shell.dart:146:41 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/root_shell.dart:146:81 • prefer_const_constructors
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/secret_screens.dart:228:17 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/secret_screens.dart:230:17 • deprecated_member_use
+   info • The import of 'package:flutter/services.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart' • lib/screens/settings_screens.dart:13:8 • unnecessary_import
+   info • Use 'const' with the constructor to improve performance • lib/screens/settings_screens.dart:282:24 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/settings_screens.dart:285:17 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/settings_screens.dart:286:17 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/settings_screens.dart:286:75 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/settings_screens.dart:287:17 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/settings_screens.dart:288:17 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/settings_screens.dart:325:21 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/settings_screens.dart:327:21 • prefer_const_constructors
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/settings_screens.dart:1270:51 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/settings_screens.dart:1270:94 • deprecated_member_use
+   info • Use 'const' with the constructor to improve performance • lib/screens/wallet_screen.dart:84:28 • prefer_const_constructors
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/wallet_screen.dart:852:30 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/wallet_screen.dart:879:42 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/wallet_screen.dart:881:48 • use_build_context_synchronously
+   info • Use 'const' with the constructor to improve performance • lib/screens/wallet_screen.dart:911:24 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/wallet_screen.dart:1010:22 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/wallet_screen.dart:1183:30 • prefer_const_constructors
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/wallet_screen.dart:2143:32 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/wallet_screen.dart:2154:72 • use_build_context_synchronously
+   info • Use 'const' with the constructor to improve performance • lib/theme/brand.dart:160:34 • prefer_const_constructors
+   info • Use a function declaration rather than a variable assignment to bind a function to a name • lib/wallet/tron_api.dart:435:11 • prefer_function_declarations_over_variables
+   info • Use 'const' with the constructor to improve performance • lib/widgets/link_preview.dart:48:34 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/widgets/message_extras.dart:208:30 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/widgets/message_menu.dart:196:26 • prefer_const_constructors
+   info • Use the null-aware operator '?.' rather than an explicit 'null' comparison • lib/widgets/poll_view.dart:207:22 • prefer_null_aware_operators
+   info • Invalid use of a private type in a public API • lib/widgets/premium.dart:799:49 • library_private_types_in_public_api
+   info • Use 'const' literals as arguments to constructors of '@immutable' classes • lib/widgets/premium.dart:838:18 • prefer_const_literals_to_create_immutables
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/widgets/report_dialog.dart:34:21 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/widgets/report_dialog.dart:36:21 • deprecated_member_use
+   info • Use 'const' with the constructor to improve performance • lib/widgets/signal_card.dart:258:28 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/widgets/signal_card.dart:264:35 • prefer_const_constructors
+   info • Don't use 'BuildContext's across async gaps • lib/widgets/signal_card.dart:288:57 • use_build_context_synchronously
+   info • 'translate' is deprecated and shouldn't be used. Use translateByVector3, translateByVector4, or translateByDouble instead • lib/widgets/sticker_widgets.dart:106:19 • deprecated_member_use
+   info • 'scale' is deprecated and shouldn't be used. Use scaleByVector3, scaleByVector4, or scaleByDouble instead • lib/widgets/sticker_widgets.dart:108:19 • deprecated_member_use
+   info • Use 'const' with the constructor to improve performance • lib/widgets/sticker_widgets.dart:1023:24 • prefer_const_constructors
+   info • Can't use a relative path to import a library in 'lib' • test/audio_reply_test.dart:2:8 • avoid_relative_lib_imports
+   info • Can't use a relative path to import a library in 'lib' • test/audio_reply_test.dart:3:8 • avoid_relative_lib_imports
+   info • Can't use a relative path to import a library in 'lib' • test/audio_reply_test.dart:4:8 • avoid_relative_lib_imports
+   info • Can't use a relative path to import a library in 'lib' • test/call_audio_output_test.dart:4:8 • avoid_relative_lib_imports
+   info • The imported package 'path_provider_platform_interface' isn't a dependency of the importing package • test/chat_cache_reconnect_test.dart:5:8 • depend_on_referenced_packages
+   info • Can't use a relative path to import a library in 'lib' • test/chat_cache_reconnect_test.dart:7:8 • avoid_relative_lib_imports
+   info • Can't use a relative path to import a library in 'lib' • test/chat_cache_reconnect_test.dart:8:8 • avoid_relative_lib_imports
+   info • Can't use a relative path to import a library in 'lib' • test/chat_cache_reconnect_test.dart:9:8 • avoid_relative_lib_imports
+   info • Can't use a relative path to import a library in 'lib' • test/chat_cache_reconnect_test.dart:10:8 • avoid_relative_lib_imports
+   info • Can't use a relative path to import a library in 'lib' • test/chat_cache_reconnect_test.dart:11:8 • avoid_relative_lib_imports
+   info • Field overrides a field inherited from 'AuthState' • test/screens_preview_test.dart:157:9 • overridden_fields
+   info • The imported package 'path_provider_platform_interface' isn't a dependency of the importing package • test/update_download_test.dart:6:8 • depend_on_referenced_packages
+   info • Can't use a relative path to import a library in 'lib' • test/update_download_test.dart:8:8 • avoid_relative_lib_imports
+   info • Use 'const' for final variables initialized to a constant value • test/wallet_crypto_test.dart:81:5 • prefer_const_declarations
+   info • Use 'const' for final variables initialized to a constant value • test/wallet_crypto_test.dart:82:5 • prefer_const_declarations
+   info • Use interpolation to compose strings and values • tool/patch_platforms.dart:564:11 • prefer_interpolation_to_compose_strings
+   info • Use interpolation to compose strings and values • tool/patch_platforms.dart:746:42 • prefer_interpolation_to_compose_strings
+   info • Use interpolation to compose strings and values • tool/patch_platforms.dart:748:66 • prefer_interpolation_to_compose_strings
+
+128 issues found. (ran in 21.8s)
