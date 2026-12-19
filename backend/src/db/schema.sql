@@ -1457,7 +1457,7 @@ ALTER TABLE chats ADD COLUMN IF NOT EXISTS ads_off BOOLEAN NOT NULL DEFAULT FALS
 ALTER TABLE coin_tx DROP CONSTRAINT IF EXISTS coin_tx_kind_check;
 ALTER TABLE coin_tx ADD CONSTRAINT coin_tx_kind_check CHECK (kind IN ('deposit', 'purchase', 'gift_sent', 'gift_received', 'plus', 'admin',
   'tip_sent', 'tip_received', 'sub_paid', 'sub_income', 'giveaway', 'giveaway_win', 'giveaway_refund', 'ad_budget', 'ad_refund', 'ad_income',
-  'shop_paid', 'shop_income', 'shop_refund', 'boost', 'bot_paid', 'bot_income', 'bot_refund', 'bot_refunded'));
+  'shop_paid', 'shop_income', 'shop_refund', 'boost', 'bot_paid', 'bot_income', 'bot_refund', 'bot_refunded', 'bot_gift'));
 
 -- ------------------------------------------------------------------ channel monetization, card payments
 ALTER TABLE chats ADD COLUMN IF NOT EXISTS monetized BOOLEAN NOT NULL DEFAULT FALSE;
@@ -1749,3 +1749,37 @@ ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS member_limits JSONB;
 ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS member_limits_until TIMESTAMPTZ;
 -- sticker packs made by bots are found by a longer name (Classic: <name>_by_<bot>)
 ALTER TABLE sticker_packs ALTER COLUMN slug TYPE VARCHAR(64);
+
+-- business bots: a Plus user lets one bot read their private chats and answer as them
+CREATE TABLE IF NOT EXISTS business_bots (
+  owner_id         BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  bot_id           BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  connection_id    VARCHAR(32) NOT NULL UNIQUE,
+  can_reply        BOOLEAN NOT NULL DEFAULT true,
+  can_post_stories BOOLEAN NOT NULL DEFAULT false,
+  chats            VARCHAR(12) NOT NULL DEFAULT 'all' CHECK (chats IN ('all', 'contacts', 'non_contacts', 'new')),
+  paused_chats     BIGINT[] NOT NULL DEFAULT '{}',
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS business_bots_bot_idx ON business_bots (bot_id);
+
+-- bots: coins the owner lets a bot give away each month (0 = no gifts), and what it gave
+ALTER TABLE bots ADD COLUMN IF NOT EXISTS gift_budget_month INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS bot_gifts (
+  id         BIGSERIAL PRIMARY KEY,
+  bot_id     BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  owner_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id      BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  amount     INTEGER NOT NULL CHECK (amount > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bot_gifts_month_idx ON bot_gifts (bot_id, created_at);
+-- paid photos and videos a bot posted: who paid to see them
+CREATE TABLE IF NOT EXISTS paid_unlocks (
+  message_id BIGINT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount     INTEGER NOT NULL,
+  fee        INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (message_id, user_id)
+);

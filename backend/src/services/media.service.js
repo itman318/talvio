@@ -187,6 +187,10 @@ async function getAccessible(userId, mediaIdRaw) {
            AND (NOT COALESCE((msg.meta->>'view_once')::boolean, FALSE) OR msg.sender_id = $2 OR EXISTS (
              SELECT 1 FROM message_once_views ov WHERE ov.message_id = msg.id AND ov.user_id = $2 AND ov.opened_at > now() - interval '3 minutes'
            ))
+           -- paid photos and videos: only for the sender and the people who paid
+           AND (msg.meta->'paid' IS NULL OR msg.sender_id = $2 OR EXISTS (
+             SELECT 1 FROM paid_unlocks pu WHERE pu.message_id = msg.id AND pu.user_id = $2
+           ))
        )
        OR EXISTS (SELECT 1 FROM stories s WHERE (s.media_id = m.id OR s.music_media_id = m.id) AND ${storyVisible})
        OR EXISTS (SELECT 1 FROM stories s JOIN story_highlight_items hi ON hi.story_id = s.id WHERE (s.media_id = m.id OR s.music_media_id = m.id) AND ${highlightVisible})

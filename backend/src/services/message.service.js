@@ -136,7 +136,7 @@ async function serializeRows(viewerId, rows) {
   // Replies include safe media metadata so audio files can be identified accurately.
   // Never include deleted or view-once media.
   const REPLY_THUMB = ['image', 'video', 'gif', 'sticker', 'video_note', 'file'];
-  const replyMedia = (r) => (r && !r.deleted_at && r.media_id && REPLY_THUMB.includes(r.type) && !(r.meta && r.meta.view_once) ? r.media_id : null);
+  const replyMedia = (r) => (r && !r.deleted_at && r.media_id && REPLY_THUMB.includes(r.type) && !(r.meta && (r.meta.view_once || r.meta.paid)) ? r.media_id : null);
   const mediaIds = [...new Set([...rows.map((r) => r.media_id), ...replies.map(replyMedia)].filter(Boolean))];
   const medias = mediaIds.length ? await db.many('SELECT * FROM media WHERE id = ANY($1::bigint[])', [mediaIds]) : [];
   const mediaMap = new Map(medias.map((m) => [m.id, m]));
@@ -183,6 +183,14 @@ async function serializeRows(viewerId, rows) {
     ? await db.many('SELECT message_id, count(*)::int AS n FROM message_plays WHERE message_id = ANY($1::bigint[]) GROUP BY message_id', [voiceIds])
     : [];
   const playMap = new Map(playRows.map((p) => [p.message_id, p.n]));
+  // paid photos and videos: locked (no file, a blurred preview and the price) until this viewer pays
+  const paidIds = rows.filter((r) => r.meta && r.meta.paid && Number(r.sender_id) !== Number(viewerId)).map((r) => r.id);
+  const unlocked = new Set(paidIds.length && viewerId
+    ? (await db.many('SELECT message_id FROM paid_unlocks WHERE user_id = $1 AND message_id = ANY($2::bigint[])', [viewerId, paidIds])).map((x) => Number(x.message_id))
+    : []);
+  const lockedOf = (m) => !!(m.meta && m.meta.paid) && Number(m.sender_id) !== Number(viewerId) && !unlocked.has(Number(m.id));
+  // what a locked one shows: its shape and a tiny preview the app blurs, never the file
+  const paidPreview = (md) => (md ? { kind: md.kind, width: md.width || null, height: md.height || null, duration: md.duration_sec || null, thumb: md.thumb || null } : null);
   const onceIds = rows.filter((r) => r.meta && r.meta.view_once).map((r) => r.id);
   const onceRows = onceIds.length ? await db.many('SELECT message_id, user_id FROM message_once_views WHERE message_id = ANY($1::bigint[])', [onceIds]) : [];
 
@@ -211,7 +219,7 @@ async function serializeRows(viewerId, rows) {
       type: m.type,
       text: retiredOffer ? 'Open the bot to view your current status and activity.' : m.text,
       // view-once photos never carry the inline preview
-      media: m.media_id ? mediaService.serialize(mediaMap.get(m.media_id), { noThumb: !!(m.meta && m.meta.view_once) }) : null,
+      media: m.media_id && !lockedOf(m) ? mediaService.serialize(mediaMap.get(m.media_id), { noThumb: !!(m.meta && m.meta.view_once) }) : null,
       poll: m.type === 'poll' ? polls.get(m.id) || null : null,
       reply_to: r
         ? {
@@ -237,7 +245,9 @@ async function serializeRows(viewerId, rows) {
       mentions: mentionRows.filter((x) => x.message_id === m.id).map((x) => x.user_id),
       // signal cards also carry what the card shows: the entry low to high, the result, when it closed
       // eslint-disable-next-line global-require
-      meta: m.type === 'signal' ? require('./signal.service').decorate(m.meta) || null : m.meta || null,
+      meta: m.type === 'signal' ? require('./signal.service').decorate(m.meta) || null
+        : m.meta && m.meta.paid ? { ...m.meta, paid: { price: m.meta.paid.price, locked: lockedOf(m), preview: lockedOf(m) ? paidPreview(mediaMap.get(m.media_id)) : null } }
+          : m.meta || null,
       tips: m.coin_tips || 0, // coins tipped to this channel post
       view_once: !!(m.meta && m.meta.view_once),
       opened_by: m.meta && m.meta.view_once ? onceRows.filter((x) => x.message_id === m.id).map((x) => x.user_id).slice(0, 200) : undefined,
@@ -1073,6 +1083,7 @@ async function forwardMessages(userId, body = {}, { copy = false, collectIds = f
     `SELECT m.* FROM messages m
      WHERE m.chat_id = $1 AND m.id = ANY($2::bigint[]) AND m.id > $3 AND m.type NOT IN ('system', 'poll', 'call', 'gift', 'giveaway')
        AND NOT COALESCE((m.meta->>'view_once')::boolean, FALSE)
+       AND (m.meta->'paid' IS NULL OR m.sender_id = $4) -- paid photos and videos stay with the post that sells them
        AND NOT EXISTS (SELECT 1 FROM media proof WHERE proof.id = m.media_id AND proof.verification_proof)
        AND NOT COALESCE((m.meta->>'security_notice')::boolean, FALSE)
        AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = m.sender_id AND u.is_bot AND lower(u.username) = 'hushaviacodes')

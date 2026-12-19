@@ -308,8 +308,9 @@ async function resolveClassicChat(chat, botId) {
   if (chat.type === 'private') {
     const peer = await db.one(
       `SELECT u.id, u.first_name, u.last_name, u.username FROM chat_members m JOIN users u ON u.id = m.user_id
-       WHERE m.chat_id = $1 AND m.user_id <> $2 LIMIT 1`,
-      [Number(chat.id), botId],
+       WHERE m.chat_id = $1 AND m.user_id <> $2 ORDER BY (m.user_id = $3) LIMIT 1`,
+      // a business chat is shown as the customer (not the owner the bot works for)
+      [Number(chat.id), botId, Number(chat.business_owner) || 0],
     );
     out = peer
       ? { id: Number(peer.id), type: 'private', first_name: peer.first_name || '', ...(peer.last_name ? { last_name: peer.last_name } : {}), ...(peer.username ? { username: peer.username } : {}) }
@@ -488,7 +489,8 @@ const MAP = {
   setWebhook: (t, p) => bot.callMethod(t, 'webhook.set', { ...p, api_version: 'cls' }),
   deleteWebhook: (t, p) => bot.callMethod(t, 'webhook.delete', p),
   getWebhookInfo: async (t) => ({ has_custom_certificate: false, max_connections: 1, ...(await bot.callMethod(t, 'webhook.info', {})) }),
-  sendMessage: async (t, p) => message(await bot.callMethod(t, 'messages.send', { ...p, text: formatText(p.text, p.parse_mode) })),
+  // message_effect_id: one of confetti, hearts, balloons, fireworks
+  sendMessage: async (t, p) => message(await bot.callMethod(t, 'messages.send', { ...p, effect: p.message_effect_id, text: formatText(p.text, p.parse_mode) })),
   sendPhoto: (t, p, f) => publish(t, p, f, 'photo'),
   sendDocument: (t, p, f) => publish(t, p, f, 'document'),
   sendVideo: (t, p, f) => publish(t, p, f, 'video'),
@@ -560,7 +562,38 @@ const MAP = {
   editMessageLiveLocation: async (t, p) => message(await bot.callMethod(t, 'locations.live.edit', p)),
   stopMessageLiveLocation: async (t, p) => message(await bot.callMethod(t, 'locations.live.stop', p)),
   sendDice: async (t, p) => message(await bot.callMethod(t, 'dice.send', p)),
+  // business bots
+  getBusinessConnection: (t, p) => bot.callMethod(t, 'business.get', p),
+  postStory: async (t, p, f) => {
+    const content = json(p.content) || {};
+    const ref = typeof (content.photo || content.video) === 'string' ? String(content.photo || content.video).replace(/^attach:\/\//, '') : null;
+    const upload = (ref && f[ref]) || f.photo || f.video;
+    if (!upload) throw badRequest('invalid_input', 'content: {type: "photo", photo: "attach://name"} with the file uploaded');
+    const r = await bot.callMethod(t, 'stories.post', { business_connection_id: p.business_connection_id, caption: p.caption, everyone: true }, upload);
+    return { chat: { id: 0, type: 'private' }, id: r.id };
+  },
   sendVideoNote: (t, p, f) => publish(t, p, f, 'video_note'),
+  // a photo or video behind a price in coins (star_count = the price); one item per post
+  sendPaidMedia: async (t, p, f) => {
+    const media = json(p.media);
+    const item = Array.isArray(media) ? media[0] : media;
+    if (!item || !['photo', 'video'].includes(item.type) || (Array.isArray(media) && media.length !== 1)) {
+      throw badRequest('invalid_input', 'media: one {type: "photo" | "video", media: file_id or "attach://name"}');
+    }
+    const ref = String(item.media || '');
+    const upload = ref.startsWith('attach://') ? f[ref.slice(9)] : null;
+    if (ref.startsWith('attach://') && !upload) throw badRequest('file_required', 'attached file not found in the request');
+    return message(await bot.callMethod(t, 'paid.send', {
+      ...p, price: Number(p.star_count), file_id: upload ? undefined : ref, caption: formatText(p.caption, p.parse_mode),
+    }, upload));
+  },
+  // channel promotions (Hushavia's boosts): what this person paid for in the chat
+  getUserChatBoosts: async (t, p) => {
+    const r = await bot.callMethod(t, 'chats.boosts', { chat_id: p.chat_id });
+    return { boosts: r.boosts.filter((b) => b.source.user && Number(b.source.user.id) === Number(p.user_id)) };
+  },
+  // coins from the owner's monthly gift budget (Hushavia)
+  sendCoinGift: (t, p) => bot.callMethod(t, 'gifts.send', { user_id: p.user_id, amount: Number(p.amount), note: p.text }),
   // invite links
   createChatInviteLink: async (t, p) => inviteShape(t, await bot.callMethod(t, 'chats.invite.create', p)),
   revokeChatInviteLink: async (t, p) => inviteShape(t, await bot.callMethod(t, 'chats.invite.revoke', p)),
@@ -642,7 +675,8 @@ async function call(rawToken, method, params = {}, files = {}) {
   const botId = botIdOf(token);
   await bot.authenticate(token); // a bad token is "Unauthorized" before anything else
   const p = common(params);
-  if (p.chat_id !== undefined) p.chat_id = await resolveChatId(p.chat_id, botId);
+  // a business reply names the customer (or the chat); the business connection checks it, not the bot's own chats
+  if (p.chat_id !== undefined && !p.business_connection_id) p.chat_id = await resolveChatId(p.chat_id, botId);
   if (p.from_chat_id !== undefined) p.from_chat_id = await resolveChatId(p.from_chat_id, botId);
   const result = await fn(token, p, files || {});
   return canonical === 'getChat' ? result : mapIds(result, botId);

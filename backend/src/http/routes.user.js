@@ -159,6 +159,17 @@ router.get('/me/orders', h(async (req, res) => res.json(await catalog.orders(req
 router.post('/catalog/orders/:id/status', h(async (req, res) => res.json(await catalog.setStatus(req.userId, req.params.id, req.body))));
 router.get('/me/business', h(async (req, res) => res.json(await business.get(req.userId))));
 router.put('/me/business', h(async (req, res) => res.json(await business.set(req.userId, req.body))));
+const businessBot = require('../services/businessbot.service');
+router.get('/me/business-bot', h(async (req, res) => res.json({ connection: await businessBot.get(req.userId) })));
+router.put('/me/business-bot', h(async (req, res) => res.json({ connection: await businessBot.connect(req.userId, req.body) })));
+router.delete('/me/business-bot', h(async (req, res) => res.json(await businessBot.disconnect(req.userId))));
+// paid photos and videos from bots: pay to unlock; coin gifts a bot may give (Console)
+const botExtras = require('../services/botextras.service');
+router.post('/messages/:id/unlock', h(async (req, res) => res.json(await botExtras.unlock(req.userId, req.params.id, req.body || {}))));
+router.put('/bots/:id/gift-budget', h(async (req, res) => res.json(await botExtras.setBudget(req.userId, req.params.id, req.body || {}))));
+router.get('/chats/:id/business-bot', h(async (req, res) => res.json(await businessBot.chatState(req.userId, req.params.id))));
+router.post('/chats/:id/business-bot/pause', h(async (req, res) => res.json(await businessBot.setPaused(req.userId, req.params.id, true))));
+router.post('/chats/:id/business-bot/resume', h(async (req, res) => res.json(await businessBot.setPaused(req.userId, req.params.id, false))));
 router.get('/me/quick-replies', h(async (req, res) => res.json(await business.listReplies(req.userId))));
 router.post('/me/quick-replies', h(async (req, res) => res.json(await business.addReply(req.userId, req.body))));
 router.put('/me/quick-replies/:id', h(async (req, res) => res.json(await business.updateReply(req.userId, req.params.id, req.body))));

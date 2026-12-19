@@ -22,7 +22,8 @@ async function dashboard(owner, rawId) {
   await requireBots();
   const id = v.id(rawId, 'bot_id');
   limit.enforce('dashboard:' + owner, 60, 60000, 'Try again shortly');
-  const bot = await db.one(`SELECT b.store_category,b.accept_coins,u.is_verified,
+  const bot = await db.one(`SELECT b.store_category,b.accept_coins,u.is_verified,b.gift_budget_month,
+    (SELECT coalesce(sum(amount),0)::int FROM bot_gifts WHERE bot_id=b.user_id AND created_at >= date_trunc('month', now())) gifts_month,
     (SELECT status FROM verify_requests WHERE bot_id=b.user_id AND user_id=b.owner_id
       AND bot_version=b.ownership_version ORDER BY id DESC LIMIT 1) review,
     (SELECT count(DISTINCT chat_id)::int FROM messages WHERE sender_id=$1 AND type <> 'system'

@@ -376,6 +376,8 @@ async function enqueue(botId, payload) {
   if (payload.message?.web_app_data) keys.push('app_data');
   if (payload.message?.new_chat_members) keys.push('member_joined');
   if (payload.message?.left_chat_member) keys.push('member_left');
+  if (payload.chat_boost) keys.push('boost');
+  if (payload.purchased_paid_media) keys.push('paid_purchase');
   const r = await db.one(`INSERT INTO bot_updates (bot_id, payload)
     SELECT user_id, $2::jsonb FROM bots WHERE user_id = $1
     AND (cardinality(allowed_updates) = 0 OR allowed_updates && $3::text[]) RETURNING id`,
@@ -486,6 +488,9 @@ async function toBotMessage(m, chatRow, extra = {}, sender = null) {
     if (md) out.video_note = { file_id: String(md.id), file_size: Number(md.size_bytes), length: md.width || 0, duration: md.duration_sec || 0 };
   }
   if (m.meta?.dice) out.dice = { emoji: m.meta.dice.emoji, value: m.meta.dice.value };
+  if (m.meta?.effect) out.effect_id = m.meta.effect;
+  // a photo or video behind a price (price in coins; star_count is the same number, for Classic code)
+  if (m.meta?.paid) out.paid_media = { price: m.meta.paid.price, star_count: m.meta.paid.price, ...(m.meta.paid.payload ? { payload: m.meta.paid.payload } : {}) };
   if (m.type === 'sticker' && m.meta?.sticker?.id) {
     const st = m.meta.sticker;
     const pack = st.pack_id ? await db.one('SELECT slug FROM sticker_packs WHERE id = $1', [st.pack_id]) : null;
@@ -756,6 +761,38 @@ function parseReplyKeyboard(m) {
 
 const CHAT_ACTIONS = ['typing', 'uploading_photo', 'uploading_video', 'uploading_file', 'recording_voice', 'choosing_sticker'];
 
+/** Business replies: text and "typing…" in the person's private chats, and stories for them. */
+async function businessCall(bot, method, p, file) {
+  const business = require('./businessbot.service'); // eslint-disable-line global-require
+  const messageService = require('./message.service'); // eslint-disable-line global-require
+  if (method === 'stories.post') {
+    const ownerId = await business.storyOwner(bot.user_id, p.business_connection_id);
+    if (!file) throw badRequest('file_required', 'upload the photo or video as multipart field "file"');
+    const kind = /^video\//i.test(file.mimetype || '') ? 'video' : 'image';
+    const media = await require('./media.service').registerUpload(ownerId, file, { kind }); // eslint-disable-line global-require
+    const story = await require('./story.service').create(ownerId, { media_id: media.id, caption: p.caption, privacy: p.everyone === true || p.everyone === 'true' ? 'everyone' : 'contacts' }); // eslint-disable-line global-require
+    return { id: Number(story.id), expires_at: story.expires_at };
+  }
+  const { ownerId, chatId } = await business.replyTarget(bot.user_id, p.business_connection_id, p.chat_id);
+  if (method === 'chat.action') {
+    const action = CHAT_ACTIONS.includes(p.action) ? p.action : 'typing';
+    if (!rateLimit.hit(`botaction:${bot.user_id}:${chatId}`, 1, 2000).allowed) return true;
+    const ids = (await chatService.memberIds(chatId)).filter((id) => id !== ownerId);
+    bus.emit('rt:emit', { event: 'typing', payload: { chat_id: chatId, user_id: ownerId, action }, userIds: ids });
+    return true;
+  }
+  if (method !== 'messages.send') throw badRequest('business_unsupported', 'Business bots can send text and "typing…", and post stories');
+  if (p.reply_markup) throw badRequest('business_unsupported', 'Buttons can’t be sent in business chats');
+  rateLimit.enforce(`bizbot:${bot.user_id}:${chatId}`, 20, 60 * 1000, 'Too many replies in this chat — slow down');
+  const body = { type: 'text', text: p.text };
+  if (p.client_id) body.client_id = sha256(`biz:${chatId}:${String(p.client_id)}`);
+  if (p.reply_to_message_id) body.reply_to_id = p.reply_to_message_id;
+  const msg = await messageService.sendMessage(ownerId, chatId, body, { viaBotId: bot.user_id }); // shown "via @bot" to both
+  const chat = await db.one('SELECT id, type, title FROM chats WHERE id = $1', [chatId]);
+  const out = await toBotMessage(await db.one('SELECT * FROM messages WHERE id = $1', [msg.id]), chat);
+  return { ...out, chat: { ...out.chat, business_owner: ownerId }, business_connection_id: String(p.business_connection_id) };
+}
+
 async function sendChatAction(bot, p) {
   const chat = await botChat(bot, p.chat_id);
   const action = CHAT_ACTIONS.includes(p.action) ? p.action : 'typing';
@@ -987,6 +1024,8 @@ async function sendMessage(bot, p, kind = 'text', file = null) {
   if (p.reply_to_message_id) body.reply_to_id = p.reply_to_message_id;
   if (p.message_thread_id) body.topic_id = p.message_thread_id;
   if (p.disable_notification === true || p.disable_notification === 'true') body.silent = true;
+  // a full-screen animation when the message arrives (text only): confetti, hearts, balloons, fireworks
+  if (kind === 'text' && p.effect !== undefined && p.effect !== null && p.effect !== '') body.effect = String(p.effect);
   if (file) {
     const media = await require('./media.service').registerUpload(bot.user_id, file, { kind: kind === 'image' ? 'image' : 'file' });
     body.media_id = media.id;
@@ -1126,7 +1165,11 @@ async function callMethod(token, method, params = {}, file = null) {
     expires_at=CASE WHEN bot_api_limits.expires_at<=now() THEN now()+interval '10 seconds' ELSE bot_api_limits.expires_at END
     RETURNING hits, GREATEST(1,ceil(extract(epoch FROM expires_at-now()))) AS retry`, [bot.user_id]);
   if (limit.hits > 120) throw tooMany(Number(limit.retry), 'Too many requests — slow down');
+  // a business bot answering as the person who connected it
+  if (params.business_connection_id != null && params.business_connection_id !== '' && method !== 'business.get') return businessCall(bot, method, params, file);
   switch (method) {
+    case 'business.get':
+      return require('./businessbot.service').forBot(bot.user_id, params.business_connection_id); // eslint-disable-line global-require
     case 'profile.get':
       return { name: bot.first_name || '', description: bot.about || '', short_description: bot.bio || '', menu_url: bot.menu_url || null };
     case 'topics.unpin':
@@ -1225,6 +1268,18 @@ async function callMethod(token, method, params = {}, file = null) {
     }
     case 'messages.send':
       return sendMessage(bot, params);
+    case 'gifts.send':
+      return require('./botextras.service').sendGift(bot, params); // eslint-disable-line global-require
+    case 'gifts.budget': {
+      const extras = require('./botextras.service'); // eslint-disable-line global-require
+      return extras.gifts(bot.user_id, Number(bot.gift_budget_month) || 0);
+    }
+    case 'paid.send':
+      return require('./botextras.service').sendPaid(bot, params, file, { botChat, toBotMessage, parseReplyMarkup }); // eslint-disable-line global-require
+    case 'paid.buyers':
+      return require('./botextras.service').paidBuyers(bot, params); // eslint-disable-line global-require
+    case 'chats.boosts':
+      return require('./botextras.service').boosts(bot, await botChat(bot, params.chat_id)); // eslint-disable-line global-require
     case 'photos.send':
       if (!file) throw badRequest('file_required', 'upload the photo as multipart field "photo"');
       return sendMessage(bot, params, 'image', file);
@@ -1777,5 +1832,8 @@ module.exports = {
   sweep,
   adminList,
   adminSetStatus,
+  toBotMessage,
+  botUser,
+  ownerBotsIn,
   _onNewMessage: onNewMessage,
 };

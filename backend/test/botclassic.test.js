@@ -1192,3 +1192,232 @@ test('Login with Hushavia: listed sites only, one-time code bound to the bot and
   await assert.rejects(native.call(token, 'login.exchange', { code: late, redirect_uri: page }), { status: 400 });
   rateLimit.reset();
 });
+
+test('business bots: Plus only, owner’s private chats go to the bot, it answers as the owner within 24 hours, pause and disconnect', async () => {
+  const native = require('../src/services/botv2.service');
+  const business = require('../src/services/businessbot.service');
+  rateLimit.reset();
+  const shop = (await signup('+923290008101', 'Shop Owner')).id;
+  const buyer = (await signup('+923290008102', 'Customer')).id;
+  const dev = (await signup('+923290008103', 'Bot Maker')).id;
+  const made = await bots.createBot(dev, { name: 'Assistant', username: 'phase_assist_bot' });
+  const T = made.classic_token;
+  const updates = async () => {
+    const list = await classic.call(T, 'getUpdates', {});
+    if (list.length) await classic.call(T, 'getUpdates', { offset: String(list[list.length - 1].update_id + 1) });
+    return list;
+  };
+  // Plus only
+  await assert.rejects(business.connect(shop, { username: 'phase_assist_bot' }), { status: 403 });
+  await db.query(`UPDATE users SET premium_until = now() + interval '30 days' WHERE id = $1`, [shop]);
+  await assert.rejects(business.connect(shop, { username: 'no_such_bot' }), { status: 404 });
+  const conn = await business.connect(shop, { username: '@Phase_Assist_Bot', chats: 'all' });
+  assert.equal(conn.bot.username, 'phase_assist_bot');
+  assert.equal(conn.can_reply, true);
+  let ups = await updates();
+  const bc = ups.find((u) => u.business_connection).business_connection;
+  assert.equal(bc.user.id, Number(shop));
+  assert.equal(bc.is_enabled, true);
+  const id = bc.id;
+  assert.equal((await classic.call(T, 'getBusinessConnection', { business_connection_id: id })).id, id);
+  assert.equal((await native.call(made.token, 'business.get', { connection: id })).person.id, Number(shop));
+  await assert.rejects(classic.call(T, 'getBusinessConnection', { business_connection_id: 'nope' }), { status: 400 });
+
+  // the customer writes to the shop → the bot gets it
+  const chat = await chats.getOrCreatePrivate(buyer, shop);
+  await messages.sendMessage(buyer, chat.id, { text: 'price of the gold ring?' });
+  await flush();
+  ups = await updates();
+  const bm = ups.find((u) => u.business_message).business_message;
+  assert.equal(bm.business_connection_id, id);
+  assert.equal(bm.text, 'price of the gold ring?');
+  // the native event
+  await messages.sendMessage(buyer, chat.id, { text: 'and delivery?' });
+  await flush();
+  const ev = (await native.call(made.token, 'events.poll', {})).events.find((e) => e.kind === 'business_message');
+  assert.equal(ev.business_message.connection, id);
+  assert.equal(ev.business_message.message.text, 'and delivery?');
+  await native.call(made.token, 'events.poll', { after: ev.event_id });
+
+  // the bot answers as the owner, marked "via @bot"; its own answer isn't sent back to it
+  const reply = await classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'Rs 25,000 — delivery in 2 days' });
+  assert.equal(reply.business_connection_id, id);
+  assert.equal(reply.from.id, Number(shop));
+  const row = await db.one('SELECT sender_id, via_bot_id FROM messages WHERE id = $1', [reply.message_id]);
+  assert.equal(Number(row.sender_id), Number(shop));
+  assert.equal(Number(row.via_bot_id), Number(made.bot.id));
+  const seen = (await messages.listMessages(buyer, chat.id, {})).messages.find((m) => m.id === reply.message_id);
+  assert.equal(seen.via_bot.username, 'phase_assist_bot');
+  await flush();
+  assert.equal((await updates()).filter((u) => u.business_message).length, 0);
+  // the native way, with the chat id
+  const r2 = await native.call(made.token, 'message.send', { business: id, to: chat.id, text: 'Anything else?' });
+  assert.equal(r2.author.id, Number(shop));
+  // text only, no buttons
+  await assert.rejects(classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'x', reply_markup: JSON.stringify({ inline_keyboard: [[{ text: 'A', callback_data: 'a' }]] }) }), { status: 400 });
+  // "typing…" as the owner
+  assert.equal(await classic.call(T, 'sendChatAction', { business_connection_id: id, chat_id: buyer, action: 'typing' }), true);
+
+  // the owner takes over the chat
+  assert.deepEqual(await business.chatState(shop, chat.id), { managed: true, paused: false, bot: { id: Number(made.bot.id), username: 'phase_assist_bot', name: 'Assistant' }, can_reply: true });
+  await business.setPaused(shop, chat.id, true);
+  assert.equal((await business.chatState(shop, chat.id)).paused, true);
+  await assert.rejects(classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'hello?' }), { status: 403 });
+  await messages.sendMessage(buyer, chat.id, { text: 'are you there?' });
+  await flush();
+  assert.equal((await updates()).filter((u) => u.business_message).length, 0, 'a paused chat isn’t sent to the bot');
+  await business.setPaused(shop, chat.id, false);
+
+  // only within 24 hours of the customer's last message
+  await db.query(`UPDATE messages SET created_at = now() - interval '25 hours' WHERE chat_id = $1 AND sender_id = $2`, [chat.id, buyer]);
+  await assert.rejects(classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'late' }), { status: 403 });
+  await db.query(`UPDATE messages SET created_at = now() WHERE chat_id = $1 AND sender_id = $2`, [chat.id, buyer]);
+
+  // only the chats the owner chose: contacts only → a stranger's chat isn't the bot's
+  await business.connect(shop, { username: 'phase_assist_bot', chats: 'contacts' });
+  await updates();
+  await assert.rejects(classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'not yours' }), { status: 403 });
+  assert.equal((await business.chatState(shop, chat.id)).managed, false);
+  // can't reply → no answers
+  await business.connect(shop, { username: 'phase_assist_bot', chats: 'all', can_reply: false });
+  await assert.rejects(classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'no' }), { status: 403 });
+  // another bot can't use this connection
+  await assert.rejects(classic.call(TOKEN, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'hi' }), { status: 400 });
+  // Plus ended → the bot stops
+  await business.connect(shop, { username: 'phase_assist_bot', chats: 'all' });
+  await db.query(`UPDATE users SET premium_until = now() - interval '1 day' WHERE id = $1`, [shop]);
+  await assert.rejects(classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'hi' }), { status: 403 });
+  await db.query(`UPDATE users SET premium_until = now() + interval '30 days' WHERE id = $1`, [shop]);
+  // stories need their own permission
+  await assert.rejects(native.call(made.token, 'story.post', { business: id }), { status: 403 });
+  // disconnect: the bot is told, and the connection is gone
+  await updates();
+  await business.disconnect(shop);
+  const off = (await updates()).find((u) => u.business_connection).business_connection;
+  assert.equal(off.is_enabled, false);
+  await assert.rejects(classic.call(T, 'sendMessage', { business_connection_id: id, chat_id: buyer, text: 'bye' }), { status: 400 });
+  assert.deepEqual(await business.chatState(shop, chat.id), { managed: false });
+  rateLimit.reset();
+});
+
+test('message effects, coin gifts from the owner’s monthly budget, paid photos and channel promotions for bots', async () => {
+  const native = require('../src/services/botv2.service');
+  const extras = require('../src/services/botextras.service');
+  const coins = require('../src/services/coin.service');
+  const boosts = require('../src/services/boost.service');
+  rateLimit.reset();
+  const dev = (await signup('+923290008201', 'Gift Dev')).id;
+  const fan = (await signup('+923290008202', 'Fan')).id;
+  const stranger = (await signup('+923290008203', 'Stranger')).id;
+  const made = await bots.createBot(dev, { name: 'Rewards', username: 'phase_reward_bot' });
+  const T = made.classic_token;
+  const chat = await chats.getOrCreatePrivate(fan, made.bot.id);
+  const bal = async (id) => Number((await db.one('SELECT coins FROM users WHERE id = $1', [id])).coins);
+
+  // effects: text only, from the list
+  const fx = await classic.call(T, 'sendMessage', { chat_id: fan, text: 'You won!', message_effect_id: 'confetti' });
+  assert.equal(fx.effect_id, 'confetti');
+  assert.equal((await native.call(made.token, 'message.send', { to: chat.id, text: 'Yay', effect: 'hearts' })).effect, 'hearts');
+  await assert.rejects(classic.call(T, 'sendMessage', { chat_id: fan, text: 'x', message_effect_id: 'explosion' }), { status: 400 });
+  assert.equal((await messages.listMessages(fan, chat.id, {})).messages.find((m) => m.id === fx.message_id).meta.effect, 'confetti');
+
+  // gifts: off until the owner sets a budget
+  await assert.rejects(native.call(made.token, 'gift.send', { person: fan, amount: 5 }), { code: 'gifts_off' });
+  await assert.rejects(extras.setBudget(fan, made.bot.id, { coins: 10 }), { status: 404 });
+  await assert.rejects(extras.setBudget(dev, made.bot.id, { coins: -1 }), { status: 400 });
+  assert.deepEqual(await extras.setBudget(dev, made.bot.id, { coins: 30 }), { budget: 30, spent: 0, left: 30 });
+  await assert.rejects(native.call(made.token, 'gift.send', { person: fan, amount: 5 }), { code: 'owner_balance' });
+  await db.tx((c) => coins.change(c, dev, 100, 'admin', {}));
+  const g = await native.call(made.token, 'gift.send', { person: fan, amount: 20, note: 'Thanks for joining' });
+  assert.equal(g.amount, 20);
+  assert.equal(g.budget_left, 10);
+  assert.equal(await bal(dev), 80);
+  assert.equal(await bal(fan), 20);
+  const tx = await db.one(`SELECT kind, note FROM coin_tx WHERE user_id = $1 ORDER BY id DESC LIMIT 1`, [fan]);
+  assert.equal(tx.kind, 'gift_received');
+  assert.match(tx.note, /@phase_reward_bot/);
+  // over the budget, to someone with no chat with the bot, to the owner, wrong amounts
+  await assert.rejects(native.call(made.token, 'gift.send', { person: fan, amount: 11 }), { code: 'budget_used' });
+  await assert.rejects(native.call(made.token, 'gift.send', { person: stranger, amount: 1 }), { status: 404 });
+  await assert.rejects(native.call(made.token, 'gift.send', { person: dev, amount: 1 }), { status: 400 });
+  await assert.rejects(native.call(made.token, 'gift.send', { person: fan, amount: 0 }), { status: 400 });
+  // two at once can't both fit in the last 10
+  const both = await Promise.allSettled([1, 2].map(() => native.call(made.token, 'gift.send', { person: fan, amount: 6 })));
+  assert.equal(both.filter((x) => x.status === 'fulfilled').length, 1);
+  assert.deepEqual(await native.call(made.token, 'gift.budget', {}), { budget: 30, spent: 26, left: 4 });
+  assert.equal((await classic.call(T, 'sendCoinGift', { user_id: fan, amount: 4 })).budget_left, 0);
+  assert.equal(Number((await require('../src/services/botplatform.service').dashboard(dev, made.bot.id)).gifts_month), 30);
+  // next month starts again
+  await db.query(`UPDATE bot_gifts SET created_at = date_trunc('month', now()) - interval '1 day' WHERE bot_id = $1`, [made.bot.id]);
+  assert.equal((await native.call(made.token, 'gift.budget', {})).left, 30);
+
+  // paid photos: a verified bot that accepts coins
+  const dir = path.join(config.uploadDir, 'test');
+  fs.mkdirSync(dir, { recursive: true });
+  const pixel = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da6364f8ff1f0003030200ef9a4f1e0000000049454e44ae426082', 'hex');
+  const png = () => {
+    const f = path.join(dir, `paid-${Date.now()}-${Math.random()}.png`);
+    fs.writeFileSync(f, pixel);
+    return { path: f, size: pixel.length, mimetype: 'image/png', originalname: 'p.png' };
+  };
+  const media = JSON.stringify([{ type: 'photo', media: 'attach://pic' }]);
+  await assert.rejects(classic.call(T, 'sendPaidMedia', { chat_id: fan, star_count: 15, media }, { pic: png() }), { code: 'payments_off' });
+  await db.query('UPDATE users SET is_verified = true WHERE id = $1', [made.bot.id]);
+  await db.query('UPDATE bots SET accept_coins = true WHERE user_id = $1', [made.bot.id]);
+  await assert.rejects(classic.call(T, 'sendPaidMedia', { chat_id: fan, star_count: 0, media }, { pic: png() }), { status: 400 });
+  const post = await classic.call(T, 'sendPaidMedia', { chat_id: fan, star_count: 15, payload: 'set-7', caption: 'Full chart', media }, { pic: png() });
+  assert.equal(post.paid_media.star_count, 15);
+  assert.equal(post.paid_media.payload, 'set-7');
+  // locked for the fan: no file, the price, and the file itself isn't reachable
+  const locked = (await messages.listMessages(fan, chat.id, {})).messages.find((m) => m.id === post.message_id);
+  assert.equal(locked.media, null);
+  assert.deepEqual([locked.meta.paid.price, locked.meta.paid.locked], [15, true]);
+  assert.equal(locked.meta.paid.payload, undefined, 'the bot’s payload stays with the bot');
+  const mediaId = (await db.one('SELECT media_id FROM messages WHERE id = $1', [post.message_id])).media_id;
+  await assert.rejects(require('../src/services/media.service').getAccessible(fan, mediaId), { status: 404 });
+  // can't be forwarded to get around it
+  const other = await chats.getOrCreatePrivate(fan, stranger);
+  await assert.rejects(messages.forwardMessages(fan, { from_chat_id: chat.id, message_ids: [post.message_id], to_chat_ids: [other.id] }), { status: 404 });
+  // paying: the exact price, enough coins
+  await assert.rejects(extras.unlock(fan, post.message_id, { amount: 14, confirm: true }), { code: 'confirm' });
+  await assert.rejects(extras.unlock(stranger, post.message_id, { amount: 15, confirm: true }), { status: 404 });
+  await db.query('UPDATE users SET coins = 40 WHERE id = $1', [fan]);
+  const before = await bal(dev);
+  const paid = await Promise.all([1, 2].map(() => extras.unlock(fan, post.message_id, { amount: 15, confirm: true })));
+  assert.equal(paid.filter((x) => x.paid).length, 1, 'paid once');
+  assert.equal(await bal(fan), 25);
+  assert.equal(await bal(dev), before + 14); // 10% fee (rounded down) stays with Hushavia
+  assert.ok(paid[0].message.media && paid[0].message.media.id);
+  assert.equal(paid[0].message.meta.paid.locked, false);
+  assert.ok(await require('../src/services/media.service').getAccessible(fan, mediaId));
+  // the bot hears about it, and can list who paid
+  const ev = (await native.call(made.token, 'events.poll', {})).events.find((e) => e.kind === 'paid_purchase');
+  assert.deepEqual([ev.paid_purchase.person.id, ev.paid_purchase.payload, ev.paid_purchase.amount], [Number(fan), 'set-7', 15]);
+  assert.equal((await native.call(made.token, 'paid.buyers', { message: post.message_id })).buyers[0].person.id, Number(fan));
+  // resend by file_id, the native way
+  const again = await native.call(made.token, 'paid.send', { to: chat.id, file_id: mediaId, price: 3, text: 'cheaper' });
+  assert.equal(again.paid.price, 3);
+  await assert.rejects(native.call(made.token, 'paid.send', { to: chat.id, file_id: 999999, price: 3 }), { status: 400 });
+
+  // channel promotions: admin bots can list them and hear about new ones
+  const ch = await chats.createChannel(dev, { title: 'Reward Deals', username: 'reward_deals_pk', is_public: true });
+  const chId = ch.id || ch.chat.id;
+  await db.query(`INSERT INTO chat_members (chat_id, user_id, role) VALUES ($1, $2, 'admin') ON CONFLICT (chat_id, user_id) DO UPDATE SET role = 'admin'`, [chId, made.bot.id]);
+  await native.call(made.token, 'events.poll', { after: ev.event_id });
+  await db.tx((c) => coins.change(c, dev, 1000, 'admin', {}));
+  await boosts.boost(dev, chId, { days: 1 });
+  await flush();
+  const be = (await native.call(made.token, 'events.poll', { after: ev.event_id })).events.find((e) => e.kind === 'boost');
+  assert.equal(be.boost.by.id, Number(dev));
+  assert.equal(be.boost.days, 1);
+  const list = await native.call(made.token, 'conversation.boosts', { to: chId });
+  assert.equal(list.boosts.length, 1);
+  assert.ok(list.promoted_until);
+  const cb = await classic.call(T, 'getUserChatBoosts', { chat_id: -(1000000000000 + Number(chId)), user_id: dev });
+  assert.equal(cb.boosts.length, 1);
+  assert.equal((await classic.call(T, 'getUserChatBoosts', { chat_id: -(1000000000000 + Number(chId)), user_id: fan })).boosts.length, 0);
+  // not an admin → no list
+  await db.query(`UPDATE chat_members SET role = 'member' WHERE chat_id = $1 AND user_id = $2`, [chId, made.bot.id]);
+  await assert.rejects(native.call(made.token, 'conversation.boosts', { to: chId }), { status: 403 });
+  rateLimit.reset();
+});

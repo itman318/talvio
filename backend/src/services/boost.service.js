@@ -61,10 +61,11 @@ async function boost(userId, chatIdRaw, body = {}) {
     const from = ch.promoted_until && new Date(ch.promoted_until) > new Date() ? new Date(ch.promoted_until) : new Date();
     const ends = new Date(from.getTime() + days * 86400000);
     await c.query('UPDATE chats SET promoted_until = $2 WHERE id = $1', [chat.id, ends]);
-    await c.query('INSERT INTO chat_boosts (chat_id, user_id, days, coins, ends_at) VALUES ($1, $2, $3, $4, $5)', [chat.id, userId, days, cost, ends]);
-    return { balance, ends };
+    const row = (await c.query('INSERT INTO chat_boosts (chat_id, user_id, days, coins, ends_at) VALUES ($1, $2, $3, $4, $5) RETURNING id', [chat.id, userId, days, cost, ends])).rows[0];
+    return { balance, ends, id: row.id };
   });
   coins.announce(userId, r.balance);
+  require('../bus').emit('chat:boosted', { chatId: chat.id, boostId: r.id }); // admin bots hear about it
   return { ok: true, promoted_until: r.ends.toISOString(), balance: r.balance, coins: cost };
 }
 

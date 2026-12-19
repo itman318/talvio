@@ -73,6 +73,8 @@ function message(m) {
       ...(m.location.live_period != null ? { live_until: iso(m.date + m.location.live_period) } : {}) } : null,
     ...(m.dice ? { dice: { emoji: m.dice.emoji, value: m.dice.value } } : {}),
     ...(m.sticker ? { sticker: { sticker: m.sticker.file_id, emoji: m.sticker.emoji || null, pack: m.sticker.pack } } : {}),
+    ...(m.effect_id ? { effect: m.effect_id } : {}),
+    ...(m.paid_media ? { paid: { price: m.paid_media.price, payload: m.paid_media.payload || null } } : {}),
   };
 }
 
@@ -108,7 +110,27 @@ function event(update, at) {
     return { ...base, kind: 'app_data', app_data: { data: m.web_app_data.data, button: m.web_app_data.button_text || '', conversation: conversation(m.chat), author: person(m.from) } };
   }
   if (update.message) return { ...base, kind: 'message', message: message(update.message) };
+  if (update.chat_boost) return { ...base, kind: 'boost', boost: { conversation: conversation(update.chat_boost.chat), ...boost(update.chat_boost.boost) } };
+  if (update.purchased_paid_media) {
+    const x = update.purchased_paid_media;
+    return { ...base, kind: 'paid_purchase', paid_purchase: { person: person(x.from), payload: x.paid_media_payload || null, message: x.message_id, amount: x.amount } };
+  }
+  if (update.business_connection) return { ...base, kind: 'business_connection', business_connection: businessConnection(update.business_connection) };
+  if (update.business_message) {
+    return { ...base, kind: 'business_message', business_message: { connection: update.business_message.business_connection_id, message: message(update.business_message) } };
+  }
   return { ...base, kind: 'unknown' };
+}
+
+/** A channel promotion as native v2 shows it. */
+function boost(b) {
+  return { id: b.boost_id, by: b.source && b.source.user ? person(b.source.user) : null, days: b.days, coins: b.coins, added_at: iso(b.add_date), ends_at: iso(b.expiration_date) };
+}
+
+/** A business connection as native v2 shows it. */
+function businessConnection(c) {
+  return { id: c.id, person: person(c.user), private_chat: c.user_chat_id, can_reply: !!c.can_reply, can_post_stories: !!c.can_post_stories,
+    enabled: c.is_enabled !== false, since: iso(c.date) };
 }
 
 /** Body + headers for a v2 hook delivery. */
@@ -179,8 +201,14 @@ function translate(method, p) {
     message_thread_id: p.topic,
     disable_notification: yes(p.silent),
     reply_markup: markup(p),
+    business_connection_id: p.business,
+    effect: p.effect,
   });
   switch (method) {
+    case 'business.get':
+      return ['business.get', { business_connection_id: p.connection }, businessConnection];
+    case 'story.post':
+      return ['stories.post', { business_connection_id: p.business, caption: p.caption, everyone: yes(p.everyone) }, (r) => r];
     case 'profile.get':
       return ['me', {}, (r) => ({ ...person(r), groups: r.can_join_groups, sees_all_group_messages: r.can_read_all_group_messages, inline: r.supports_inline_queries })];
     case 'profile.update':
@@ -257,6 +285,16 @@ function translate(method, p) {
       for (const k of ['media', 'voice', 'polls', 'stickers', 'links']) if (p[k] !== undefined) limits[k] = yes(p[k]);
       return ['chats.limit', { chat_id: p.to, user_id: p.person, limits, minutes: p.minutes }, (r) => r];
     }
+    case 'gift.send':
+      return ['gifts.send', { user_id: p.person, amount: p.amount, note: p.note }, (r) => ({ id: r.gift_id, person: r.user_id, amount: r.amount, sent_at: iso(r.date), budget_left: r.budget_left })];
+    case 'gift.budget':
+      return ['gifts.budget', {}, (r) => r];
+    case 'paid.send':
+      return ['paid.send', { chat_id: p.to, file_id: p.file_id, price: p.price, payload: p.payload, caption: p.text, message_thread_id: p.topic, disable_notification: yes(p.silent), reply_to_message_id: p.reply_to, reply_markup: markup(p) }, msg];
+    case 'paid.buyers':
+      return ['paid.buyers', { message_id: p.message }, (r) => ({ buyers: r.map((b) => ({ person: person(b.user), amount: b.amount, paid_at: iso(b.date) })) })];
+    case 'conversation.boosts':
+      return ['chats.boosts', { chat_id: p.to }, (r) => ({ promoted_until: iso(r.promoted_until), boosts: r.boosts.map(boost) })];
     case 'person.photos':
       return ['users.photos', { user_id: p.person }, (r) => r];
     case 'sticker.pack.create':
@@ -280,7 +318,7 @@ function translate(method, p) {
     case 'invite.primary':
       return ['chats.invite.primary', { chat_id: p.to }, (link) => ({ link })];
     case 'activity.show':
-      return ['chat.action', { chat_id: p.to, action: ACTIVITIES[p.activity] || 'typing' }, () => true];
+      return ['chat.action', { chat_id: p.to, action: ACTIVITIES[p.activity] || 'typing', business_connection_id: p.business }, () => true];
     case 'button.reply':
       return ['buttons.answer', { callback_query_id: p.press, text: p.notice, show_alert: yes(p.alert), url: p.link }, () => true];
     case 'commands.set': {

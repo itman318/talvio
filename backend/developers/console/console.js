@@ -140,7 +140,10 @@ function dashboard(s, stamp) {
       `<p>Verification is required for public listings and coin invoices. Your account must meet the verification requirements.</p>
       <form id="review"><label class="field">Describe the bot and include public evidence of ownership<textarea id="details" required minlength="20" maxlength="1000"></textarea></label>
       <p>Do not include credentials or private documents.</p><button>Request verification</button></form>`}
-    </section><section class="panel"><h2>Resources</h2><p><a href="/developers/store/">Explore the Bot Store →</a></p><a href="/developers/#academy">Developer Academy →</a></section></div>`;
+    </section><form class="panel" id="gifts"><h2>Coin gifts</h2><p>Your bot can give coins to people it chats with. They come from your balance, up to this much each month. 0 turns gifts off.</p>
+    <label class="field">Monthly budget (coins)<input type="number" id="giftBudget" min="0" max="1000000" step="1" value="${Number(s.gift_budget_month)||0}"></label>
+    ${row('Given this month',fmt(s.gifts_month))}<div class="actions"><button class="primary">Save budget</button><a href="/developers/#gifts">Gift guide ↗</a></div></form></div>
+    <div class="split"><section class="panel"><h2>Resources</h2><p><a href="/developers/store/">Explore the Bot Store →</a></p><a href="/developers/#academy">Developer Academy →</a></section></div>`;
   function bind(id, action) {
     if (!$(id)) return;
     $(id).onsubmit = async e => {
@@ -164,6 +167,12 @@ function dashboard(s, stamp) {
   bind('listing', async () => {
     await request(path+'/publish',{category:$('category').value || null,payments:$('payments').checked});
     return 'Preferences saved.';
+  });
+  bind('gifts', async () => {
+    const coins = Number($('giftBudget').value);
+    if (!Number.isInteger(coins) || coins < 0) throw Error('Use a whole number of coins.');
+    await request(path+'/gift-budget',{coins},null,'PUT');
+    return coins ? 'Gift budget saved.' : 'Gifts turned off.';
   });
   bind('review', async () => {
     const result = await request(path+'/review',{details:$('details').value});
